@@ -50,11 +50,11 @@
   } @else if (view() === 'comments') {
     <div class="commentlist">
       @if (!readOnly()) {
-        @if (composeGeneral()) {
-          <mv-comment-composer [place]="generalPlace" (closed)="composeGeneral.set(false)" />
+        @if (composeTask()) {
+          <mv-comment-composer [place]="taskPlace" (closed)="composeTask.set(false)" />
         } @else {
-          <button type="button" class="newcomment" (click)="composeGeneral.set(true)" title="A comment on no file: something for the agent to do, like a prompt it picks up with the other comments">
-            <mv-icon name="comment" /> <span>New comment for the universe</span><span class="muted">a task or a prompt, on no file in particular</span>
+          <button type="button" class="newcomment" (click)="composeTask.set(true)" title="Something for the agent to do that no file is about: it picks it up with the comments, replies and resolves it">
+            <mv-icon name="check" /> <span>New task for the agent</span><span class="muted">a prompt it does, replies to and resolves, on no file in particular</span>
           </button>
         }
       }
@@ -63,7 +63,7 @@
       } @empty {
         <div class="emptybody">
           <p class="muted">No comments on {{ repo() }} yet.</p>
-          <p class="muted small">Click a line number in a diff or a file to comment on it, shift-click for a range, or use “Comment on file”; a comment for the universe asks for something no file is about. Whoever works in this universe reads them with <code>multiversectl universe comments</code>, and their replies show up here.</p>
+          <p class="muted small">Click a line number in a diff or a file to comment on it, shift-click for a range, or use “Comment on file”; a task asks the agent for something no file is about. Whoever works in this universe reads them with <code>multiversectl universe comments</code>, and their replies show up here.</p>
         </div>
       }
     </div>

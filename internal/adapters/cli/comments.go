@@ -23,7 +23,7 @@ func (r runner) commentsCmd() *cobra.Command {
 		Short:             "Comments on a universe's code: read them, reply, resolve",
 		Long: "The comments left on the code of a universe, most often by the user reading the\n" +
 			"change in the web view: each is about a file, or some lines of one, and asks for\n" +
-			"something; a general one is about no file, a task for the universe. Only the open ones are listed unless --all. Do what a comment asks,\n" +
+			"something; one on no file is a task for the agent. Only the open ones are listed unless --all. Do what a comment asks,\n" +
 			"then answer it with `reply` (--resolve to settle it at the same time); resolve\n" +
 			"without a reply only when there is nothing to say. Lines are counted in the file\n" +
 			"as it was when the comment was made, and the quoted text says which they were\n" +
@@ -67,7 +67,7 @@ func (r runner) commentsAddCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:               "add <universe> [<repo> <path[:line[-line]]>] <text>",
 		ValidArgsFunction: r.completeUniverse,
-		Short:             "Comment on a file of a universe, some of its lines, or the universe as a whole",
+		Short:             "Comment on a file of a universe or some of its lines, or leave its agent a task",
 		Example: "  multiversectl universe comments add 3 api README.md \"say how to run it\"\n" +
 			"  multiversectl universe comments add 3 api internal/auth.go:40-52 --by claude \"is this still used?\"\n" +
 			"  multiversectl universe comments add 3 \"bump the version and write the release notes\"",

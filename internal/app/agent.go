@@ -411,7 +411,11 @@ func CommentsPrompt(universe string, cs []domain.Comment) string {
 		fmt.Fprintf(&b, "The user left %d comments on the code of universe %s, waiting for you:\n", len(cs), universe)
 	}
 	for _, c := range cs {
-		fmt.Fprintf(&b, "\n%s on %s:\n", c.ID, c.Place())
+		if c.Task() {
+			fmt.Fprintf(&b, "\n%s, a task:\n", c.ID)
+		} else {
+			fmt.Fprintf(&b, "\n%s on %s:\n", c.ID, c.Place())
+		}
 		if c.Quote != "" {
 			for _, l := range strings.Split(c.Quote, "\n") {
 				b.WriteString("  | " + l + "\n")

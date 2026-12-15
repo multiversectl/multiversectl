@@ -107,8 +107,8 @@ func FindComment(cs []Comment, id string) (int, bool) {
 // Where is how a comment names its place: path, path:12 or path:12-18, with
 // "(before the change)" for lines that only the old text has.
 func (c Comment) Where() string {
-	if c.General() {
-		return "the universe"
+	if c.Task() {
+		return "a task"
 	}
 	w := c.Path
 	switch {
@@ -123,17 +123,18 @@ func (c Comment) Where() string {
 	return w
 }
 
-// Place is where the comment is: the repository and Where, or the universe.
+// Place is where the comment is: the repository and Where, or a task.
 func (c Comment) Place() string {
-	if c.General() {
-		return "the universe"
+	if c.Task() {
+		return "a task"
 	}
 	return c.Repo + "/" + c.Where()
 }
 
-// General says the comment is about no file: a request to the universe's
-// agent, as a prompt left where the work is reviewed.
-func (c Comment) General() bool { return c.Repo == "" && c.Path == "" }
+// Task says the comment is about no file: something for the agent to do, a
+// prompt left where the work is reviewed. It is answered and resolved like any
+// other. (What the person must know about the universe is a note, the other way.)
+func (c Comment) Task() bool { return c.Repo == "" && c.Path == "" }
 
 // ParseWhere reads "path", "path:12" or "path:12-18" as a comment's place.
 func ParseWhere(s string) (path string, start, end int, err error) {

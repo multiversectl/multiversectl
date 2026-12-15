@@ -119,9 +119,9 @@ export class DiffBrowser {
   protected readonly dirty = computed(() => this.draft() !== null && this.draft() !== this.draftOf()?.text);
   /** The box for a comment on the whole file. */
   protected readonly composeFile = signal(false);
-  /** Whether a comment for the universe as a whole, on no file, is being written. */
-  protected readonly composeGeneral = signal(false);
-  protected readonly generalPlace = { repo: '', path: '' };
+  /** Whether a task for the agent, a comment on no file, is being written. */
+  protected readonly composeTask = signal(false);
+  protected readonly taskPlace = { repo: '', path: '' };
 
   protected readonly mark = STATUS_MARK;
   protected readonly hasCommits = computed(() => this.scope() === 'branch');
@@ -176,7 +176,7 @@ export class DiffBrowser {
     return f ? this.comments.of(this.repo(), f.path) : [];
   });
   protected readonly openByFile = computed(() => this.comments.openByFile(this.repo()));
-  /** The repository's comments and the general ones (on no file), open first, for the Comments tab. */
+  /** The repository's comments and the tasks (comments on no file), open first, for the Comments tab. */
   protected readonly repoComments = computed(() => {
     const list = [...this.comments.of(''), ...this.comments.of(this.repo())];
     return [...list.filter((c) => !c.resolved), ...list.filter((c) => c.resolved)];

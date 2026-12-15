@@ -59,8 +59,8 @@ func (s *Service) Comments(name string, f CommentFilter) ([]domain.Comment, erro
 }
 
 // AddComment leaves a comment on a file of one of the universe's repositories,
-// or, with neither repository nor path, on the universe as a whole: something
-// for its agent to do that no line of the code is about.
+// or, with neither repository nor path, a task: something for the agent to do
+// that no line of the code is about.
 // Like a note it takes no lock: the id is the only thing two writers contend
 // for, and the store refuses to hand one out twice.
 func (s *Service) AddComment(ctx context.Context, name string, in NewComment) (domain.Comment, error) {

@@ -8,7 +8,7 @@ import { CodeComments, CommentPlace, partsOf } from './code-comments';
 
 /** Where a comment points, the way the command line writes it: path:12-18. */
 export function whereOf(c: { path: string; start?: number; end?: number; side?: string }): string {
-  if (!c.path) return 'the universe';
+  if (!c.path) return 'Task';
   const lines = c.start ? (c.end && c.end > c.start ? `:${c.start}-${c.end}` : `:${c.start}`) : '';
   return c.path + lines + (c.side === 'old' ? ' (before the change)' : '');
 }
@@ -270,7 +270,7 @@ export class CommentComposer {
   protected readonly busy = signal(false);
   protected readonly label = computed(() => {
     const p = this.place();
-    if (!p.path) return 'Comment for the universe';
+    if (!p.path) return 'Task for the agent';
     return p.start ? `Comment on ${p.end && p.end > p.start ? `lines ${p.start}–${p.end}` : `line ${p.start}`}` : `Comment on ${p.path}`;
   });
   /** The part of the lines that was selected, when it was only a part. */

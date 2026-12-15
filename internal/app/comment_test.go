@@ -113,14 +113,14 @@ func TestACommentNeedsARepositoryOfTheUniverseAndAFileInIt(t *testing.T) {
 	}
 }
 
-// A comment on no file is a task for the universe: the agent is told it as such.
-func TestAGeneralCommentIsAboutTheUniverse(t *testing.T) {
+// A comment on no file is a task for the agent: it is told it as such.
+func TestACommentOnNoFileIsATask(t *testing.T) {
 	s, _, _ := codeUniverse(t)
 	c, err := s.AddComment(context.Background(), "3", NewComment{Text: "write the release notes", By: "user"})
-	if err != nil || !c.General() || c.Place() != "the universe" {
+	if err != nil || !c.Task() || c.Place() != "a task" {
 		t.Fatalf("general: %+v %v", c, err)
 	}
-	if p := CommentsPrompt("3", []domain.Comment{c}); !strings.Contains(p, c.ID+" on the universe:\n  write the release notes") {
+	if p := CommentsPrompt("3", []domain.Comment{c}); !strings.Contains(p, c.ID+", a task:\n  write the release notes") {
 		t.Errorf("prompt: %s", p)
 	}
 }
