@@ -1,51 +1,60 @@
 <a class="skip" href="#main" (click)="skipToMain($event)">Skip to content</a>
 <mv-update-banner />
 <div class="shell" [class.has-dock]="dockOpen()" [class.rail-collapsed]="collapsed()">
-  <header class="top">
-    <button type="button" class="btn icon ghost menu" (click)="menu.set(!menu())" [attr.aria-expanded]="menu()" aria-controls="rail" aria-label="Sections">
-      <mv-icon name="menu" />
-    </button>
-    <a class="brand" routerLink="/" aria-label="multiversectl, overview">
-      <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2"><rect x="6" y="6" width="14" height="14" rx="3" class="a" /><rect x="12" y="12" width="14" height="14" rx="3" /></g></svg>
-      <span>multiversectl</span>
-      @if (version()) { <small>{{ version() }}</small> }
-    </a>
-    <span class="grow"></span>
-    @if (updater.snoozed() && updater.notice(); as n) {
-      <button type="button" class="update-pill" (click)="updater.show()" [attr.title]="'multiversectl ' + n.latest + ' is out; you are on ' + n.current" [attr.aria-label]="'Update available: ' + n.latest">
-        <mv-icon name="arrowUp" /> Update to {{ n.latest }}
+  <!-- On a wide screen there is no bar across the top: the name, the sections and the
+       connection all live in the column on the left, so the page starts at the top.
+       On a narrow one the column comes apart into a slim bar and a menu. -->
+  <div class="side">
+    <header class="top">
+      <button type="button" class="btn icon ghost menu" (click)="menu.set(!menu())" [attr.aria-expanded]="menu()" aria-controls="rail" aria-label="Sections">
+        <mv-icon name="menu" />
       </button>
-    }
-    @if (events.updatedAt(); as at) { <span class="stamp muted">Updated {{ at.toISOString() | ago }}</span> }
-    <span class="live" [class.on]="events.connected()" role="status"
-          [attr.title]="events.connected() ? 'Changes are pushed to this page as they happen' : 'The connection dropped; this page asks again every ten seconds until it is back'">
-      <span class="dot" [class.ok]="events.connected()" [class.warn]="!events.connected()" [class.pulse]="!events.connected()"></span>
-      {{ events.connected() ? 'Live' : 'Reconnecting' }}
-    </span>
-    <button type="button" class="btn small" (click)="refresh()" [disabled]="refreshing()" [attr.aria-busy]="refreshing()" title="Read everything again now">
-      <mv-icon name="refresh" /> Refresh
-    </button>
-    <button type="button" class="btn small icon ghost" (click)="theme.toggle()" [attr.aria-label]="theme.theme() === 'dark' ? 'Switch to the light theme' : 'Switch to the dark theme'">
-      <mv-icon [name]="theme.theme() === 'dark' ? 'sun' : 'moon'" />
-    </button>
-  </header>
-
-  <nav id="rail" class="rail" [class.open]="menu()" aria-label="Sections">
-    @for (s of sections; track s.path) {
-      <a [routerLink]="s.path" routerLinkActive="current" [routerLinkActiveOptions]="{ exact: !!s.exact }" ariaCurrentWhenActive="page" [attr.title]="collapsed() ? s.label : null">
-        <mv-icon [name]="s.icon" /> <span class="label">{{ s.label }}</span>
-        @if (s.path === '/fleet' && ops.running() > 0) { <span class="count" [attr.title]="ops.running() + ' running'">{{ ops.running() }}</span> }
+      <a class="brand" routerLink="/" aria-label="multiversectl, overview" [attr.title]="version() ? 'multiversectl ' + version() : 'multiversectl'">
+        <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2"><rect x="6" y="6" width="14" height="14" rx="3" class="a" /><rect x="12" y="12" width="14" height="14" rx="3" /></g></svg>
+        <span class="label">multiversectl</span>
+        @if (version()) { <small class="label">{{ version() }}</small> }
       </a>
-    }
-    <button type="button" class="rail-toggle" (click)="toggleRail()" [attr.aria-expanded]="!collapsed()"
-            [attr.aria-label]="collapsed() ? 'Expand the sections' : 'Collapse the sections'" [attr.title]="collapsed() ? 'Expand the sections' : 'Collapse the sections'">
-      <mv-icon [name]="collapsed() ? 'chevron' : 'chevronLeft'" />
-    </button>
-    <p class="rail-note">
-      @if (events.readOnly()) { Read-only: the server was started with <code>--read-only</code>. }
-      @else { Whatever you do here the command line does too. }
-    </p>
-  </nav>
+    </header>
+
+    <nav id="rail" class="rail" [class.open]="menu()" aria-label="Sections">
+      @for (s of sections; track s.path) {
+        <a [routerLink]="s.path" routerLinkActive="current" [routerLinkActiveOptions]="{ exact: !!s.exact }" ariaCurrentWhenActive="page" [attr.title]="collapsed() ? s.label : null">
+          <mv-icon [name]="s.icon" /> <span class="label">{{ s.label }}</span>
+          @if (s.path === '/fleet' && ops.running() > 0) { <span class="count" [attr.title]="ops.running() + ' running'">{{ ops.running() }}</span> }
+        </a>
+      }
+      <p class="rail-note">
+        @if (events.readOnly()) { Read-only: the server was started with <code>--read-only</code>. }
+        @else { Whatever you do here the command line does too. }
+      </p>
+    </nav>
+
+    <div class="tools">
+      @if (updater.snoozed() && updater.notice(); as n) {
+        <button type="button" class="update-pill" (click)="updater.show()" [attr.title]="'multiversectl ' + n.latest + ' is out; you are on ' + n.current" [attr.aria-label]="'Update available: ' + n.latest">
+          <mv-icon name="arrowUp" /> <span class="label">Update to {{ n.latest }}</span>
+        </button>
+      }
+      <span class="live" [class.on]="events.connected()" role="status"
+            [attr.title]="events.connected() ? 'Changes are pushed to this page as they happen' : 'The connection dropped; this page asks again every ten seconds until it is back'">
+        <span class="dot" [class.ok]="events.connected()" [class.warn]="!events.connected()" [class.pulse]="!events.connected()"></span>
+        <span class="label">{{ events.connected() ? 'Live' : 'Reconnecting' }}</span>
+        @if (events.updatedAt(); as at) { <span class="stamp label faint">· {{ at.toISOString() | ago }}</span> }
+      </span>
+      <span class="actions">
+        <button type="button" class="btn small icon ghost" (click)="refresh()" [disabled]="refreshing()" [attr.aria-busy]="refreshing()" title="Read everything again now" aria-label="Refresh">
+          <mv-icon name="refresh" [class.spinning]="refreshing()" />
+        </button>
+        <button type="button" class="btn small icon ghost" (click)="theme.toggle()" [attr.aria-label]="theme.theme() === 'dark' ? 'Switch to the light theme' : 'Switch to the dark theme'" [attr.title]="theme.theme() === 'dark' ? 'Light theme' : 'Dark theme'">
+          <mv-icon [name]="theme.theme() === 'dark' ? 'sun' : 'moon'" />
+        </button>
+        <button type="button" class="btn small icon ghost rail-toggle" (click)="toggleRail()" [attr.aria-expanded]="!collapsed()" aria-controls="rail"
+                [attr.aria-label]="collapsed() ? 'Expand the sections' : 'Collapse the sections'" [attr.title]="collapsed() ? 'Expand the sections' : 'Collapse the sections'">
+          <mv-icon [name]="collapsed() ? 'chevron' : 'chevronLeft'" />
+        </button>
+      </span>
+    </div>
+  </div>
 
   <main #main id="main" tabindex="-1"><router-outlet /></main>
 </div>

@@ -26,7 +26,7 @@ const PLATFORM: Record<string, string> = { github: 'GitHub', gitlab: 'GitLab', g
     }`,
   styles: `
     :host { display: inline-flex; min-width: 0; max-width: 100% }
-    .chip { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px;
+    .chip { display: inline-flex; align-items: center; gap: .375rem; min-width: 0; max-width: 100%; padding: .1875rem .625rem; border: 1px solid var(--line); border-radius: 999px;
       background: var(--panel); color: var(--text); font-size: .84rem; text-decoration: none }
     a.chip:hover { border-color: var(--accent) }
     .txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0 }

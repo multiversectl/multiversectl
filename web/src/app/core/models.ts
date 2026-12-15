@@ -35,7 +35,18 @@ export interface CommitView { sha: string; author?: string; at?: string; subject
 export interface DiffFilesView { base?: string; files: FileView[]; commits?: CommitView[] }
 export interface PatchView { path: string; patch: string; truncated?: boolean }
 /** A checkout file's current content, for the viewer's raw and rendered modes. Text is empty when binary. */
-export interface FileContentView { path: string; text: string; binary?: boolean; truncated?: boolean; bytes: number }
+export interface FileContentView { path: string; text: string; binary?: boolean; truncated?: boolean; bytes: number; sha256?: string }
+/** One answer under a comment. */
+export interface ReplyView { at: string; by?: string; text: string }
+/**
+ * A comment on a universe's code: on lines start..end of a file (counted in the
+ * new text, or the old one when side is "old"), or on the file when start is absent.
+ */
+export interface CommentView {
+  id: string; at: string; by?: string; repo: string; path: string;
+  start?: number; end?: number; side?: 'old' | 'new' | ''; quote?: string; text: string;
+  replies: ReplyView[]; resolved?: boolean; resolvedAt?: string; resolvedBy?: string;
+}
 
 export interface RepoView { key: string; clone?: string; loc?: LocView; url: string; dir: string; cloned: boolean; follows?: string; behind?: number; ahead?: number; dirty?: boolean }
 export interface HostDefView {
@@ -119,3 +130,55 @@ export interface Op {
   state: 'running' | 'done' | 'failed'; error?: string; started: string; ended?: string; lines: OpLine[];
 }
 export interface Hello { version: string; commit?: string; date?: string; readOnly?: boolean; ops: Op[] }
+
+/** A coding agent working in a universe, as its own session or the agent bridge sees it. */
+export interface AgentView {
+  id: string;
+  name?: string;
+  tool?: string;
+  state?: string;
+  dir: string;
+  focused?: boolean;
+  /** It said itself that it works here (`multiversectl agents bind`), not only by its folder. */
+  bound?: boolean;
+  /** What it said it is doing here. */
+  as?: string;
+  boundAt?: string;
+  /** Who sees it: 'direct' (its own tool's sessions on this machine), 'bridge' (herdr), or both. */
+  via?: string[];
+  /** When a message reaches it: 'now', or 'stop' (Claude Code without herdr: at its next stop, through its hook). */
+  delivery?: 'now' | 'stop';
+  /** Messages waiting for it, oldest first: they go together when it can take them. */
+  queued?: { id: string; text: string; at: string }[];
+}
+
+/** One step of an agent's conversation, read from its transcript. */
+export interface AgentTurn {
+  role: 'user' | 'agent' | 'tool';
+  /** Markdown for the agent, what was said for the person, what it was asked for a tool. */
+  text?: string;
+  tool?: string;
+  failed?: boolean;
+  /** Sent from the web view: comments, or a message from the page. */
+  web?: boolean;
+  at?: string;
+}
+
+/** An agent's conversation: its turns, or its terminal's text for an agent only herdr sees. */
+export interface AgentScreen {
+  from: 'conversation' | 'terminal';
+  turns?: AgentTurn[];
+  text?: string;
+}
+
+export interface AgentsView {
+  agents: AgentView[];
+  /** Why a source could not list them, when one could not. */
+  error?: string;
+}
+
+export interface SettingsView {
+  agentBridge: string;
+  /** The bridge programs installed on the machine. */
+  bridges: string[];
+}

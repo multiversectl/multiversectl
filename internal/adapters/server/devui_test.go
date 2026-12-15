@@ -2,12 +2,21 @@ package server
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"math"
 	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
 	"testing"
 	"time"
+
+	"github.com/multiversectl/multiversectl/internal/app"
 )
 
 // TestDevUI serves the web view over an invented project, for looking at it
@@ -17,6 +26,107 @@ import (
 //
 //	MVCTL_DEV_UI=1 go test ./internal/adapters/server -run TestDevUI -timeout 0
 type demo struct{ *fake }
+
+// The file the demo shows as it is now, and edits in place.
+var demoFile = "from decimal import Decimal\n\nfrom django.db import models\n\nfrom .customers import Customer\n\n\n" +
+	"class Invoice(models.Model):\n    \"\"\"An invoice as it was issued: what it is for, and to whom.\"\"\"\n\n" +
+	"    number = models.CharField(max_length=20, unique=True)\n    customer = models.ForeignKey(Customer, on_delete=models.PROTECT)\n" +
+	"    issued = models.DateField()\n" + strings.Repeat("    # …\n", 5) +
+	"    net = models.DecimalField(max_digits=10, decimal_places=2)\n    tax = models.DecimalField(max_digits=10, decimal_places=2, default=0)\n\n" +
+	"    @property\n    def total(self) -> Decimal:\n        return self.net + self.tax\n"
+
+func (d demo) File(_ context.Context, _, _, _, file string) (fileContentView, error) {
+	sum := sha256.Sum256([]byte(demoFile))
+	return fileContentView{Path: file, Text: demoFile, Bytes: int64(len(demoFile)), SHA256: hex.EncodeToString(sum[:])}, nil
+}
+
+func (d demo) SaveFile(ctx context.Context, r saveRequest) (fileContentView, error) {
+	cur, _ := d.File(ctx, "", "", "", r.File)
+	if cur.SHA256 != r.SHA256 {
+		return cur, app.ErrFileChanged
+	}
+	demoFile = r.Text
+	return d.File(ctx, "", "", "", r.File)
+}
+
+// Agents are two pretend agents in universe 3, so the page's agent menu can
+// be tried; a message to them is only logged.
+func (d demo) Agents(_ context.Context, _, universe string) (agentsView, error) {
+	if universe != "3" {
+		return agentsView{Agents: []agentView{}}, nil
+	}
+	demoMu.Lock()
+	defer demoMu.Unlock()
+	list := []agentView{
+		{ID: "claude:8f3c2a1e", Tool: "claude", Name: "tax column", State: "idle", Dir: "/demo/universes/3/api", Bound: true, As: "keeping the tax column", BoundAt: time.Now().Add(-40 * time.Minute).UTC().Format(time.RFC3339), Via: []string{"direct"}, Delivery: "stop"},
+		{ID: "codex:01a2b3c4", Tool: "codex", State: "working", Dir: "/demo/universes/3/ui", Focused: true, Via: []string{"direct", "bridge"}, Delivery: "now"},
+		{ID: "w2:p3", Tool: "opencode", State: "idle", Dir: "/demo/universes/3/billing", Via: []string{"bridge"}, Delivery: "now"},
+	}
+	for i := range list {
+		list[i].Queued = demoQueue[list[i].ID]
+	}
+	return agentsView{Agents: list}, nil
+}
+
+// The demo's queue: what a message to a busy agent, or to Claude Code, waits in.
+var (
+	demoMu    sync.Mutex
+	demoQueue = map[string][]queuedView{"claude:8f3c2a1e": {
+		{ID: "1", Text: "Also round the tax to the cent, half up.", At: time.Now().Add(-3 * time.Minute).UTC().Format(time.RFC3339)},
+		{ID: "2", Text: "And add the column to the CSV export.", At: time.Now().Add(-time.Minute).UTC().Format(time.RFC3339)},
+	}}
+)
+
+// CheckoutDir is this repository, so a language server has real code to read.
+func (d demo) CheckoutDir(context.Context, string, string, string) (string, error) {
+	return filepath.Abs("../../..")
+}
+
+func (d demo) AgentScreen(_ context.Context, _, _, id string, _ int) (app.Screen, error) {
+	if id == "codex:01a2b3c4" {
+		return app.Screen{From: "terminal", Text: "› Make the invoice list show the tax column\n\n• Reading ui/src/invoices/list.tsx\n• Editing ui/src/invoices/list.tsx (+18 -4)\n\n  Working (1m 12s • esc to interrupt)\n"}, nil
+	}
+	t0 := time.Now().Add(-55 * time.Minute)
+	at := func(m int) time.Time { return t0.Add(time.Duration(m) * time.Minute) }
+	return app.Screen{From: "conversation", Turns: []app.Turn{
+		{Role: "user", Text: "Add a tax column to invoices, kept apart from the net amount.", At: at(0)},
+		{Role: "agent", Text: "I'll split `total` into **net** and **tax** on the `Invoice` model, and keep `total` as their sum so nothing reading it breaks.", At: at(1)},
+		{Role: "tool", Tool: "Read", Text: "api/invoices/models.py", At: at(1)},
+		{Role: "tool", Tool: "Edit", Text: "api/invoices/models.py", At: at(2)},
+		{Role: "tool", Tool: "Bash", Text: "python manage.py makemigrations invoices", At: at(3)},
+		{Role: "tool", Tool: "Bash", Text: "pytest api/invoices -q", Failed: true, At: at(4)},
+		{Role: "tool", Tool: "Edit", Text: "api/invoices/tests/test_tax.py", At: at(5)},
+		{Role: "tool", Tool: "Bash", Text: "pytest api/invoices -q", At: at(6)},
+		{Role: "agent", Text: "Done. The model now keeps both amounts:\n\n```python\nnet = models.DecimalField(max_digits=10, decimal_places=2)\ntax = models.DecimalField(max_digits=10, decimal_places=2, default=0)\n\n@property\ndef total(self):\n    return self.net + self.tax\n```\n\n- Migration `0007_invoice_net_tax` fills `tax` with 0 for invoices already issued.\n- One test failed at first: the fixture still set `total`. Fixed.", At: at(7)},
+		{Role: "user", Web: true, Text: "The user left a comment on the code of universe 3, waiting for you:\n\nc1 on api/invoices/models.py:20-21:\n  Should tax be nullable for the invoices imported before this?", At: at(20)},
+		{Role: "agent", Text: "No — the migration fills it with `0`, so the total reads the same for old invoices. I added a test for that and answered on the comment.", At: at(21)},
+		{Role: "tool", Tool: "Bash", Text: "multiversectl universe comments reply 3 c1 --by claude --resolve \"…\"", At: at(22)},
+	}}, nil
+}
+
+func (d demo) PromptAgent(_ context.Context, r promptRequest) (bool, error) {
+	fmt.Printf("prompt %s %s %s: waiting=%v %q\n", r.Universe, r.ID, r.Action, r.Waiting, r.Text)
+	demoMu.Lock()
+	defer demoMu.Unlock()
+	q := demoQueue[r.ID]
+	switch r.Action {
+	case "unqueue":
+		demoQueue[r.ID] = slices.DeleteFunc(q, func(m queuedView) bool { return m.ID == r.Message })
+		return false, nil
+	case "flush":
+		delete(demoQueue, r.ID)
+		return false, nil
+	}
+	if r.ID == "w2:p3" && len(q) == 0 {
+		return false, nil
+	}
+	text := r.Text
+	if r.Waiting {
+		text = strings.TrimSpace(text + "\n\n(the comments waiting)")
+	}
+	demoQueue[r.ID] = append(q, queuedView{ID: strconv.FormatInt(time.Now().UnixNano(), 10), Text: text, At: time.Now().UTC().Format(time.RFC3339)})
+	return true, nil
+}
 
 func (d demo) FleetStats(_ context.Context, _ string) (fleetStatsView, error) {
 	t := float64(time.Now().UnixMilli()) / 1000
@@ -132,7 +242,13 @@ func TestDevUI(t *testing.T) {
 		t.Skip("set MVCTL_DEV_UI=1 to serve the example fleet")
 	}
 	b := demo{fake: demoFleet()}
-	err := Serve(context.Background(), b, Options{Addr: "127.0.0.1:7791", Version: "1.4.0", Token: "devtoken"},
+	opts := Options{Addr: "127.0.0.1:7791", Version: "1.4.0", Token: "devtoken"}
+	// MVCTL_DEV_UI_DIR serves a build of the web app from a folder (ng build's
+	// browser/ folder) instead of the one embedded: no rebuild of this test.
+	if dir := os.Getenv("MVCTL_DEV_UI_DIR"); dir != "" {
+		opts.App = os.DirFS(dir)
+	}
+	err := Serve(context.Background(), b, opts,
 		func(u string) { fmt.Println("example fleet on", u) })
 	if err != nil {
 		t.Fatal(err)
@@ -232,7 +348,15 @@ func demoFleet() *fake {
 			{SHA: "3f1c2a1b0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b", Author: "robin", At: now.Add(-3 * time.Hour).Format(time.RFC3339),
 				Subject: "chore: rename the VAT tests to tax"},
 		}},
-		patch:   patchView{Path: "api/invoices/models.py", Patch: "diff --git a/api/invoices/models.py b/api/invoices/models.py\nindex 3f1c2a1..9b7d0e4 100644\n--- a/api/invoices/models.py\n+++ b/api/invoices/models.py\n@@ -18,7 +18,9 @@ class Invoice(models.Model):\n     customer = models.ForeignKey(Customer, on_delete=models.PROTECT)\n     issued = models.DateField()\n-    total = models.DecimalField(max_digits=10, decimal_places=2)\n+    net = models.DecimalField(max_digits=10, decimal_places=2)\n+    tax = models.DecimalField(max_digits=10, decimal_places=2, default=0)\n \n+    @property\n+    def total(self):\n+        return self.net + self.tax\n"},
+		patch: patchView{Path: "api/invoices/models.py", Patch: "diff --git a/api/invoices/models.py b/api/invoices/models.py\nindex 3f1c2a1..9b7d0e4 100644\n--- a/api/invoices/models.py\n+++ b/api/invoices/models.py\n@@ -18,7 +18,9 @@ class Invoice(models.Model):\n     customer = models.ForeignKey(Customer, on_delete=models.PROTECT)\n     issued = models.DateField()\n-    total = models.DecimalField(max_digits=10, decimal_places=2)\n+    net = models.DecimalField(max_digits=10, decimal_places=2)\n+    tax = models.DecimalField(max_digits=10, decimal_places=2, default=0)\n \n+    @property\n+    def total(self):\n+        return self.net + self.tax\n"},
+		comments: []commentView{
+			{ID: "c1", At: now.Add(-50 * time.Minute).Format(time.RFC3339), By: "user", Repo: "api", Path: "api/invoices/models.py", Start: 20, End: 21,
+				Quote:   "    net = models.DecimalField(max_digits=10, decimal_places=2)\n    tax = models.DecimalField(max_digits=10, decimal_places=2, default=0)",
+				Text:    "Should tax be nullable for the invoices imported before this?",
+				Replies: []replyView{{At: now.Add(-30 * time.Minute).Format(time.RFC3339), By: "claude", Text: "No: the migration fills it with 0 for those, so the total reads the same. Added a test for it in test_tax.py."}}},
+			{ID: "c2", At: now.Add(-20 * time.Minute).Format(time.RFC3339), By: "user", Repo: "api", Path: "api/invoices/tax.py",
+				Text: "Split the rounding into its own function, it is used by the export too.", Replies: []replyView{}},
+		},
 		logHold: true,
 		system: systemView{Server: versionInfo{Version: "1.4.0", Commit: "9f21c0a", Date: "2026-10-20"},
 			Format: "multiverse.dev/v1alpha1", Listen: "127.0.0.1:7777", Started: now.Add(-3 * time.Hour).Format(time.RFC3339),

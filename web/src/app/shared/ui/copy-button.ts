@@ -21,7 +21,7 @@ import { Icon } from './icon';
     </button>`,
   styles: `
     :host { display: inline-flex; max-width: 100% }
-    .copy { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 3px 8px; border: 1px solid var(--line);
+    .copy { display: inline-flex; align-items: center; gap: .5rem; max-width: 100%; padding: .1875rem .5rem; border: 1px solid var(--line);
       border-radius: var(--r-sm); background: var(--sunk); color: var(--text); font-size: .9em; cursor: pointer; text-align: left }
     .copy:hover { border-color: var(--accent) }
     .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }

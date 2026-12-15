@@ -633,3 +633,7 @@ func TestAnOldNameSaysTheNewOne(t *testing.T) {
 		}
 	}
 }
+
+func (s startStore) Comments(string) ([]domain.Comment, error)  { return nil, nil }
+func (s startStore) CreateComment(string, domain.Comment) error { return nil }
+func (s startStore) SaveComment(string, domain.Comment) error   { return nil }

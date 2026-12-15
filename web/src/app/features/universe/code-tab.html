@@ -1,3 +1,4 @@
+<!-- Two short rows over the code: the repositories and what can be done, then the branch and what is read. -->
 <div class="bar">
   @if (rows(); as list) {
     <div class="tabs repos" role="tablist" aria-label="Repositories" (keydown)="arrows($event, list.length, pickRepo.bind(this), repoIndex())">
@@ -21,6 +22,7 @@
           (dragleave)="over.set(null)">
           @if (r.review) { <mv-pr-icon [state]="r.review.state" /> }
           {{ r.repo }}
+          @if (comments.openByRepo().get(r.repo); as n) { <span class="cmt" [title]="n + ' open comment' + (n === 1 ? '' : 's')"><mv-icon name="comment" />{{ n }}</span> }
           @if (counts(r); as c) {
             <b class="add" [class.landed]="c.kind === 'landed'">+{{ c.d.added }}</b><b class="del" [class.landed]="c.kind === 'landed'">−{{ c.d.removed }}</b>
             @if (c.kind !== 'branch') { <span class="sr-only">{{ c.kind }}</span> }
@@ -41,42 +43,56 @@
     <mv-skeleton width="22rem" height="2.2rem" />
   }
   <span class="grow"></span>
-  <span class="muted small" title="The last time the clones asked their remotes, which is how old what is measured against them can be.">{{ age() }}</span>
-  @if (store.universe(); as u) { <mv-copy [text]="u.dir" label="Folder" /> }
-  <button type="button" class="btn small" (click)="browser()?.open()" [disabled]="!browser()" title="Browse the diff full screen">
-    <mv-icon name="expand" /> Full view
+  <span class="muted small age" title="The last time the clones asked their remotes, which is how old what is measured against them can be.">{{ age() }}</span>
+  <button type="button" class="btn small" (click)="agentsOpen.set(true)" aria-haspopup="dialog"
+          [title]="agents.agents().length ? 'The agents working in this universe: send one a message or the comments waiting' : 'Reach the agents working in this universe'">
+    <mv-icon name="agent" /> Agents
+    @if (agents.agents().length) { <span class="n">{{ agents.agents().length }}</span> }
+    @if (comments.waiting().length; as w) { <span class="cmt" [title]="w + ' comment' + (w === 1 ? '' : 's') + ' waiting for an answer'"><mv-icon name="comment" />{{ w }}</span> }
   </button>
-  <button type="button" class="btn small" [disabled]="loading()" [attr.aria-busy]="loading()" title="Ask the remotes, then read the branches and their requests again" (click)="reread()">
-    <mv-icon name="refresh" /> Reread
+  @if (store.universe(); as u) { <mv-copy [text]="u.dir" label="Folder" /> }
+  <button type="button" class="btn small" (click)="browser()?.open()" [disabled]="!browser()" title="Browse the diff full screen" aria-label="Full view">
+    <mv-icon name="expand" /><span class="lbl">Full view</span>
+  </button>
+  <button type="button" class="btn small" [disabled]="loading()" [attr.aria-busy]="loading()" [title]="'Ask the remotes, then read the branches and their requests again' + (age() ? ' (' + age() + ')' : '')" aria-label="Reread" (click)="reread()">
+    <mv-icon name="refresh" /><span class="lbl">Reread</span>
   </button>
 </div>
 
-@if (error() && rows()) { <p class="muted small"><mv-badge tone="warn">the last read failed</mv-badge> {{ error() }}</p> }
+@if (error() && rows()) { <p class="muted small failed"><mv-badge tone="warn">the last read failed</mv-badge> {{ error() }}</p> }
 
 @if (row(); as r) {
-  <section class="repo" role="tabpanel" [attr.aria-label]="r.repo">
     <div class="head row">
       @if (r.branch) { <span class="chip" title="The branch checked out in this repository"><mv-icon name="branch" /> {{ r.branch }}</span> }
       <mv-pr-chip [review]="r.review" [error]="r.reviewError" [stat]="r.change" [base]="r.base" [landed]="!!r.landed" />
       @if (r.landed) { <mv-badge tone="info" [hint]="landedHint(r)">landed</mv-badge> }
       @for (f of facts(); track f.text) { <span class="fact" [class]="f.kind" [attr.title]="f.title">{{ f.text }}</span> }
+      <span class="grow"></span>
+      @if (scopes().length) {
+        <div class="tabs sub" role="tablist" aria-label="What to read" (keydown)="arrows($event, scopes().length, pickScope.bind(this), scopeIndex())">
+          @for (s of scopes(); track s) {
+            <button type="button" role="tab" class="tab" [class.on]="s === activeScope()" [attr.aria-selected]="s === activeScope()" [attr.tabindex]="s === activeScope() ? 0 : -1" (click)="select(r.repo, s)">
+              {{ scopeLabel(s) }}
+              <span class="muted">{{ plural(scopeStat(s)!.files, 'file') }}</span>
+              <b class="add">+{{ scopeStat(s)!.added }}</b><b class="del">−{{ scopeStat(s)!.removed }}</b>
+            </button>
+          }
+        </div>
+      }
     </div>
+}
 
-    @if (scopes().length) {
-      <div class="tabs sub" role="tablist" aria-label="What to read" (keydown)="arrows($event, scopes().length, pickScope.bind(this), scopeIndex())">
-        @for (s of scopes(); track s) {
-          <button type="button" role="tab" class="tab" [class.on]="s === activeScope()" [attr.aria-selected]="s === activeScope()" [attr.tabindex]="s === activeScope() ? 0 : -1" (click)="select(r.repo, s)">
-            {{ scopeLabel(s) }}
-            <span class="muted">{{ plural(scopeStat(s)!.files, 'file') }}</span>
-            <b class="add">+{{ scopeStat(s)!.added }}</b><b class="del">−{{ scopeStat(s)!.removed }}</b>
-          </button>
-        }
-      </div>
-    }
-    <mv-diff-browser [multiverse]="store.multiverse()" [universe]="store.name()" [repo]="r.repo" [scope]="activeScope()" [base]="r.base ?? ''" [root]="r.path ?? ''" [tick]="tick()" [repos]="repoNames()" (repoChange)="select($event)" [emptyMessage]="nothingToRead()" />
+
+@if (row(); as r) {
+  <section class="repo" role="tabpanel" [attr.aria-label]="r.repo">
+    <mv-diff-browser [multiverse]="store.multiverse()" [universe]="store.name()" [repo]="r.repo" [scope]="activeScope()" [base]="r.base ?? ''" [root]="r.path ?? ''" [tick]="tick()" [repos]="repoNames()" (repoChange)="select($event)" [emptyMessage]="nothingToRead()" (saved)="reread(false)" />
   </section>
 } @else if (rows() && !rows()!.length) {
   <p class="muted">This universe has no repositories checked out.</p>
 } @else if (!error()) {
   <div class="stack"><mv-skeleton height="2rem" /><mv-skeleton height="2rem" width="70%" /><mv-skeleton height="2rem" width="85%" /></div>
+}
+
+@if (agentsOpen()) {
+  <mv-drawer title="Agents" width="52rem" (closed)="agentsOpen.set(false)"><mv-agent-panel /></mv-drawer>
 }

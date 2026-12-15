@@ -564,6 +564,11 @@ type Config struct {
 	// Ignored is the paths of catalog nodes this machine leaves out (see
 	// domain.Node.Ignored), as they are written in the tree: "backend/billing".
 	Ignored []string `yaml:"ignored,omitempty"`
+
+	// AgentBridge is the program that reaches the coding agents running on
+	// this machine (see AgentBridge), "" for none. Only a program named
+	// multiversectl-* is taken: it is run by the web view on request.
+	AgentBridge string `yaml:"agentBridge,omitempty"`
 }
 
 // ConfigStore persists Config for the current user.
@@ -751,6 +756,11 @@ type Store interface {
 	Notes(id string) ([]domain.Note, error)
 	CreateNote(id string, n domain.Note) error
 	SaveNote(id string, n domain.Note) error
+	// Comments are the remarks left on a universe's code, removed ones
+	// included, in the order they were made; Create and Save are as for notes.
+	Comments(id string) ([]domain.Comment, error)
+	CreateComment(id string, c domain.Comment) error
+	SaveComment(id string, c domain.Comment) error
 }
 
 // Output is the presentation port; use cases never write to stdout directly.
@@ -873,4 +883,129 @@ func (e *Busy) Error() string {
 		return e.What + " is busy: another multiversectl is working on it"
 	}
 	return e.What + " is busy: " + e.Holder + " is working on it"
+}
+
+// AgentBridge reaches the coding agents running in terminals on this machine —
+// Claude Code, Codex, OpenCode, whatever the terminal manager behind the bridge
+// recognises — so a person can send one a message from the web view. The core
+// knows only this contract; the bridge (multiversectl-herdr, for one) is a
+// program of its own: `<bridge> agents` prints the agents as a JSON array of
+// Agent, and `<bridge> prompt <id>` submits standard input to one as a prompt;
+// `<bridge> self` prints the Agent the calling process runs in, and
+// `<bridge> read <id>` what its terminal shows lately.
+type AgentBridge interface {
+	// Program is the bridge configured, "" when there is none.
+	Program() string
+	Agents(ctx context.Context) ([]Agent, error)
+	Prompt(ctx context.Context, id, text string) error
+	// Self is the agent this process was started by: how an agent names itself.
+	Self(ctx context.Context) (Agent, error)
+	// Read is the recent text of the agent's terminal, the last lines lines of it.
+	Read(ctx context.Context, id string, lines int) (string, error)
+	// Candidates are the programs on PATH that could be the bridge.
+	Candidates() []string
+}
+
+// Agent is one coding agent the bridge can see.
+type Agent struct {
+	// ID is the bridge's own handle for it, passed back to Prompt.
+	ID string `json:"id"`
+	// Name is what the person called it, if anything; Tool what it is
+	// ("claude", "codex"); State whether it is working, idle or blocked.
+	Name  string `json:"name,omitempty"`
+	Tool  string `json:"tool,omitempty"`
+	State string `json:"state,omitempty"`
+	// Dir is where it runs, which is how a universe finds its own agents.
+	Dir string `json:"dir"`
+	// Focused is the one the person is looking at.
+	Focused bool `json:"focused,omitempty"`
+	// Session is the tool's own id for the conversation (Claude Code's
+	// session, Codex's thread), when known: how one agent seen by both the
+	// bridge and AgentSessions is known to be one.
+	Session string `json:"session,omitempty"`
+	// Pane is the bridge's id for an agent AgentSessions found too: messages
+	// go through the bridge, which types them in at once.
+	Pane string `json:"pane,omitempty"`
+	// Promptable says its own session takes a message mid-session (Codex's
+	// queue); one that does not hears from outside only through a pane, or at
+	// its stop hook.
+	Promptable bool `json:"promptable,omitempty"`
+	// Via says who sees it: "bridge", "direct", or both.
+	Via []string `json:"via,omitempty"`
+	// Bound is set when the agent said it works in the universe (see
+	// BindAgent); the bridge never sets it.
+	Bound *Binding `json:"bound,omitempty"`
+}
+
+// AgentSessions reaches the coding agents directly, through what each tool
+// keeps on the machine — Claude Code's and Codex's sessions and transcripts —
+// with no terminal manager in between. Its ids are "<tool>:<session>".
+type AgentSessions interface {
+	// Agents are the sessions running now.
+	Agents(ctx context.Context) ([]Agent, error)
+	// Self is the agent this process was started by, read from the
+	// environment the tool gives the commands it runs; false when none.
+	Self(ctx context.Context) (Agent, bool)
+	// Conversation is the agent's conversation, its last limit turns.
+	Conversation(ctx context.Context, id string, limit int) ([]Turn, error)
+	// Prompt hands a Promptable agent a message now; for one that is not, it
+	// is an error (its messages wait in the AgentInbox).
+	Prompt(ctx context.Context, id, text string) error
+}
+
+// Turn is one step of an agent's conversation: what the person said, what the
+// agent answered (markdown), or a tool it used.
+type Turn struct {
+	// Role is "user", "agent" or "tool".
+	Role string `json:"role"`
+	Text string `json:"text,omitempty"`
+	// Tool is the tool's name, Text then what it was asked, in a few words;
+	// Failed says it answered with an error.
+	Tool   string `json:"tool,omitempty"`
+	Failed bool   `json:"failed,omitempty"`
+	// Web says a user turn came from the web view: comments or a message
+	// sent from the page, not typed in the terminal.
+	Web bool      `json:"web,omitempty"`
+	At  time.Time `json:"at,omitempty"`
+}
+
+// AgentInbox holds the messages for agents that cannot be reached at once, a
+// file each under the universe, until the agent takes them (its stop hook
+// does). The state store is one.
+type AgentInbox interface {
+	QueueMessage(universe string, m Message) error
+	// Messages are the agent's messages in the universe, oldest first, left there.
+	Messages(universe, agent string) ([]Message, error)
+	// TakeMessages returns the agent's messages in the universe and removes them.
+	TakeMessages(universe, agent string) ([]Message, error)
+	// DropMessage removes one, by its id; none there is no error.
+	DropMessage(universe, agent, id string) error
+}
+
+// Message is a message waiting for an agent.
+type Message struct {
+	// ID orders the messages: the time it was queued, in nanoseconds.
+	ID    string    `json:"id"`
+	Agent string    `json:"agent"`
+	Text  string    `json:"text"`
+	At    time.Time `json:"at"`
+}
+
+// Binding is an agent's word that it works in a universe: certain where its
+// folder is only a guess, since an agent can run anywhere and cd anywhere.
+type Binding struct {
+	// Agent is the bridge's id for it.
+	Agent string `json:"agent"`
+	Tool  string `json:"tool,omitempty"`
+	// As is what it says it is doing there, if it said.
+	As string    `json:"as,omitempty"`
+	At time.Time `json:"at"`
+}
+
+// BindingStore keeps the bindings of each universe, one file to an agent. The
+// state store is one; a Store that is not has no bindings.
+type BindingStore interface {
+	Bindings(id string) ([]Binding, error)
+	SaveBinding(id string, b Binding) error
+	DeleteBinding(id, agent string) error
 }

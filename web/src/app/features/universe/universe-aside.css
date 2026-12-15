@@ -1,30 +1,32 @@
 :host { display: block; min-width: 0 }
-.aside { display: flex; flex-direction: column; gap: 22px; padding: 2px 0 }
-h3 { margin: 0 0 8px; font-size: .86rem; font-weight: 600; color: var(--muted) }
+/* As a sticky column it must not be taller than the screen, or its end (the details) is out of reach until the page ends. In the drawer it scrolls with the drawer. */
+:host(.summary) { max-height: calc(100dvh - var(--top, 0px) - 2.5rem); overflow-y: auto; overscroll-behavior: contain; padding-right: .25rem }
+.aside { display: flex; flex-direction: column; gap: 1.375rem; padding: .125rem 0 }
+h3 { margin: 0 0 .5rem; font-size: .86rem; font-weight: 600; color: var(--muted) }
 ul { list-style: none; margin: 0; padding: 0 }
-.links li, .plain li { display: flex; flex-direction: column; gap: 3px; padding: 7px 0; border-top: 1px solid var(--line-soft) }
+.links li, .plain li { display: flex; flex-direction: column; gap: .1875rem; padding: .4375rem 0; border-top: 1px solid var(--line-soft) }
 /* A repository is one row, not two. The panel is narrow, so stacking the name
    above its state spent a whole line on each and made a list of six repositories
    twelve rows of mostly empty space. Name and branch on the left, what is true
    of it on the right, and the line only breaks when there is genuinely no room:
    the common case — a repository in step — is then one short line. */
-.repos .repo-row { flex-direction: row; align-items: center; justify-content: space-between; gap: 6px 10px; flex-wrap: wrap }
-.repos .who { min-width: 0; flex: 1 1 auto; display: flex; align-items: center; gap: 6px; flex-wrap: wrap }
+.repos .repo-row { flex-direction: row; align-items: center; justify-content: space-between; gap: .375rem .625rem; flex-wrap: wrap }
+.repos .who { min-width: 0; flex: 1 1 auto; display: flex; align-items: center; gap: .375rem; flex-wrap: wrap }
 .repos .state { flex: 0 0 auto; justify-content: flex-end }
 .links li:first-child, .plain li:first-child { border-top: 0; padding-top: 0 }
 .links a { font: .86rem/1.4 var(--mono); overflow-wrap: anywhere; text-decoration: none }
 .links a .u { text-decoration: underline; text-underline-offset: 3px }
-.links a mv-icon { margin-left: 6px }
+.links a mv-icon { margin-left: .375rem }
 .from { font-size: .8rem }
-.state { display: flex; align-items: center; gap: 6px; flex-wrap: wrap }
+.state { display: flex; align-items: center; gap: .375rem; flex-wrap: wrap }
 .clean { font-size: .82rem }
-.act li { flex-direction: row; align-items: baseline; gap: 8px; flex-wrap: wrap }
+.act li { flex-direction: row; align-items: baseline; gap: .5rem; flex-wrap: wrap }
 .act .dot { flex: none; align-self: center }
 .link { font: 500 .88rem var(--sans); color: var(--text); background: none; border: 0; padding: 0; cursor: pointer; text-align: left; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px }
 .link:hover { text-decoration-color: var(--accent) }
 .when { font-size: .8rem; margin-left: auto }
 .none { margin: 0; font-size: .88rem }
-dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 7px 14px; margin: 0; align-items: center; font-size: .9rem }
+dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .4375rem .875rem; margin: 0; align-items: center; font-size: .9rem }
 dt { color: var(--muted) } dd { margin: 0; overflow-wrap: anywhere }
-h4 { margin: 10px 0 2px; font-size: .74rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--faint, var(--muted)) }
+h4 { margin: .625rem 0 .125rem; font-size: .74rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--faint, var(--muted)) }
 h3 + h4 { margin-top: 0 }

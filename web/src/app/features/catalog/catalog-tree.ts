@@ -13,8 +13,7 @@ import { Icon } from '../../shared/ui/icon';
 import { Place } from '../../shared/ui/place';
 import { RepoChip } from '../../shared/ui/repo-chip';
 import { plural } from '../../core/util';
-import { FetchProgress } from './fetch-progress';
-import { Step, countNodes, leavesOf, stepKey } from './catalog.model';
+import { Step, countNodes, leavesOf, matchesFilter, stepKey } from './catalog.model';
 
 interface Row { node: NodeView; depth: number; expandable: boolean; open: boolean; root: boolean; parent: string | null; step?: Step }
 
@@ -71,7 +70,7 @@ export class CatalogTree {
 
   protected readonly rows = computed<Row[]>(() => {
     const f = this.filter().trim().toLowerCase();
-    const matches = (n: NodeView) => [n.name, n.path, n.repo ?? '', n.loc?.short ?? '', n.within ?? ''].some((s) => s.toLowerCase().includes(f));
+    const matches = (n: NodeView) => matchesFilter(n, f);
     // With a filter, what matches is shown with everything under it and the
     // way down to it; without one, every node is.
     const kept = new Set<string>();

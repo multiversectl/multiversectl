@@ -3,26 +3,30 @@
     @if (!plan()) {
       <div class="stack"><mv-skeleton height="2.4rem" /><mv-skeleton height="2.4rem" /></div>
     } @else {
-      @if (choices().length) {
-        <p class="muted lead">
-          @if (node().kind === 'multiverse') { Its manifest is recorded and the repositories it lists are cloned. }
-          @else { {{ plural(choices().length, 'multiverse') }} {{ choices().length === 1 ? 'is' : 'are' }} under it. Untick what you do not want. }
-        </p>
-        <ul class="targets">
-          @for (t of choices(); track t.path ?? t.name) {
-            <li>
-              @if (choices().length > 1) {
+      @if (choices().length > 1) {
+        <!-- A group of choices, named by what it asks, so a screen reader hears the question with each box. -->
+        <fieldset class="targets-set">
+          <legend class="muted lead">{{ plural(choices().length, 'multiverse') }} {{ choices().length === 1 ? 'is' : 'are' }} under it. Untick what you do not want.</legend>
+          <ul class="targets">
+            @for (t of choices(); track t.path ?? t.name) {
+              <li>
                 <label class="check">
                   <input type="checkbox" [checked]="!left().has(t.path ?? t.name)" (change)="toggle(t.path ?? t.name, $any($event.target).checked)" />
-                  <span><b>{{ t.name }}</b> <span class="muted mono where">{{ t.root }}</span></span>
+                  <span><b>{{ t.name }}</b> <span class="muted mono where">{{ t.root }}</span>
+                    @if (t.renamed) { <small class="muted renamed">{{ t.renamed }}</small> }</span>
                 </label>
-              } @else {
-                <span><b>{{ t.name }}</b> <span class="muted mono where">{{ t.root }}</span></span>
-              }
-              @if (t.renamed) { <small class="muted">{{ t.renamed }}</small> }
-            </li>
-          }
-        </ul>
+              </li>
+            }
+          </ul>
+        </fieldset>
+      } @else if (choices().length) {
+        <p class="muted lead">
+          @if (node().kind === 'multiverse') { Its manifest is recorded and the repositories it lists are cloned. }
+          @else { One multiverse is under it. }
+        </p>
+        @for (t of choices(); track t.path ?? t.name) {
+          <p class="one"><b>{{ t.name }}</b>@if (t.renamed) { <small class="muted renamed">{{ t.renamed }}</small> }</p>
+        }
       }
       @for (t of skipped(); track t.name) {
         <p class="skip"><mv-badge tone="mute">skipped</mv-badge> <b>{{ t.name }}</b> <span class="muted">{{ t.skip }}</span></p>
@@ -32,8 +36,8 @@
       @if (single(); as one) {
         <label class="field">
           <span>Where it lives</span>
-          <input type="text" name="root" autocomplete="off" spellcheck="false" [value]="where()" (input)="root.set($any($event.target).value)" />
-          <small>Its repositories and universes go here.</small>
+          <input type="text" name="root" autocomplete="off" spellcheck="false" aria-describedby="install-root-hint" [value]="where()" (input)="root.set($any($event.target).value)" />
+          <small id="install-root-hint">Its repositories and universes go here.</small>
         </label>
       }
       @if (choices().length) {

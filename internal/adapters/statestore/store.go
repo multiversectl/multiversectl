@@ -2,6 +2,7 @@ package statestore
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -281,8 +282,11 @@ func (s *Store) CreateNote(id string, n domain.Note) error {
 // one level at a time: making the whole path would make the universe's own
 // directory too, and so bring back a universe that was removed while a note
 // was being written for it.
-func (s *Store) makeNotesDir(id string) error {
-	for _, dir := range []string{s.ownPath(id), s.notesPath(id)} {
+func (s *Store) makeNotesDir(id string) error { return s.makeOwnDir(id, s.notesPath(id)) }
+
+// makeOwnDir makes one directory under the universe's own, the same way.
+func (s *Store) makeOwnDir(id, sub string) error {
+	for _, dir := range []string{s.ownPath(id), sub} {
 		switch err := os.Mkdir(dir, 0o755); {
 		case err == nil, errors.Is(err, fs.ErrExist):
 		case errors.Is(err, fs.ErrNotExist):
@@ -306,4 +310,237 @@ func (s *Store) SaveNote(id string, n domain.Note) error {
 		return fmt.Errorf("write note %s of universe %s: %w", n.ID, id, err)
 	}
 	return nil
+}
+
+// Comments on the code: the same arrangement as the journal, a file to a
+// comment under .multiverse/comments, so a person commenting in the web view
+// and an agent replying from a shell never rewrite each other's file.
+const commentsDir = "comments"
+
+func (s *Store) commentsPath(id string) string { return filepath.Join(s.ownPath(id), commentsDir) }
+
+func (s *Store) commentPath(id, commentID string) string {
+	return filepath.Join(s.commentsPath(id), commentID+noteExt)
+}
+
+// Comments reads every comment, removed ones included, in the order they were made.
+func (s *Store) Comments(id string) ([]domain.Comment, error) {
+	dir := s.commentsPath(id)
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read the comments of universe %s: %w", id, err)
+	}
+	out := make([]domain.Comment, 0, len(entries))
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), noteExt) {
+			continue
+		}
+		path := filepath.Join(dir, e.Name())
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return nil, fmt.Errorf("read comment %s of universe %s: %w", e.Name(), id, err)
+		}
+		if len(bytes.TrimSpace(data)) == 0 {
+			continue
+		}
+		var c domain.Comment
+		if err := json.Unmarshal(data, &c); err != nil {
+			return nil, fmt.Errorf("parse %s: %w", path, err)
+		}
+		out = append(out, c)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		a, b := domain.CommentNumber(out[i].ID), domain.CommentNumber(out[j].ID)
+		if a != b {
+			return a < b
+		}
+		return out[i].ID < out[j].ID
+	})
+	return out, nil
+}
+
+// CreateComment writes a comment under an id not taken yet, domain.ErrExists when it is.
+func (s *Store) CreateComment(id string, c domain.Comment) error {
+	data, err := json.Marshal(c)
+	if err != nil {
+		return fmt.Errorf("encode the comment: %w", err)
+	}
+	if err := s.makeOwnDir(id, s.commentsPath(id)); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(s.commentPath(id, c.ID), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+	if errors.Is(err, fs.ErrExist) {
+		return fmt.Errorf("universe %s already has a comment %s: %w", id, c.ID, domain.ErrExists)
+	}
+	if err != nil {
+		return fmt.Errorf("write comment %s of universe %s: %w", c.ID, id, err)
+	}
+	if _, err := f.Write(data); err != nil {
+		f.Close()
+		return fmt.Errorf("write comment %s of universe %s: %w", c.ID, id, err)
+	}
+	return f.Close()
+}
+
+// SaveComment writes over one comment: a reply, a resolution, a tombstone.
+func (s *Store) SaveComment(id string, c domain.Comment) error {
+	data, err := json.Marshal(c)
+	if err != nil {
+		return fmt.Errorf("encode the comment: %w", err)
+	}
+	if err := writeAtomic(s.commentPath(id, c.ID), data); err != nil {
+		return fmt.Errorf("write comment %s of universe %s: %w", c.ID, id, err)
+	}
+	return nil
+}
+
+// Agent bindings: a file to an agent under .multiverse/agents, named after its
+// id made safe for a file name.
+const agentsDir = "agents"
+
+// agentFile is an agent's id made safe for a file name; the hash keeps two ids
+// that read alike once made safe ("w1:p1", "w1_p1") apart.
+func agentFile(agent string) string {
+	safe := strings.Map(func(r rune) rune {
+		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r == '_' {
+			return r
+		}
+		return '_'
+	}, agent)
+	sum := sha256.Sum256([]byte(agent))
+	return fmt.Sprintf("%s-%x", safe, sum[:4])
+}
+
+func (s *Store) bindingPath(id, agent string) string {
+	return filepath.Join(s.ownPath(id), agentsDir, agentFile(agent)+".json")
+}
+
+// Bindings are the agents that said they work in the universe.
+func (s *Store) Bindings(id string) ([]app.Binding, error) {
+	dir := filepath.Join(s.ownPath(id), agentsDir)
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read the agents of universe %s: %w", id, err)
+	}
+	out := []app.Binding{}
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".json") {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(dir, e.Name()))
+		if err != nil {
+			return nil, err
+		}
+		var b app.Binding
+		if json.Unmarshal(data, &b) == nil && b.Agent != "" {
+			out = append(out, b)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].At.Before(out[j].At) })
+	return out, nil
+}
+
+func (s *Store) SaveBinding(id string, b app.Binding) error {
+	data, err := json.Marshal(b)
+	if err != nil {
+		return err
+	}
+	if err := s.makeOwnDir(id, filepath.Join(s.ownPath(id), agentsDir)); err != nil {
+		return err
+	}
+	return writeAtomic(s.bindingPath(id, b.Agent), data)
+}
+
+func (s *Store) DeleteBinding(id, agent string) error {
+	err := os.Remove(s.bindingPath(id, agent))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return err
+}
+
+// The inbox: messages for an agent that cannot be reached at once, a file each
+// under .multiverse/inbox/<agent>, taken (read and removed) by its stop hook.
+const inboxDir = "inbox"
+
+func (s *Store) inboxPath(id, agent string) string {
+	return filepath.Join(s.ownPath(id), inboxDir, agentFile(agent))
+}
+
+func (s *Store) QueueMessage(id string, m app.Message) error {
+	if m.ID == "" {
+		m.ID = fmt.Sprintf("%020d", m.At.UnixNano())
+	}
+	if strings.ContainsAny(m.ID, `/\.`) {
+		return fmt.Errorf("a message id cannot be %q", m.ID)
+	}
+	data, err := json.Marshal(m)
+	if err != nil {
+		return err
+	}
+	dir := s.inboxPath(id, m.Agent)
+	if err := s.makeOwnDir(id, filepath.Dir(dir)); err != nil {
+		return err
+	}
+	if err := os.Mkdir(dir, 0o755); err != nil && !errors.Is(err, fs.ErrExist) {
+		return err
+	}
+	return writeAtomic(filepath.Join(dir, m.ID+".json"), data)
+}
+
+// Messages reads the agent's messages, in the order they were queued (the
+// names are the times).
+func (s *Store) Messages(id, agent string) ([]app.Message, error) {
+	return s.readMessages(id, agent, false)
+}
+
+// TakeMessages reads them and removes them: whoever removes a file takes it,
+// so two hooks at once never both deliver one.
+func (s *Store) TakeMessages(id, agent string) ([]app.Message, error) {
+	return s.readMessages(id, agent, true)
+}
+
+func (s *Store) readMessages(id, agent string, take bool) ([]app.Message, error) {
+	dir := s.inboxPath(id, agent)
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var out []app.Message
+	for _, e := range entries {
+		if !strings.HasSuffix(e.Name(), ".json") {
+			continue
+		}
+		path := filepath.Join(dir, e.Name())
+		data, err := os.ReadFile(path)
+		if err != nil || (take && os.Remove(path) != nil) {
+			continue
+		}
+		var m app.Message
+		if json.Unmarshal(data, &m) == nil && m.Text != "" {
+			m.ID = strings.TrimSuffix(e.Name(), ".json")
+			out = append(out, m)
+		}
+	}
+	return out, nil
+}
+
+func (s *Store) DropMessage(id, agent, msg string) error {
+	if msg == "" || strings.ContainsAny(msg, `/\.`) {
+		return fmt.Errorf("no message %q", msg)
+	}
+	err := os.Remove(filepath.Join(s.inboxPath(id, agent), msg+".json"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return err
 }

@@ -76,3 +76,65 @@ export function fileTree(files: FileLike[], filter: string, collapsed: ReadonlyS
 export const STATUS_MARK: Record<string, string> = { added: 'A', modified: 'M', deleted: 'D', renamed: 'R', untracked: 'U' };
 
 /** Only a web address becomes a link: the field is free text that anyone with a shell wrote. */
+
+/** A line of code as the viewer draws it: what it is, its numbers in the old and new text, its mark and its text. */
+export type LineKind = 'ins' | 'rem' | 'ctx' | 'hunk' | 'meta';
+export interface NumberedLine { kind: LineKind; old?: number; new?: number; mark: string; code: string }
+
+const HUNK = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/;
+
+/**
+ * A patch with every line numbered as it is in the file before and after the
+ * change, which is what a comment on it has to name: a hunk header says where
+ * its lines start, and each line moves one or both counters on.
+ */
+export function numberPatch(patch: string): NumberedLine[] {
+  let o = 0, n = 0;
+  return classifyPatch(patch).map((l): NumberedLine => {
+    switch (l.kind) {
+      case 'hunk': {
+        const m = HUNK.exec(l.text);
+        if (m) { o = +m[1]; n = +m[2]; }
+        return { kind: 'hunk', mark: '', code: l.text };
+      }
+      case 'meta': return { kind: 'meta', mark: '', code: l.text };
+      case 'ins': return { kind: 'ins', new: n++, mark: '+', code: l.text.slice(1) };
+      case 'rem': return { kind: 'rem', old: o++, mark: '-', code: l.text.slice(1) };
+      default: return { kind: 'ctx', old: o++, new: n++, mark: ' ', code: l.text.slice(1) };
+    }
+  });
+}
+
+/** A file as it is now, numbered: every line is a line of the new text. */
+export function numberFile(text: string): NumberedLine[] {
+  const lines = text.split('\n');
+  if (lines.length > 1 && lines[lines.length - 1] === '') lines.pop();
+  return lines.map((code, i) => ({ kind: 'ctx', new: i + 1, mark: '', code }));
+}
+
+/**
+ * Highlighted HTML cut at its line breaks. highlight.js colours a whole file at
+ * once — which is what gets a comment or a string spanning lines right — and a
+ * token can run over a break; each line closes what is open at its end and the
+ * next opens it again, so every line is markup that stands on its own. The
+ * input is highlight.js's own output: escaped text and its spans, nothing else.
+ */
+export function splitHighlighted(html: string): string[] {
+  const out: string[] = [];
+  const open: string[] = [];
+  let line = '';
+  for (const t of html.match(/<span[^>]*>|<\/span>|\n|[^<\n]+|</g) ?? []) {
+    if (t === '\n') {
+      out.push(line + '</span>'.repeat(open.length));
+      line = open.join('');
+    } else if (t.startsWith('<span')) {
+      open.push(t); line += t;
+    } else if (t === '</span>') {
+      open.pop(); line += t;
+    } else {
+      line += t;
+    }
+  }
+  out.push(line + '</span>'.repeat(open.length));
+  return out;
+}

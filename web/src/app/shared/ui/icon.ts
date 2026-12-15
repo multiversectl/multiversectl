@@ -20,6 +20,7 @@ const STROKED: Record<string, string> = {
   stats: 'M2 13.5V2.5M2 13.5h12M5 10.5l3-3 2 2 3.5-4.5',
   system: 'M8 5.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6zM8 1.5v1.7M8 12.8v1.7M1.5 8h1.7M12.8 8h1.7M3.4 3.4l1.2 1.2M11.4 11.4l1.2 1.2M12.6 3.4l-1.2 1.2M4.6 11.4l-1.2 1.2',
   check: 'M3 8.5l3.2 3L13 4.5',
+  link: 'M6.5 9.5l3-3M7 4.5l1.2-1.2a2.8 2.8 0 0 1 4 4L11 8.5M9 11.5l-1.2 1.2a2.8 2.8 0 0 1-4-4L5 7.5',
   x: 'M3.5 3.5l9 9M12.5 3.5l-9 9',
   chevron: 'M6 3.5L10.5 8 6 12.5',
   chevronLeft: 'M10 3.5L5.5 8 10 12.5',
@@ -34,6 +35,10 @@ const STROKED: Record<string, string> = {
   play: 'M4.5 2.8v10.4L13 8z',
   stop: 'M3.5 3.5h9v9h-9z',
   plus: 'M8 3v10M3 8h10',
+  comment: 'M2.5 3.5h11v7.5H7.5L4.5 13.5V11h-2z',
+  edit: 'M10.5 2.5l3 3-8 8H2.5v-3zM9 4l3 3',
+  columns: 'M2 2.5h12v11H2zM8 2.5v11',
+  rows: 'M2 2.5h12v11H2zM2 8h12',
   menu: 'M2.5 4h11M2.5 8h11M2.5 12h11',
   warn: 'M8 2l6.5 11.5h-13zM8 6.5v3.3M8 11.6v.3',
   branch: 'M5 3v10M5 7.5c0-2 6-1 6-4.5M5 3a1 1 0 1 0 0-.01M5 13a1 1 0 1 0 0-.01M11 3a1 1 0 1 0 0-.01',
@@ -43,6 +48,11 @@ const STROKED: Record<string, string> = {
   clock: 'M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2zM8 4.8V8l2.2 1.4',
   arrowDown: 'M8 3v9M4 8.5l4 4 4-4',
   arrowUp: 'M8 13V4M4 7.5l4-4 4 4',
+  sliders: 'M2.5 4.5h6M11.5 4.5h2M2.5 11.5h2M7.5 11.5h6M10 3v3M6 10v3',
+  agent: 'M4 5.5h8a1.5 1.5 0 0 1 1.5 1.5v4.5A1.5 1.5 0 0 1 12 13H4a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 4 5.5zM8 5.5V3M8 2.5v.01M6 9v.5M10 9v.5',
+  send: 'M2.5 8l11-5.5-3.5 11-2.5-4.5zM7.5 9l6-6.5',
+  panel: 'M2 2.5h12v11H2zM10 2.5v11',
+  textSize: 'M2 13l3.5-9 3.5 9M3.3 10h4.4M10 13l2-5 2 5M10.8 11.2h2.4',
 };
 
 /** One mark, at the size of the text around it. */

@@ -35,11 +35,11 @@ const PHASE: Record<string, [Tone, string]> = {
       </ul>
     </section>`,
   styles: `
-    .progress { margin-bottom: 16px }
-    .count { font-weight: 400; margin-left: 6px }
-    li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; align-items: center }
+    .progress { margin-bottom: 1rem }
+    .count { font-weight: 400; margin-left: .375rem }
+    li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .125rem .875rem; align-items: center }
     .repo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-    .state { display: inline-flex; align-items: center; gap: 8px; justify-content: flex-end }
+    .state { display: inline-flex; align-items: center; gap: .5rem; justify-content: flex-end }
     .detail { grid-column: 1 / -1; font-size: .88rem; overflow-wrap: anywhere }`,
 })
 export class FetchProgress {

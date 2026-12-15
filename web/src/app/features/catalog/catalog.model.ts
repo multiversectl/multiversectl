@@ -33,3 +33,13 @@ export function leavesOf(n: NodeView): NodeView[] {
   if (n.ignored || n.unavailable) return [];
   return n.kind === 'multiverse' ? [n] : (n.children ?? []).flatMap(leavesOf);
 }
+
+/** Whether a node answers to a filter (already trimmed and lower-cased): by name, path or repository. */
+export function matchesFilter(n: NodeView, f: string): boolean {
+  return [n.name, n.path, n.repo ?? '', n.loc?.short ?? '', n.within ?? ''].some((s) => s.toLowerCase().includes(f));
+}
+
+/** How many nodes answer to a filter, said to a screen reader as it is typed. */
+export function countMatches(n: NodeView, f: string): number {
+  return (matchesFilter(n, f) ? 1 : 0) + (n.children ?? []).reduce((a, c) => a + countMatches(c, f), 0);
+}

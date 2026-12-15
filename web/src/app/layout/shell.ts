@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 import { Events } from '../core/events.service';
 import { Ops } from '../core/ops.service';
+import { Prefs } from '../core/prefs.service';
 import { ThemeService } from '../core/theme.service';
 import { Updater } from '../core/updater.service';
 import { AgoPipe } from '../shared/ui/ago.pipe';
@@ -15,18 +16,22 @@ import { UpdateDialog } from './update-dialog';
 
 interface Section { path: string; label: string; icon: string; exact?: boolean }
 
-/** The frame: the top bar, the sections on the left, and what the section shows. */
+/** The frame: the column on the left (name, sections, connection) and what the section shows. */
 @Component({
   selector: 'mv-shell',
   imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, OpsDock, ToastHost, UpdateBanner, UpdateDialog, AgoPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shell.html',
   styleUrl: './shell.css',
+  // The column's width, for what is pinned beside it (the operations dock) to start where it ends.
+  host: { '[style.--side-w]': "collapsed() ? '4rem' : null" },
 })
 export class Shell {
   protected readonly events = inject(Events);
   protected readonly ops = inject(Ops);
   protected readonly theme = inject(ThemeService);
+  // Read once at the start, so the sizes chosen apply on every page.
+  private readonly prefs = inject(Prefs);
   protected readonly updater = inject(Updater);
   private readonly router = inject(Router);
 
@@ -36,6 +41,7 @@ export class Shell {
     { path: '/catalog', label: 'Catalog', icon: 'catalog' },
     { path: '/stats', label: 'Resources', icon: 'stats' },
     { path: '/system', label: 'System', icon: 'system' },
+    { path: '/settings', label: 'Settings', icon: 'sliders' },
   ];
   protected readonly menu = signal(false);
   /** The sections as icons only; kept for the next visit. */

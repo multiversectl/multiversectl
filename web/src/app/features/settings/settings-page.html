@@ -1,0 +1,93 @@
+<div class="page-head">
+  <div>
+    <h1>Settings</h1>
+    <p>How the code reads in this browser, and how this machine reaches the agents working in its universes.</p>
+  </div>
+</div>
+
+<section class="card" aria-labelledby="text-h">
+  <h2 id="text-h"><mv-icon name="textSize" /> Text</h2>
+  <p class="muted">Kept in this browser.</p>
+
+  <div class="field">
+    <label for="text-size">Size</label>
+    <div class="control">
+      <button type="button" class="btn small icon" (click)="prefs.setTextSize(prefs.textSize() - 1)" [disabled]="prefs.textSize() <= text.min" aria-label="Smaller" aria-controls="text-size">A−</button>
+      <input id="text-size" type="range" [min]="text.min" [max]="text.max" step="1" [value]="prefs.textSize()" (input)="textSize($event)" [attr.aria-valuetext]="prefs.textSize() + ' pixels'" aria-describedby="text-size-v" />
+      <button type="button" class="btn small icon" (click)="prefs.setTextSize(prefs.textSize() + 1)" [disabled]="prefs.textSize() >= text.max" aria-label="Larger" aria-controls="text-size">A+</button>
+      <output id="text-size-v" for="text-size" class="mono">{{ prefs.textSize() }} px</output>
+      @if (prefs.textSize() !== text.initial) {
+        <button type="button" class="btn small ghost" (click)="prefs.setTextSize(text.initial)">Reset</button>
+      }
+    </div>
+  </div>
+  <p class="muted hint">The size of 1rem, which every page is measured in: the text, and with it the spacing, the panels and the controls, so the layout grows in proportion. 16 px is the browser's own.</p>
+
+  <div class="field">
+    <label for="code-size">Code</label>
+    <div class="control">
+      <button type="button" class="btn small icon" (click)="prefs.setCodeSize(prefs.codeSize() - 1)" [disabled]="prefs.codeSize() <= sizes.min" aria-label="Smaller code text" aria-controls="code-size">A−</button>
+      <input id="code-size" type="range" [min]="sizes.min" [max]="sizes.max" step="1" [value]="prefs.codeSize()" (input)="size($event)" [attr.aria-valuetext]="prefs.codePx() + ' pixels'" aria-describedby="code-size-v" />
+      <button type="button" class="btn small icon" (click)="prefs.setCodeSize(prefs.codeSize() + 1)" [disabled]="prefs.codeSize() >= sizes.max" aria-label="Larger code text" aria-controls="code-size">A+</button>
+      <output id="code-size-v" for="code-size" class="mono">{{ prefs.codePx() }} px</output>
+      @if (prefs.codeSize() !== sizes.initial) {
+        <button type="button" class="btn small ghost" (click)="prefs.setCodeSize(sizes.initial)">Reset</button>
+      }
+    </div>
+  </div>
+  <pre class="preview" tabindex="0" aria-label="How code reads at this size"><span class="n">12</span><span class="k">def</span> total(<span class="v">self</span>) -&gt; Decimal:
+<span class="n">13</span>    <span class="c"># the tax column is kept per line</span>
+<span class="n">14</span>    <span class="k">return</span> <span class="v">self</span>.subtotal + <span class="v">self</span>.tax</pre>
+  <p class="muted hint">The code beside the rest: in diffs, files, the editor and logs. Set against the size above, so it keeps its share as that changes.</p>
+</section>
+
+<section class="card" aria-labelledby="editor-h">
+  <h2 id="editor-h"><mv-icon name="edit" /> Editor</h2>
+  <label class="check">
+    <input type="checkbox" [checked]="prefs.languageServers()" (change)="prefs.setLanguageServers($any($event.target).checked)" />
+    <span><b>Language servers</b><br />
+      <span class="muted">Completion, hover, diagnostics and go-to-definition while editing a file, from the language's server run in the universe's checkout: gopls, typescript-language-server, pyright, rust-analyzer, clangd and others, when installed on this machine. A language server runs the project's tooling, so it is off until turned on here; this browser keeps the choice.</span></span>
+  </label>
+</section>
+
+<section class="card" aria-labelledby="agents-h">
+  <h2 id="agents-h"><mv-icon name="agent" /> Agents</h2>
+  <p>
+    The code tab lists the agents working in each universe, shows their conversation, and sends them a message or the comments waiting for them.
+  </p>
+
+  <h3>Directly</h3>
+  <p class="muted">
+    <strong>Claude Code</strong> and <strong>Codex</strong> are found from their own sessions on this machine, with nothing to set up, and their conversation is read from their transcripts.
+    Codex takes a message at once. Claude Code takes nothing from outside mid-session: a message waits for its next stop, when the stop hook below hands it over.
+  </p>
+
+  <h3>Through a terminal manager</h3>
+  <p class="muted">
+    An <em>agent bridge</em> sees the agents in your terminals, whatever they are (OpenCode and the rest too), and types into them at once, Claude Code included.
+    <code>multiversectl-herdr</code> is the bridge for <a href="https://herdr.dev" target="_blank" rel="noopener noreferrer">herdr <mv-icon name="external" /></a>; an agent it sees in a pane is matched to its session, so it is still one agent.
+  </p>
+  @if (error(); as e) {
+    <mv-error [message]="e" />
+  } @else if (settings(); as s) {
+    <div class="field">
+      <label for="bridge">Bridge</label>
+      <div class="control">
+        <select id="bridge" [value]="s.agentBridge" (change)="setBridge($any($event.target).value)" [disabled]="saving() || events.readOnly()">
+          <option value="">None</option>
+          @for (b of bridges(s); track b) { <option [value]="b">{{ b }}@if (!s.bridges.includes(b)) { (not installed)}</option> }
+        </select>
+        @if (!s.bridges.length) {
+          <span class="muted small">None is installed: <code>multiversectl-herdr</code> comes with the herdr plugin.</span>
+        }
+      </div>
+    </div>
+  }
+
+  <h3>Have the agent check when it stops</h3>
+  <p class="muted">
+    A stop hook asks, each time the agent finishes a turn, for the messages sent to it and the comments waiting in the universe its folder is in, and has it carry on with them.
+    For Claude Code, add this to <code>~/.claude/settings.json</code>; other agents can run <code>multiversectl universe comments waiting</code> the same way.
+  </p>
+  <div class="snippet"><pre tabindex="0" aria-label="Stop hook for Claude Code">{{ hook }}</pre><mv-copy [text]="hook" label="Copy" /></div>
+</section>

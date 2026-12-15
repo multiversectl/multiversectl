@@ -92,7 +92,8 @@ export class ServicesTab {
 
   protected showLog(key: string): void {
     this.selected.set(key);
-    queueMicrotask(() => this.logPanel()?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    queueMicrotask(() => this.logPanel()?.nativeElement.scrollIntoView({ behavior, block: 'start' }));
   }
 
   protected restart(r: ContainerView): void {

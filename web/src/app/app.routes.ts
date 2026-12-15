@@ -9,5 +9,6 @@ export const routes: Routes = [
   { path: 'catalog', title: 'Catalog', loadComponent: () => import('./features/catalog/catalog-page').then((m) => m.CatalogPage) },
   { path: 'stats', title: 'Resources', loadComponent: () => import('./features/stats/stats-page').then((m) => m.StatsPage) },
   { path: 'system', title: 'System', loadComponent: () => import('./features/system/system-page').then((m) => m.SystemPage) },
+  { path: 'settings', title: 'Settings', loadComponent: () => import('./features/settings/settings-page').then((m) => m.SettingsPage) },
   { path: '**', title: 'Not found', loadComponent: () => import('./features/not-found').then((m) => m.NotFound) },
 ];

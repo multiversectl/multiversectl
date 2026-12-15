@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/multiversectl/multiversectl/internal/app"
 	"github.com/multiversectl/multiversectl/internal/domain"
@@ -66,13 +67,8 @@ func (s *Server) notes(w http.ResponseWriter, r *http.Request) {
 		// A note is prose, so this one request may be longer than the rest;
 		// what a journal takes is domain.NoteLimit, and the slack is the
 		// envelope around it.
-		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, domain.NoteLimit+maxReqBody)).Decode(&req); err != nil {
-			var tooLarge *http.MaxBytesError
-			if errors.As(err, &tooLarge) {
-				fail(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("that note is too long: a note is at most %d characters", domain.NoteLimit))
-				return
-			}
-			fail(w, http.StatusBadRequest, "a note to add, change or remove is required")
+		if !decodeBody(w, r, &req, domain.NoteLimit, "a note to add, change or remove is required",
+			fmt.Sprintf("that note is too long: a note is at most %d characters", domain.NoteLimit)) {
 			return
 		}
 		project, universe = cmp.Or(req.Multiverse, project), cmp.Or(req.Universe, universe)
@@ -141,6 +137,10 @@ func (s *Server) config(w http.ResponseWriter, r *http.Request) {
 // diff. A read, like the rest of the panel, and it names no path of its own:
 // the backend only answers for files that are in the change.
 func (s *Server) file(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodPost {
+		s.saveFile(w, r)
+		return
+	}
 	q := r.URL.Query()
 	project, universe, repo, file := q.Get("multiverse"), q.Get("universe"), q.Get("repo"), q.Get("file")
 	if project == "" || universe == "" || repo == "" || file == "" {
@@ -272,4 +272,167 @@ func (f *flushWriter) Write(p []byte) (int, error) {
 	n, err := f.w.Write(p)
 	_ = f.rc.Flush()
 	return n, err
+}
+
+// decodeBody reads a POST's JSON into v, for at most text bytes of text in it:
+// JSON can take six bytes for one (a control character is written \u0000),
+// and the envelope its own. The limits on the text itself are kept where it is
+// used, after decoding. A body too large is a 413 saying tooLarge, one that
+// is not JSON a 400 saying required; false means the answer is written.
+func decodeBody(w http.ResponseWriter, r *http.Request, v any, text int, required, tooLarge string) bool {
+	err := json.NewDecoder(http.MaxBytesReader(w, r.Body, int64(6*text+maxReqBody))).Decode(v)
+	if err == nil {
+		return true
+	}
+	var big *http.MaxBytesError
+	if errors.As(err, &big) {
+		fail(w, http.StatusRequestEntityTooLarge, tooLarge)
+	} else {
+		fail(w, http.StatusBadRequest, required)
+	}
+	return false
+}
+
+// saveFile is the editor's write: a POST, so the guard has refused it already
+// on a read-only server and without the CSRF header. A file that moved on
+// since the editor read it is a conflict, answered with what it is now.
+func (s *Server) saveFile(w http.ResponseWriter, r *http.Request) {
+	var req saveRequest
+	if !decodeBody(w, r, &req, app.MaxFileBytes, "a file and its new text are required",
+		"that file is too large to save here: at most "+strconv.Itoa(app.MaxFileBytes)+" bytes") {
+		return
+	}
+	if req.Multiverse == "" || req.Universe == "" || req.Repo == "" || req.File == "" {
+		fail(w, http.StatusBadRequest, "multiverse, universe, repo and file are required")
+		return
+	}
+	ctx, cancel := s.ctx(r)
+	defer cancel()
+	v, err := s.b.SaveFile(ctx, req)
+	if errors.Is(err, app.ErrFileChanged) {
+		failWith(w, http.StatusConflict, map[string]any{"error": err.Error(), "current": v})
+		return
+	}
+	if err != nil {
+		failErr(w, err)
+		return
+	}
+	reply(w, v)
+}
+
+// comments are the remarks on a universe's code: a GET reads them all, a POST
+// adds, answers, settles or removes one, and answers with them all after it.
+func (s *Server) comments(w http.ResponseWriter, r *http.Request) {
+	project, universe := r.URL.Query().Get("multiverse"), r.URL.Query().Get("universe")
+	var req commentRequest
+	write := r.Method == http.MethodPost
+	if write {
+		if !decodeBody(w, r, &req, domain.NoteLimit+domain.CommentQuoteLimit, "a comment to add or change is required",
+			"that comment is too long: at most "+strconv.Itoa(domain.NoteLimit)+" characters") {
+			return
+		}
+		project, universe = cmp.Or(req.Multiverse, project), cmp.Or(req.Universe, universe)
+		req.Multiverse, req.Universe = project, universe
+	}
+	if project == "" || universe == "" {
+		fail(w, http.StatusBadRequest, "multiverse and universe are required")
+		return
+	}
+	ctx, cancel := s.ctx(r)
+	defer cancel()
+	var list []commentView
+	var err error
+	if write {
+		list, err = s.b.Comment(ctx, req)
+	} else {
+		list, err = s.b.Comments(ctx, project, universe)
+	}
+	if err != nil {
+		failErr(w, err)
+		return
+	}
+	reply(w, map[string]any{"comments": list})
+}
+
+// agents lists a universe's coding agents (GET), or sends one a message (POST):
+// some text, or the comments waiting in the universe.
+func (s *Server) agents(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := s.ctx(r)
+	defer cancel()
+	if r.Method != http.MethodPost {
+		q := r.URL.Query()
+		if q.Get("multiverse") == "" || q.Get("universe") == "" {
+			fail(w, http.StatusBadRequest, "multiverse and universe are required")
+			return
+		}
+		v, err := s.b.Agents(ctx, q.Get("multiverse"), q.Get("universe"))
+		if err != nil {
+			failErr(w, err)
+			return
+		}
+		reply(w, v)
+		return
+	}
+	var req promptRequest
+	if !decodeBody(w, r, &req, domain.NoteLimit, "a message for an agent is required",
+		"that message is too long: at most "+strconv.Itoa(domain.NoteLimit)+" characters") {
+		return
+	}
+	if req.Multiverse == "" || req.Universe == "" || req.ID == "" {
+		fail(w, http.StatusBadRequest, "multiverse, universe and the agent's id are required")
+		return
+	}
+	if req.Action == "" && strings.TrimSpace(req.Text) == "" && !req.Waiting {
+		fail(w, http.StatusBadRequest, "a message for an agent is required")
+		return
+	}
+	queued, err := s.b.PromptAgent(ctx, req)
+	if err != nil {
+		failErr(w, err)
+		return
+	}
+	reply(w, map[string]any{"sent": true, "queued": queued})
+}
+
+// agentScreen is what one of a universe's agents shows in its terminal lately:
+// the conversation, read where it happens. Only a universe's own agents, and
+// not on a read-only server, which may be shown to others: a terminal holds
+// whatever passed through it.
+func (s *Server) agentScreen(w http.ResponseWriter, r *http.Request) {
+	if s.o.ReadOnly {
+		fail(w, http.StatusForbidden, "this server is read-only: it does not show the agents' terminals")
+		return
+	}
+	ctx, cancel := s.ctx(r)
+	defer cancel()
+	q := r.URL.Query()
+	if q.Get("multiverse") == "" || q.Get("universe") == "" || q.Get("id") == "" {
+		fail(w, http.StatusBadRequest, "multiverse, universe and the agent's id are required")
+		return
+	}
+	lines, _ := strconv.Atoi(q.Get("lines"))
+	v, err := s.b.AgentScreen(ctx, q.Get("multiverse"), q.Get("universe"), q.Get("id"), lines)
+	if err != nil {
+		failErr(w, err)
+		return
+	}
+	reply(w, v)
+}
+
+// settings reads (GET) or changes (POST) the machine's settings.
+func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		reply(w, s.b.Settings())
+		return
+	}
+	var v settingsView
+	if !decodeBody(w, r, &v, 0, "settings are required", "settings are required") {
+		return
+	}
+	got, err := s.b.SetSettings(v)
+	if err != nil {
+		failErr(w, err)
+		return
+	}
+	reply(w, got)
 }

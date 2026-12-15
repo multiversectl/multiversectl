@@ -28,10 +28,10 @@ import { PrIcon } from './pr-icon';
     }`,
   styles: `
     :host { display: inline-flex; min-width: 0; max-width: 100% }
-    .pr { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line);
+    .pr { display: inline-flex; align-items: center; gap: .375rem; min-width: 0; max-width: 100%; padding: .1875rem .625rem; border-radius: 999px; border: 1px solid var(--line);
       background: var(--panel); color: var(--text); text-decoration: none; font-size: .84rem }
     .pr:hover { border-color: var(--accent) }
-    .lines { display: inline-flex; gap: 6px; font-variant-numeric: tabular-nums; white-space: nowrap }
+    .lines { display: inline-flex; gap: .375rem; font-variant-numeric: tabular-nums; white-space: nowrap }
     .files { color: var(--muted) }
     .add { color: var(--ok); font-weight: 600 } .del { color: var(--bad); font-weight: 600 }
     /* Work the base holds already is not work to be done: the counts stay

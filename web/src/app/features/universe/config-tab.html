@@ -1,50 +1,64 @@
 @if (error(); as message) {
   <mv-error [message]="message" />
 } @else if (data(); as d) {
-  <div class="cols">
-    <section class="card">
-      <h3>Manifest now</h3>
-      <dl>
-        <dt>File</dt><dd><mv-copy [text]="d.path" /></dd>
-        @if (d.source) { <dt>From</dt><dd class="mono wrap">{{ d.source }}@if (d.from) { <span class="muted"> · {{ d.from }}</span> }</dd> }
-        <dt>Fingerprint</dt><dd><mv-copy [text]="d.sha256" [label]="d.sha256.slice(0, 12)" /></dd>
-        <dt>Size</dt><dd>{{ d.bytes }} bytes · {{ plural(lines().length || 0, 'line') }}</dd>
-        <dt>Loads</dt>
-        <dd>
-          @if (d.problems.length) { <mv-badge tone="bad">{{ plural(d.problems.length, 'problem') }}</mv-badge> }
-          @else { <mv-badge tone="ok"><mv-icon name="check" /> without complaint</mv-badge> }
-        </dd>
-      </dl>
-      @if (d.problems.length) {
-        <ul class="problems">@for (p of d.problems; track p) { <li class="mono">{{ p }}</li> }</ul>
-      }
-    </section>
-
-    <section class="card">
-      <h3>Started with</h3>
+  <!-- The manifest is what is read here; the facts about it are one line until they are asked for, or until something is wrong. -->
+  <details class="facts" [open]="!!(d.problems.length || d.snapshotProblems?.length)">
+    <summary>
+      <span class="k">Manifest</span>
+      @if (d.problems.length) { <mv-badge tone="bad">{{ plural(d.problems.length, 'problem') }}</mv-badge> }
+      @else { <mv-badge tone="ok"><mv-icon name="check" /> loads</mv-badge> }
       @if (d.startedWith; as rec) {
+        @if (d.changed) { <mv-badge tone="warn">edited since it was started</mv-badge> }
+        @else { <mv-badge tone="ok">as started</mv-badge> }
+        <span class="muted" [attr.title]="rec.at">started {{ rec.at | ago }}</span>
+      } @else { <span class="muted">start not recorded</span> }
+      <span class="muted mono path">{{ d.path }}</span>
+    </summary>
+    <div class="cols">
+      <section class="card">
+        <h3>Manifest now</h3>
         <dl>
-          <dt>Last started</dt><dd [attr.title]="rec.at">{{ rec.at | ago }}</dd>
-          @if (rec.version) { <dt>By build</dt><dd class="mono">{{ rec.version }}</dd> }
-          <dt>Fingerprint</dt><dd><mv-copy [text]="rec.sha256" [label]="rec.sha256.slice(0, 12)" /></dd>
-          <dt>Compared with now</dt>
+          <dt>File</dt><dd><mv-copy [text]="d.path" /></dd>
+          @if (d.source) { <dt>From</dt><dd class="mono wrap">{{ d.source }}@if (d.from) { <span class="muted"> · {{ d.from }}</span> }</dd> }
+          <dt>Fingerprint</dt><dd><mv-copy [text]="d.sha256" [label]="d.sha256.slice(0, 12)" /></dd>
+          <dt>Size</dt><dd>{{ d.bytes }} bytes · {{ plural(lines().length || 0, 'line') }}</dd>
+          <dt>Loads</dt>
           <dd>
-            @if (d.changed) { <mv-badge tone="warn">edited since it was started</mv-badge> }
-            @else { <mv-badge tone="ok"><mv-icon name="check" /> the same</mv-badge> }
+            @if (d.problems.length) { <mv-badge tone="bad">{{ plural(d.problems.length, 'problem') }}</mv-badge> }
+            @else { <mv-badge tone="ok"><mv-icon name="check" /> without complaint</mv-badge> }
           </dd>
         </dl>
-        @if (d.changed) {
-          <p class="muted note">The universe goes on running on what it was started with. Starting it again uses the current manifest.</p>
+        @if (d.problems.length) {
+          <ul class="problems">@for (p of d.problems; track p) { <li class="mono">{{ p }}</li> }</ul>
         }
-        @if (d.snapshotProblems?.length) {
-          <p class="muted note">What it was started with would not load either:</p>
-          <ul class="problems">@for (p of d.snapshotProblems; track p) { <li class="mono">{{ p }}</li> }</ul>
+      </section>
+
+      <section class="card">
+        <h3>Started with</h3>
+        @if (d.startedWith; as rec) {
+          <dl>
+            <dt>Last started</dt><dd [attr.title]="rec.at">{{ rec.at | ago }}</dd>
+            @if (rec.version) { <dt>By build</dt><dd class="mono">{{ rec.version }}</dd> }
+            <dt>Fingerprint</dt><dd><mv-copy [text]="rec.sha256" [label]="rec.sha256.slice(0, 12)" /></dd>
+            <dt>Compared with now</dt>
+            <dd>
+              @if (d.changed) { <mv-badge tone="warn">edited since it was started</mv-badge> }
+              @else { <mv-badge tone="ok"><mv-icon name="check" /> the same</mv-badge> }
+            </dd>
+          </dl>
+          @if (d.changed) {
+            <p class="muted note">The universe goes on running on what it was started with. Starting it again uses the current manifest.</p>
+          }
+          @if (d.snapshotProblems?.length) {
+            <p class="muted note">What it was started with would not load either:</p>
+            <ul class="problems">@for (p of d.snapshotProblems; track p) { <li class="mono">{{ p }}</li> }</ul>
+          }
+        } @else {
+          <p class="muted">Not recorded: this universe has not been started since the manifest began to be kept, or was started before. Start it to record one.</p>
         }
-      } @else {
-        <p class="muted">Not recorded: this universe has not been started since the manifest began to be kept, or was started before. Start it to record one.</p>
-      }
-    </section>
-  </div>
+      </section>
+    </div>
+  </details>
 
   <div class="toolbar">
     <div class="seg" role="group" aria-label="Which manifest">

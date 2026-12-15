@@ -1,7 +1,19 @@
 <div class="page-head">
   <div>
     <h1>Catalog</h1>
-    <p>Your index of multiverses, as a tree. A node is addressed by its path, like <code>acme/backend/billing</code>.</p>
+    @if (tally(); as t) {
+      <p class="summary">
+        <span class="stat"><strong>{{ t.multiverses }}</strong> {{ t.multiverses === 1 ? 'multiverse' : 'multiverses' }}</span>
+        <span class="stat"><strong>{{ t.catalogs }}</strong> {{ t.catalogs === 1 ? 'sub-catalog' : 'sub-catalogs' }}</span>
+        <span class="stat"><strong>{{ t.installed }}</strong> installed</span>
+        @if (t.ignored) { <mv-badge tone="mute" hint="Left out on this machine: not read, not offered for installing">{{ t.ignored }} ignored</mv-badge> }
+        @if (t.unavailable) { <mv-badge tone="bad">{{ t.unavailable }} unavailable</mv-badge> }
+        @if (t.stale) { <mv-badge tone="warn" hint="Shown as last fetched">{{ t.stale }} not refreshed</mv-badge> }
+        @if (!t.unavailable && !t.stale) { <mv-badge tone="ok"><mv-icon name="check" /> Every catalog was read</mv-badge> }
+      </p>
+    } @else {
+      <p>Your index of multiverses, as a tree. A node is addressed by its path, like <code>acme/backend/billing</code>.</p>
+    }
   </div>
   <div class="row">
     @if (fetchedAt(); as at) { <span class="muted fetched">Read {{ at | ago }}</span> }
@@ -19,26 +31,18 @@
   }
 } @else if (!data()) {
   <div class="skeleton-tree" aria-busy="true">
-    @for (w of ['58%', '72%', '44%', '66%', '52%']; track $index) { <mv-skeleton height="22px" [width]="w" /> }
+    @for (w of ['58%', '72%', '44%', '66%', '52%']; track $index) { <mv-skeleton height="1.375rem" [width]="w" /> }
   </div>
-} @else if (tally(); as t) {
-  <div class="summary">
-    <span class="stat"><strong>{{ t.multiverses }}</strong> {{ t.multiverses === 1 ? 'multiverse' : 'multiverses' }}</span>
-    <span class="stat"><strong>{{ t.catalogs }}</strong> {{ t.catalogs === 1 ? 'sub-catalog' : 'sub-catalogs' }}</span>
-    <span class="stat"><strong>{{ t.installed }}</strong> installed</span>
-    @if (t.ignored) { <mv-badge tone="mute" hint="Left out on this machine: not read, not offered for installing">{{ t.ignored }} ignored</mv-badge> }
-    @if (t.unavailable) { <mv-badge tone="bad">{{ t.unavailable }} unavailable</mv-badge> }
-    @if (t.stale) { <mv-badge tone="warn" hint="Shown as last fetched">{{ t.stale }} not refreshed</mv-badge> }
-    @if (!t.unavailable && !t.stale) { <mv-badge tone="ok"><mv-icon name="check" /> Every catalog was read</mv-badge> }
-  </div>
-
+} @else {
+  <!-- One compact row that stays in reach while a long tree scrolls under it. -->
   <div class="toolbar">
-    <div class="search">
+    <search class="search" title="A node is addressed by its path, like acme/backend/billing">
       <mv-icon name="search" />
       <input #search type="search" name="filter" placeholder="Filter by name, path or repository" aria-label="Filter the catalog" aria-keyshortcuts="/"
              [value]="filter()" (input)="setFilter($any($event.target).value)" />
-    </div>
-    <span class="muted keyhint"><kbd>/</kbd> to filter</span>
+    </search>
+    <span class="muted keyhint" aria-hidden="true"><kbd>/</kbd> to filter</span>
+    <span class="muted matches" role="status">@if (filter()) { {{ matchLabel() }} }</span>
     <span class="grow"></span>
     <button type="button" class="btn small ghost" (click)="expandAll()" [disabled]="!!filter()">Expand all</button>
     <button type="button" class="btn small ghost" (click)="collapseAll()" [disabled]="!!filter()">Collapse all</button>

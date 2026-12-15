@@ -77,12 +77,13 @@
       <ol class="notes">
         @for (n of notes(); track n.id) {
           <li>
-            <span class="at" [attr.title]="n.at">{{ when(n.at) }}</span>
+            <time class="at" [attr.datetime]="n.at" [attr.title]="n.at">{{ when(n.at) }}</time>
             @if (n.by) { <span class="by">{{ n.by }}</span> }
             <span class="text">{{ n.text }}</span>
             @if (!events.readOnly()) {
               <button type="button" class="drop" [class.asking]="removing() === n.id" [disabled]="saving()"
                 [attr.title]="removing() === n.id ? 'Click again to remove this note' : 'Remove this note'"
+                [attr.aria-label]="removing() === n.id ? 'Remove this note: press again to confirm' : 'Remove this note'"
                 (click)="remove(n)">{{ removing() === n.id ? 'Remove?' : '×' }}</button>
             }
           </li>
@@ -93,7 +94,7 @@
     }
     @if (!events.readOnly()) {
       <form class="add" (submit)="add($event, box)">
-        <input #box type="text" [disabled]="saving()" aria-label="A note for whoever works here next" placeholder="A note for whoever works here next" />
+        <input #box type="text" autocomplete="off" enterkeyhint="send" [disabled]="saving()" aria-label="A note for whoever works here next" placeholder="A note for whoever works here next" />
         <button type="submit" class="btn" [disabled]="saving()">Add</button>
       </form>
     }

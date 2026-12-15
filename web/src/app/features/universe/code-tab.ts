@@ -12,6 +12,10 @@ import { Icon } from '../../shared/ui/icon';
 import { PrChip } from '../../shared/ui/pr-chip';
 import { PrIcon } from '../../shared/ui/pr-icon';
 import { Skeleton } from '../../shared/ui/skeleton';
+import { CodeAgents } from './code-agents';
+import { AgentPanel } from './agent-panel';
+import { Drawer } from '../../shared/ui/drawer';
+import { CodeComments } from './code-comments';
 import { DiffBrowser } from './diff-browser';
 import { UniverseStore } from './universe.store';
 
@@ -43,7 +47,9 @@ const firstScope = (r: CodeRow): Scope => ((r.change && !r.landed) || !r.uncommi
  */
 @Component({
   selector: 'mv-code-tab',
-  imports: [Badge, CopyButton, ErrorBox, Icon, Skeleton, DiffBrowser, PrChip, PrIcon],
+  imports: [Badge, CopyButton, ErrorBox, Icon, Skeleton, DiffBrowser, PrChip, PrIcon, Drawer, AgentPanel],
+  // One set of comments for the tabs, the tree and the code to share.
+  providers: [CodeComments, CodeAgents],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './code-tab.html',
   styleUrl: './code-tab.css',
@@ -56,6 +62,10 @@ export class CodeTab {
   private readonly router = inject(Router);
   private readonly ops = inject(Ops);
   protected readonly store = inject(UniverseStore);
+  protected readonly comments = inject(CodeComments);
+  /** The side panel with the agents working in the universe. */
+  protected readonly agentsOpen = signal(false);
+  protected readonly agents = inject(CodeAgents);
 
   protected readonly rows = signal<CodeRow[] | null>(null);
   protected readonly fetched = signal<string | undefined>(undefined);
@@ -195,6 +205,7 @@ export class CodeTab {
   protected readonly age = computed(() => (this.loading() ? 'reading…' : this.fetched() ? `remotes read ${ago(this.fetched())}` : ''));
   protected readonly plural = plural;
 
+  private readonly destroyRef = inject(DestroyRef);
   private lastFetch = Date.now();
   private busy = false;
   private again = false;
@@ -238,12 +249,13 @@ export class CodeTab {
       });
     });
     const timer = setInterval(() => { if (!document.hidden) void this.load(Date.now() - this.lastFetch > FETCH_EVERY_MS); }, EVERY_MS);
-    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+    this.destroyRef.onDestroy(() => clearInterval(timer));
     // A branch was pushed, or a universe updated: read again.
     this.ops.finished$.pipe(takeUntilDestroyed()).subscribe(() => void this.load(false));
   }
 
-  protected reread(): void { void this.load(true); }
+  /** Read again; asking the remotes first unless told not to (after a save, nothing remote moved). */
+  protected reread(fetch = true): void { void this.load(fetch); }
 
   /** Choose a repository, and optionally which of its changes; both live in the address. */
   protected select(repo: string, scope?: Scope): void {

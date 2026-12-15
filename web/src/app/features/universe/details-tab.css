@@ -1,13 +1,16 @@
 :host { display: block }
-.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 14px }
-dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 18px; margin: 0; align-items: center }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21.25rem), 1fr)); gap: .875rem }
+dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .5rem 1.125rem; margin: 0; align-items: center }
 dt { color: var(--muted); font-size: .88rem } dd { margin: 0; overflow-wrap: anywhere }
-.count { font-weight: 400; font-size: .88rem; margin-left: 8px }
-.small { font-size: .82rem } .states { gap: 6px }
-.verdict { margin: 14px 0 6px }
+.count { font-weight: 400; font-size: .88rem; margin-left: .5rem }
+.small { font-size: .82rem } .states { gap: .375rem }
+.verdict { margin: .875rem 0 .375rem }
 .checks { list-style: none; margin: 0; padding: 0 }
-.checks li { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 7px 0; border-top: 1px solid var(--line-soft) }
+.checks li { display: flex; align-items: baseline; gap: .625rem; flex-wrap: wrap; padding: .4375rem 0; border-top: 1px solid var(--line-soft) }
 .checks li:first-child { border-top: 0 }
 .danger-zone { border-color: var(--bad) } .danger-zone p { margin-top: 0 }
 td:last-child mv-copy { max-width: 30ch }
 td.mono { overflow-wrap: anywhere }
+/* The repository names the row: a header for the screen reader, a cell to the eye. */
+tbody th { padding: .625rem .875rem; border-bottom: 1px solid var(--line-soft); color: var(--text); font-size: inherit; font-weight: 400; white-space: normal; vertical-align: top }
+tbody tr:last-child th { border-bottom: 0 }

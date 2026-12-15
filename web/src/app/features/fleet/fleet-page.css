@@ -1,8 +1,14 @@
-.filters { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px }
-.filters select { width: auto; min-width: 160px }
-.count { font-size: .88rem }
-.group { margin-top: 26px }
-.group-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px }
+/* Title, count and filters share one row and wrap only when the window is narrow. */
+.bar { display: flex; align-items: center; gap: .625rem .875rem; flex-wrap: wrap; margin-bottom: .25rem }
+.bar h1 { margin: 0; font-size: var(--fs-2xl) }
+.filters { display: flex; align-items: center; gap: .625rem; flex-wrap: wrap; flex: 1 1 32.5rem; justify-content: flex-end }
+.filters .search { flex: 1 1 13.75rem }
+.filters select { width: auto; min-width: 10rem }
+.count { font-size: .88rem; white-space: nowrap }
+.group { margin-top: 1.125rem }
+/* Later multiverses usually start below the fold: skip their layout until they come near. */
+.group ~ .group { content-visibility: auto; contain-intrinsic-size: auto none auto 20rem }
+.group-head { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; margin-bottom: .625rem }
 .group-head h2 { margin: 0; font-size: 1.2rem }
 .group-head a { color: var(--text); text-decoration: none } .group-head a:hover { color: var(--accent) }
-.universes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 14px }
+.universes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12.5rem), 1fr)); gap: .875rem }

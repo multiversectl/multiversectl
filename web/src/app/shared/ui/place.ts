@@ -32,11 +32,11 @@ import { Icon } from './icon';
     }`,
   styles: `
     :host { display: inline-flex; min-width: 0; max-width: 100% }
-    .place { display: inline-flex; align-items: baseline; gap: 4px; min-width: 0; font-family: var(--mono); font-size: .92em; color: inherit; text-decoration: none }
+    .place { display: inline-flex; align-items: baseline; gap: .25rem; min-width: 0; font-family: var(--mono); font-size: .92em; color: inherit; text-decoration: none }
     .place.link:hover .path { color: var(--accent); text-decoration: underline; text-underline-offset: 3px }
     mv-icon { align-self: center; color: var(--muted) }
     .plat, .sep { color: var(--muted) } .path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0 }
-    .within { color: var(--muted); margin-left: 6px }`,
+    .within { color: var(--muted); margin-left: .375rem }`,
 })
 export class Place {
   readonly loc = input<LocView | null | undefined>();

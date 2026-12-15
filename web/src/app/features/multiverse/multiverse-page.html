@@ -1,8 +1,9 @@
-<nav class="crumbs" aria-label="Breadcrumb"><a routerLink="/">Overview</a><mv-icon name="chevron" /><span>{{ name() }}</span></nav>
-<header class="page-head">
-  <div>
+<nav class="crumbs" aria-label="Breadcrumb"><a routerLink="/">Overview</a><mv-icon name="chevron" /><span aria-current="page">{{ name() }}</span></nav>
+<!-- Title and where it lives share one line, so the content starts higher. -->
+<header class="page-head head">
+  <div class="title">
     <h1>{{ name() }}</h1>
-    @if (data.value(); as w) { <p><mv-copy [text]="w.root" /></p> }
+    @if (data.value(); as w) { <mv-copy [text]="w.root" /> }
   </div>
   <mv-multiverse-actions [name]="name()" [create]="true" [update]="true" />
 </header>
@@ -10,7 +11,7 @@
 @if (data.error(); as err) {
   <mv-error [message]="$any(err).message" />
 } @else if (data.value(); as w) {
-  <section class="summary">
+  <section class="summary" aria-label="At a glance">
     <div class="card">
       <h3>Universes</h3>
       @if (universes().length) {
@@ -37,7 +38,8 @@
     </div>
   </section>
 
-  <h2>Repositories</h2>
+  <section aria-labelledby="mv-repos">
+  <h2 id="mv-repos">Repositories @if (w.repos.length) { <span class="count">{{ w.repos.length }}</span> }</h2>
   @if (w.repos.length) {
     <div class="table-wrap">
       <table>
@@ -62,8 +64,10 @@
   } @else {
     <mv-empty title="No repositories">The manifest lists none.</mv-empty>
   }
+  </section>
 
-  <h2>Apps</h2>
+  <section aria-labelledby="mv-apps">
+  <h2 id="mv-apps">Apps @if (w.apps.length) { <span class="count">{{ w.apps.length }}</span> }</h2>
   @if (w.apps.length) {
     <div class="grid">
       @for (a of w.apps; track a.key) {
@@ -87,12 +91,15 @@
   } @else {
     <mv-empty title="No apps">Add <code>spec.apps</code> to the manifest to say how its repositories run.</mv-empty>
   }
+  </section>
 
-  <div class="health">
-    <h2>Health</h2>
-    <mv-doctor-button [multiverse]="w.name" />
-  </div>
-  <mv-doctor-result [multiverse]="w.name" />
+  <section aria-labelledby="mv-health">
+    <div class="health">
+      <h2 id="mv-health">Health</h2>
+      <mv-doctor-button [multiverse]="w.name" />
+    </div>
+    <mv-doctor-result [multiverse]="w.name" />
+  </section>
 } @else {
   <div class="summary" aria-busy="true">
     @for (i of [1, 2, 3]; track i) { <div class="card"><mv-skeleton width="40%" /><br /><mv-skeleton height="2.4rem" /></div> }

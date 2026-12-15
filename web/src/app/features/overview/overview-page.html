@@ -1,9 +1,8 @@
-<header class="page-head">
-  <div>
-    <h1>Overview</h1>
-    <p>{{ summary() }}</p>
-  </div>
-  <button type="button" class="btn" (click)="compare()" [disabled]="comparing()" [attr.aria-busy]="comparing()" title="git fetch every catalog and manifest, then compare">
+<!-- One row: the page's name, the machine in a sentence, and the one action, so what needs a look starts high up. -->
+<header class="bar">
+  <h1>Overview</h1>
+  <p class="muted">{{ summary() }}</p>
+  <button type="button" class="btn small" (click)="compare()" [disabled]="comparing()" [attr.aria-busy]="comparing()" title="git fetch every catalog and manifest, then compare">
     @if (comparing()) { <span class="spin" aria-hidden="true"></span> } @else { <mv-icon name="refresh" /> }
     Fetch remotes and compare
   </button>
@@ -11,7 +10,7 @@
 
 @if (data(); as d) {
   <section aria-labelledby="attn">
-    <h2 id="attn" class="first">Needs a look</h2>
+    <h2 id="attn">Needs a look</h2>
     @if (attention().length) {
       <ul class="attention">
         @for (a of attention(); track a.id) {
@@ -40,24 +39,8 @@
     }
   </section>
 
-  <section class="catalog card" aria-labelledby="cat">
-    <h3 id="cat">Catalog</h3>
-    @if (!status()?.catalog?.source) {
-      <p class="muted">None. Multiverses can still be installed from a repository.</p>
-      <mv-copy text="multiversectl init" />
-    } @else {
-      <div class="row">
-        @if (d.rootLoc) { <mv-place [loc]="d.rootLoc" /> } @else { <span class="mono wrap">{{ status()?.catalog?.source }}</span> }
-        @if (status()?.catalog?.unavailable) { <mv-badge tone="bad">Unavailable</mv-badge> }
-        @else { <mv-badge tone="ok">Readable</mv-badge> }
-        @if (status()?.catalog?.noRemote) { <mv-badge tone="warn">Local only</mv-badge> }
-        <span class="grow"></span>
-        <a class="btn small" routerLink="/catalog">Browse the tree <mv-icon name="chevron" /></a>
-      </div>
-    }
-  </section>
-
-  <h2>Installed multiverses</h2>
+  <section aria-labelledby="installed">
+  <h2 id="installed">Installed multiverses</h2>
   @if (!multiverses().length) {
     <mv-empty title="Nothing is installed yet">Install one from your catalog or a repository: <mv-copy text="multiversectl start <owner/repo>" /></mv-empty>
   } @else {
@@ -91,6 +74,23 @@
       </table>
     </div>
   }
+  </section>
+
+  <!-- Its problems are already listed under "Needs a look"; here it is only where things come from. -->
+  <section class="catalog" aria-labelledby="cat">
+    <h2 id="cat">Catalog</h2>
+    @if (!status()?.catalog?.source) {
+      <span class="muted">None. Multiverses can still be installed from a repository.</span>
+      <mv-copy text="multiversectl init" />
+    } @else {
+      @if (d.rootLoc) { <mv-place [loc]="d.rootLoc" /> } @else { <span class="mono wrap">{{ status()?.catalog?.source }}</span> }
+      @if (status()?.catalog?.unavailable) { <mv-badge tone="bad">Unavailable</mv-badge> }
+      @else { <mv-badge tone="ok">Readable</mv-badge> }
+      @if (status()?.catalog?.noRemote) { <mv-badge tone="warn">Local only</mv-badge> }
+      <span class="grow"></span>
+      <a class="btn small" routerLink="/catalog">Browse the tree <mv-icon name="chevron" /></a>
+    }
+  </section>
 } @else if (events.error(); as err) {
   <mv-error [message]="err" />
 } @else {

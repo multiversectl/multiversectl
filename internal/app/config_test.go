@@ -134,3 +134,7 @@ func TestStartingKeepsTheManifestItStartsWith(t *testing.T) {
 		t.Fatalf("kept = %q", store.kept["1"])
 	}
 }
+
+func (*cfgStore) Comments(string) ([]domain.Comment, error)  { return nil, nil }
+func (*cfgStore) CreateComment(string, domain.Comment) error { return nil }
+func (*cfgStore) SaveComment(string, domain.Comment) error   { return nil }

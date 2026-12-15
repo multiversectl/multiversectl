@@ -272,6 +272,8 @@ type fileContentView struct {
 	Binary    bool   `json:"binary,omitempty"`
 	Truncated bool   `json:"truncated,omitempty"`
 	Bytes     int64  `json:"bytes"`
+	// SHA256 names the version read, which a save sends back.
+	SHA256 string `json:"sha256,omitempty"`
 }
 
 type multiverseView struct {
@@ -527,4 +529,124 @@ type noteRequest struct {
 	ID         string `json:"id,omitempty"`
 	Text       string `json:"text,omitempty"`
 	By         string `json:"by,omitempty"`
+}
+
+// commentView is a comment on a universe's code, as a page reads it.
+type commentView struct {
+	ID         string      `json:"id"`
+	At         string      `json:"at"`
+	By         string      `json:"by,omitempty"`
+	Repo       string      `json:"repo"`
+	Path       string      `json:"path"`
+	Start      int         `json:"start,omitempty"`
+	End        int         `json:"end,omitempty"`
+	Side       string      `json:"side,omitempty"`
+	Quote      string      `json:"quote,omitempty"`
+	Text       string      `json:"text"`
+	Replies    []replyView `json:"replies"`
+	Resolved   bool        `json:"resolved,omitempty"`
+	ResolvedAt string      `json:"resolvedAt,omitempty"`
+	ResolvedBy string      `json:"resolvedBy,omitempty"`
+}
+
+type replyView struct {
+	At   string `json:"at"`
+	By   string `json:"by,omitempty"`
+	Text string `json:"text"`
+}
+
+func commentViewOf(c domain.Comment) commentView {
+	v := commentView{ID: c.ID, At: stamp(c.At), By: c.By, Repo: c.Repo, Path: c.Path, Start: c.Start, End: c.End,
+		Side: c.Side, Quote: c.Quote, Text: c.Text, Replies: []replyView{}, Resolved: c.Resolved, ResolvedBy: c.ResolvedBy}
+	if c.ResolvedAt != nil {
+		v.ResolvedAt = stamp(*c.ResolvedAt)
+	}
+	for _, r := range c.Replies {
+		v.Replies = append(v.Replies, replyView{At: stamp(r.At), By: r.By, Text: r.Text})
+	}
+	return v
+}
+
+// commentRequest is what a page may do to the comments: add one, reply to one,
+// resolve or reopen one, or take one out.
+type commentRequest struct {
+	Multiverse string `json:"multiverse"`
+	Universe   string `json:"universe"`
+	Action     string `json:"action"`
+	ID         string `json:"id,omitempty"`
+	Repo       string `json:"repo,omitempty"`
+	Path       string `json:"path,omitempty"`
+	Start      int    `json:"start,omitempty"`
+	End        int    `json:"end,omitempty"`
+	Side       string `json:"side,omitempty"`
+	Quote      string `json:"quote,omitempty"`
+	Text       string `json:"text,omitempty"`
+	By         string `json:"by,omitempty"`
+	// Resolve, on a reply, settles the comment in the same write.
+	Resolve bool `json:"resolve,omitempty"`
+}
+
+// saveRequest is a file's new text, and the version of it the edit began from.
+type saveRequest struct {
+	Multiverse string `json:"multiverse"`
+	Universe   string `json:"universe"`
+	Repo       string `json:"repo"`
+	File       string `json:"file"`
+	Text       string `json:"text"`
+	SHA256     string `json:"sha256"`
+}
+
+// agentView is one coding agent the bridge sees working in a universe.
+type agentView struct {
+	ID      string `json:"id"`
+	Name    string `json:"name,omitempty"`
+	Tool    string `json:"tool,omitempty"`
+	State   string `json:"state,omitempty"`
+	Dir     string `json:"dir"`
+	Focused bool   `json:"focused,omitempty"`
+	// Bound says the agent itself said it works here (`multiversectl agents
+	// bind`), As what it said it does; otherwise it is here by its folder.
+	Bound   bool   `json:"bound,omitempty"`
+	As      string `json:"as,omitempty"`
+	BoundAt string `json:"boundAt,omitempty"`
+	// Via is who sees it: "direct" (its tool's own sessions), "bridge", or
+	// both; Delivery when a message reaches it: "now", or "stop" (at its next
+	// stop, through its stop hook).
+	Via      []string `json:"via,omitempty"`
+	Delivery string   `json:"delivery,omitempty"`
+	// Queued are the messages waiting for it, oldest first.
+	Queued []queuedView `json:"queued,omitempty"`
+}
+
+// queuedView is a message waiting for an agent.
+type queuedView struct {
+	ID   string `json:"id"`
+	Text string `json:"text"`
+	At   string `json:"at"`
+}
+
+// agentsView is a universe's agents.
+type agentsView struct {
+	Agents []agentView `json:"agents"`
+	Error  string      `json:"error,omitempty"`
+}
+
+// promptRequest sends a message to one of a universe's agents: the text, and
+// with Waiting the comments waiting for an answer.
+// Action "unqueue" takes back the queued message Message; "flush" sends the
+// agent what is queued for it now.
+type promptRequest struct {
+	Action     string `json:"action,omitempty"`
+	Message    string `json:"message,omitempty"`
+	Multiverse string `json:"multiverse"`
+	Universe   string `json:"universe"`
+	ID         string `json:"id"`
+	Text       string `json:"text,omitempty"`
+	Waiting    bool   `json:"waiting,omitempty"`
+}
+
+// settingsView is the machine's settings the page can change.
+type settingsView struct {
+	AgentBridge string   `json:"agentBridge"`
+	Bridges     []string `json:"bridges"`
 }

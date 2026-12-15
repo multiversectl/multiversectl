@@ -1,17 +1,22 @@
 <header class="page-head">
   <div>
     <h1>Resources</h1>
-    <p>What every running container is using, read live. The server keeps no history, so the charts start when this page opens and are lost when it closes.</p>
+    <p>Live use of every running container. Nothing is kept: the charts start when this page opens.</p>
   </div>
+  <!-- Only the paused/reading state is announced: the clock changes every reading and would talk over everything. -->
+  <span class="state">
+    <span role="status">@if (paused()) { <mv-badge tone="warn">Paused</mv-badge> } @else { <mv-badge tone="ok">Reading {{ every() / 1000 }} s</mv-badge> }</span>
+    <span class="muted">{{ last() ? 'Last at ' + clock(last()!.t) : 'Waiting for the first reading' }}</span>
+  </span>
 </header>
 
 <div class="controls" role="group" aria-label="Chart settings">
   <div class="picker" (focusout)="menuBlur($event)" (keydown.escape)="menuOpen.set(false)">
-    <button type="button" class="btn" (click)="menuOpen.set(!menuOpen())" [attr.aria-expanded]="menuOpen()">
+    <button type="button" class="btn" (click)="menuOpen.set(!menuOpen())" [attr.aria-expanded]="menuOpen()" aria-controls="stats-universes">
       Universes <b>{{ pickerLabel() }}</b> <mv-icon name="chevronDown" />
     </button>
     @if (menuOpen()) {
-      <div class="menu" role="group" aria-label="Universes to show">
+      <div class="menu" id="stats-universes" role="group" aria-label="Universes to show">
         <div class="menu-head">
           <button type="button" class="btn small ghost" (click)="showAll()">All</button>
           <button type="button" class="btn small ghost" (click)="showNone()">None</button>
@@ -42,7 +47,7 @@
       @for (w of windows; track w[0]) { <option [value]="w[0]" [selected]="w[0] === span()">{{ w[1] }}</option> }
     </select>
   </label>
-  <label class="pick"><span>Read</span>
+  <label class="pick"><span>Read every</span>
     <select (change)="every.set(asNumber($any($event.target).value))">
       @for (e of everies; track e[0]) { <option [value]="e[0]" [selected]="e[0] === every()">{{ e[1] }}</option> }
     </select>
@@ -50,11 +55,6 @@
   <button type="button" class="btn" [class.primary]="paused()" (click)="togglePause()" [attr.aria-pressed]="paused()">
     <mv-icon [name]="paused() ? 'play' : 'stop'" /> {{ paused() ? 'Resume' : 'Pause' }}
   </button>
-  <span class="grow"></span>
-  <span class="state" role="status">
-    @if (paused()) { <mv-badge tone="warn">Paused</mv-badge> } @else { <mv-badge tone="ok">Reading {{ every() / 1000 }} s</mv-badge> }
-    <span class="muted">{{ last() ? 'Last reading at ' + clock(last()!.t) : 'Waiting for the first reading' }}</span>
-  </span>
 </div>
 
 @for (f of failed(); track f.multiverse) { <mv-error [message]="f.multiverse + ': ' + f.error" /> }
@@ -67,7 +67,7 @@
   </div>
   <div class="charts" aria-busy="true">
     @for (t of ['CPU', 'Memory']; track t) {
-      <section class="card"><h3>{{ t }}</h3><mv-skeleton height="190px" /></section>
+      <section class="card"><h3>{{ t }}</h3><mv-skeleton height="11.875rem" /></section>
     }
   </div>
 } @else {
@@ -90,7 +90,7 @@
     <div class="card tile">
       <h3>Busiest</h3>
       <div class="big">{{ totals().busiest ? percent(totals().busiest!.cpu) : '–' }}</div>
-      <div class="muted">
+      <div class="muted" [attr.title]="totals().busiest ? totals().busiest!.app + '/' + totals().busiest!.service + ' in ' + totals().busiest!.universe : null">
         @if (totals().busiest; as b) { {{ b.app }}/{{ b.service }} in {{ b.universe }} } @else { Nothing is running }
       </div>
     </div>

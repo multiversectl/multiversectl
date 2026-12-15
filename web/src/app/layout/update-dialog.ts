@@ -43,8 +43,8 @@ import { Modal } from '../shared/ui/modal';
       </mv-modal>
     }`,
   styles: `
-    .versions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; font-size: 1.1rem }
-    .fixes { margin: 0 0 14px; padding-left: 20px } .fixes li { margin-bottom: 4px }`,
+    .versions { display: flex; align-items: center; gap: .625rem; flex-wrap: wrap; margin: 0 0 .75rem; font-size: 1.1rem }
+    .fixes { margin: 0 0 .875rem; padding-left: 1.25rem } .fixes li { margin-bottom: .25rem }`,
 })
 export class UpdateDialog {
   protected readonly updater = inject(Updater);

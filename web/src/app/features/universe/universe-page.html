@@ -1,72 +1,75 @@
-<nav class="crumbs" aria-label="Where this is">
-  <a routerLink="/fleet">Universes</a><span aria-hidden="true">/</span>
-  <a [routerLink]="['/multiverse', multiverse()]">{{ multiverse() }}</a>
-</nav>
-
 @if (u(); as u) {
-  <header class="head">
-    <div class="who">
-      <h1 class="numeral" [class.word]="!isNumber(u.name)" [class.live]="u.running"><mv-ring class="ring" [colours]="store.ring()" [dim]="!u.running" />{{ u.name }}</h1>
-      <div class="row state">
-        <mv-badge [tone]="u.running ? 'ok' : 'mute'">
-          @if (u.running) { <span class="dot ok"></span> {{ u.running }}@if (store.expected()) {/{{ store.expected() }}} running }
-          @else { Stopped }
-        </mv-badge>
-        @if (branches().length === 1) {
-          <span class="chip" title="Every repository is on this branch"><mv-icon name="branch" /> {{ branches()[0] }}</span>
-        } @else if (branches().length > 1) {
-          <span class="chip" [attr.title]="branches().join(', ')"><mv-icon name="branch" /> {{ branches().length }} branches</span>
+  <!-- The page frame stays out of the way: which universe this is, its state and
+       what can be done to it live in the side panel, so every section starts at the top. -->
+  <div class="layout" [class.collapsed]="navCollapsed()" [class.wide]="wide()">
+    <aside class="side" aria-label="This universe">
+      <div class="ident">
+        <nav class="crumbs" aria-label="Where this is">
+          <a routerLink="/fleet">Universes</a><span aria-hidden="true">/</span>
+          <a [routerLink]="['/multiverse', multiverse()]">{{ multiverse() }}</a>
+        </nav>
+        <div class="title">
+          <h1 class="name" [class.word]="!isNumber(u.name)" [class.live]="u.running" [attr.title]="u.name">
+            <mv-ring class="ring" [colours]="store.ring()" [dim]="!u.running" /><span class="nm">{{ u.name }}</span>
+          </h1>
+          <button type="button" class="collapse" (click)="toggleNav()" [attr.aria-expanded]="!navCollapsed()"
+                  [attr.aria-label]="navCollapsed() ? 'Expand the panel' : 'Collapse the panel'" [attr.title]="navCollapsed() ? 'Expand the panel' : 'Collapse the panel'">
+            <mv-icon [name]="navCollapsed() ? 'chevron' : 'chevronLeft'" />
+          </button>
+        </div>
+        <div class="facts">
+          <mv-badge [tone]="u.running ? 'ok' : 'mute'" [hint]="u.running ? u.running + ' services running' : 'Stopped'">
+            @if (u.running) { <span class="dot ok"></span> <span class="full">{{ u.running }}@if (store.expected()) {/{{ store.expected() }}} running</span> }
+            @else { <span class="full">Stopped</span><span class="short" aria-hidden="true">off</span> }
+          </mv-badge>
+          @if (branches().length === 1) {
+            <span class="chip" [attr.title]="'Every repository is on ' + branches()[0]"><mv-icon name="branch" /> <span class="ell">{{ branches()[0] }}</span></span>
+          } @else if (branches().length > 1) {
+            <span class="chip" [attr.title]="branches().join(', ')"><mv-icon name="branch" /> {{ branches().length }} branches</span>
+          }
+          @if (u.behind) {
+            <mv-badge tone="warn" hint="Its code lacks commits of the branches it follows, as of the last fetch. Update code brings them in; restart to run them.">{{ u.behind }} behind</mv-badge>
+          }
+        </div>
+        @if (u.note) { <p class="note" [title]="u.note">{{ u.note }}</p> }
+        @if (u.pr) {
+          <p class="pr">@if (webUrl(u.pr)) { <a [href]="u.pr" target="_blank" rel="noopener noreferrer" [title]="u.pr">{{ u.pr }}</a> } @else { {{ u.pr }} }</p>
         }
-        @if (u.behind) {
-          <mv-badge tone="warn" hint="Its code lacks commits of the branches it follows, as of the last fetch. Update code brings them in; restart to run them.">{{ u.behind }} behind</mv-badge>
+        <p class="meta" [title]="meta().join(' · ')">{{ meta().join(' · ') }}</p>
+
+        @if (!events.readOnly()) {
+          <div class="actions">
+            @if (canStart()) {
+              <button type="button" class="btn small primary" [disabled]="busy()" [attr.title]="busyHint() || 'Start'" (click)="act('up')"><mv-icon name="play" /> <span class="lbl">Start</span></button>
+            }
+            @if (u.running) {
+              <button type="button" class="btn small" [disabled]="busy()" [attr.title]="busyHint() || 'Stop'" (click)="act('down')"><mv-icon name="stop" /> <span class="lbl">Stop</span></button>
+            }
+            @if (u.behind) {
+              <button type="button" class="btn small" [disabled]="busy()" [attr.title]="busyHint() || 'Bring in the commits its branches lack'" (click)="act('sync')"><mv-icon name="arrowDown" /> <span class="lbl">Update</span></button>
+            }
+            <mv-remove-universe-popover [multiverse]="multiverse()" [universe]="u.name" [disabled]="busy()" [hint]="busyHint()" />
+          </div>
         }
       </div>
-      <p class="muted meta">{{ meta().join(' · ') }}</p>
-      @if (u.pr) {
-        <p class="note">@if (webUrl(u.pr)) { <a [href]="u.pr" target="_blank" rel="noopener noreferrer">{{ u.pr }}</a> } @else { {{ u.pr }} }</p>
-      }
-      @if (u.note) { <p class="note">{{ u.note }}</p> }
-    </div>
 
-    @if (!events.readOnly()) {
-      <div class="actions">
-        @if (canStart()) {
-          <button type="button" class="btn primary" [disabled]="busy()" [attr.title]="busyHint()" (click)="act('up')"><mv-icon name="play" /> Start</button>
-        }
-        @if (u.running) {
-          <button type="button" class="btn" [disabled]="busy()" [attr.title]="busyHint()" (click)="act('down')"><mv-icon name="stop" /> Stop</button>
-        }
-        @if (u.behind) {
-          <button type="button" class="btn" [disabled]="busy()" [attr.title]="busyHint() || 'Bring in the commits its branches lack'" (click)="act('sync')"><mv-icon name="arrowDown" /> Update code</button>
-        }
-        <mv-remove-universe-popover [multiverse]="multiverse()" [universe]="u.name" [disabled]="busy()" [hint]="busyHint()" />
-      </div>
-    }
-  </header>
-
-  <div class="layout" [class.collapsed]="navCollapsed()">
-    <nav class="side" aria-label="This universe">
-      <button type="button" class="collapse" (click)="toggleNav()" [attr.aria-expanded]="!navCollapsed()"
-              [attr.aria-label]="navCollapsed() ? 'Expand the navigation' : 'Collapse the navigation'" [attr.title]="navCollapsed() ? 'Expand the navigation' : 'Collapse the navigation'">
-        <mv-icon [name]="navCollapsed() ? 'chevron' : 'chevronLeft'" />
-      </button>
-      <a #a1 [routerLink]="base()" routerLinkActive="active" (isActiveChange)="reveal($event, a1)" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page" title="Overview"><mv-icon name="overview" /> <span class="label">Overview</span></a>
-      <a #a2 [routerLink]="[...base(), 'containers']" routerLinkActive="active" (isActiveChange)="reveal($event, a2)" ariaCurrentWhenActive="page" title="Containers and logs"><mv-icon name="terminal" /> <span class="label">Containers and logs</span></a>
-      <a #a3 [routerLink]="[...base(), 'code']" routerLinkActive="active" (isActiveChange)="reveal($event, a3)" ariaCurrentWhenActive="page" title="Code"><mv-icon name="branch" /> <span class="label">Code</span></a>
-      <a #a4 [routerLink]="[...base(), 'config']" routerLinkActive="active" (isActiveChange)="reveal($event, a4)" ariaCurrentWhenActive="page" title="Configuration"><mv-icon name="doc" /> <span class="label">Configuration</span></a>
-      <a #a5 [routerLink]="[...base(), 'settings']" routerLinkActive="active" (isActiveChange)="reveal($event, a5)" ariaCurrentWhenActive="page" title="Settings"><mv-icon name="system" /> <span class="label">Settings</span></a>
-    </nav>
-    <div class="content">
-      <!-- Where the summary has no column of its own: a card with the least that is wanted, and the panel behind it. -->
-      <div class="peek-row">
-        <button type="button" class="peek" (click)="summaryOpen.set(true)" aria-haspopup="dialog" title="Open the summary of this universe">
-          <span class="k">Summary</span>
-          @if (store.links().length) { <span class="v" title="Links"><mv-icon name="external" /> {{ store.links().length }}</span> }
-          @if (store.reviews().length) { <span class="v" title="Pull requests"><mv-pr-icon [state]="store.reviews()[0].review?.state" /> {{ store.reviews().length }}</span> }
-          @if (repos()) { <span class="v" title="Repositories"><mv-icon name="file" /> {{ repos() }}</span> }
-          <mv-icon name="chevronLeft" />
+      <nav class="links" aria-label="Sections">
+        <a #a1 [routerLink]="base()" routerLinkActive="active" (isActiveChange)="reveal($event, a1)" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page" title="Overview"><mv-icon name="overview" /> <span class="label">Overview</span></a>
+        <a #a2 [routerLink]="[...base(), 'containers']" routerLinkActive="active" (isActiveChange)="reveal($event, a2)" ariaCurrentWhenActive="page" title="Containers and logs"><mv-icon name="terminal" /> <span class="label">Containers and logs</span></a>
+        <a #a3 [routerLink]="[...base(), 'code']" routerLinkActive="active" (isActiveChange)="reveal($event, a3)" ariaCurrentWhenActive="page" title="Code"><mv-icon name="branch" /> <span class="label">Code</span></a>
+        <a #a4 [routerLink]="[...base(), 'config']" routerLinkActive="active" (isActiveChange)="reveal($event, a4)" ariaCurrentWhenActive="page" title="Configuration"><mv-icon name="doc" /> <span class="label">Configuration</span></a>
+        <a #a5 [routerLink]="[...base(), 'settings']" routerLinkActive="active" (isActiveChange)="reveal($event, a5)" ariaCurrentWhenActive="page" title="Settings"><mv-icon name="system" /> <span class="label">Settings</span></a>
+        <!-- Where the summary has no column of its own, it opens as a panel from here. -->
+        <button type="button" class="peek" (click)="summaryOpen.set(true)" aria-haspopup="dialog" title="Links, pull requests, repositories and activity">
+          <mv-icon name="panel" /> <span class="label">Summary</span>
+          <span class="counts" aria-hidden="true">
+            @if (store.links().length) { <span><mv-icon name="external" />{{ store.links().length }}</span> }
+            @if (store.reviews().length) { <span><mv-pr-icon [state]="store.reviews()[0].review?.state" />{{ store.reviews().length }}</span> }
+          </span>
         </button>
-      </div>
+      </nav>
+    </aside>
+    <div class="content">
       <router-outlet />
     </div>
     <mv-universe-aside class="summary" />
@@ -76,6 +79,10 @@
     <mv-drawer title="Summary" (closed)="summaryOpen.set(false)"><mv-universe-aside /></mv-drawer>
   }
 } @else if (!store.loaded()) {
+  <nav class="crumbs" aria-label="Where this is">
+    <a routerLink="/fleet">Universes</a><span aria-hidden="true">/</span>
+    <a [routerLink]="['/multiverse', multiverse()]">{{ multiverse() }}</a>
+  </nav>
   <header class="head"><div class="who"><mv-skeleton width="9rem" height="2.6rem" /><mv-skeleton width="16rem" height="1rem" /></div></header>
   <mv-skeleton height="8rem" />
 } @else {

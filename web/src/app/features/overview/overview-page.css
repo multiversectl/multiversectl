@@ -1,13 +1,19 @@
-.first { margin-top: 0 }
-.attention { list-style: none; margin: 0 0 12px; padding: 0; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--panel); overflow: hidden }
-.attention > li { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--line-soft); border-left: 3px solid var(--warn) }
+/* Title, summary and the action share one row and wrap only when the window is narrow. */
+.bar { display: flex; align-items: baseline; gap: .375rem .875rem; flex-wrap: wrap; margin-bottom: .875rem }
+.bar h1 { margin: 0; font-size: var(--fs-2xl) }
+.bar p { margin: 0; flex: 1 1 18rem }
+.bar .btn { align-self: center }
+section:first-of-type > h2 { margin-top: 0 }
+.attention { list-style: none; margin: 0 0 .75rem; padding: 0; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--panel); overflow: hidden }
+.attention > li { display: flex; align-items: flex-start; gap: .75rem; padding: .75rem 1rem; border-top: 1px solid var(--line-soft); border-left: 3px solid var(--warn) }
 .attention > li:first-child { border-top: 0 }
 .attention > li.bad { border-left-color: var(--bad) } .attention > li.info { border-left-color: var(--info) }
-.attention mv-icon { margin-top: 4px } .attention .warn mv-icon { color: var(--warn) } .attention .bad mv-icon { color: var(--bad) } .attention .info mv-icon { color: var(--info) }
-.what { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; align-items: flex-start }
-.act { margin-left: auto; flex: none; gap: 8px }
-.clear { display: flex; align-items: center; gap: 8px; color: var(--ok); margin: 0 0 8px } .next { margin: 8px 0 0 }
-.catalog { margin-top: 22px }
+.attention mv-icon { margin-top: .25rem } .attention .warn mv-icon { color: var(--warn) } .attention .bad mv-icon { color: var(--bad) } .attention .info mv-icon { color: var(--info) }
+.what { display: flex; flex-direction: column; gap: .25rem; min-width: 0; flex: 1; align-items: flex-start }
+.act { margin-left: auto; flex: none; gap: .5rem }
+.clear { display: flex; align-items: center; gap: .5rem; color: var(--ok); margin: 0 0 .5rem } .next { margin: .5rem 0 0 }
+.catalog { display: flex; align-items: center; gap: .625rem; flex-wrap: wrap; margin-top: 1.125rem; padding: .625rem 1rem; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--panel) }
+.catalog h2 { margin: 0; font-size: var(--fs-sm); color: var(--muted) }
 .name { font-weight: 600; color: var(--text); text-decoration: none } .name:hover { color: var(--accent) }
 .small { font-size: .82rem } td.end { text-align: right }
-@media (max-width: 560px) { .attention > li { flex-wrap: wrap } .act { margin-left: 28px } }
+@media (max-width: 35em) { .attention > li { flex-wrap: wrap } .act { margin-left: 1.75rem } }

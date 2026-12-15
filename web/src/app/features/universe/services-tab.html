@@ -15,12 +15,23 @@
   } @else {
     <ul class="rows">
       @for (r of rows(); track r.name) {
-        <li class="crow" [class.off]="!r.running">
+        @let key = r.app + '/' + r.service;
+        <li class="crow" [class.off]="!r.running" [class.picked]="selected() === key">
           <div class="head">
             <span class="dot" [class.ok]="r.running" [class.warn]="!r.running"></span>
-            <strong>{{ r.app }}/{{ r.service }}</strong>
-            <span class="grow"></span>
+            <strong class="who">{{ key }}</strong>
             <span class="muted status">{{ r.status }}</span>
+          </div>
+          <div class="tools">
+            <button type="button" class="btn small" [attr.aria-pressed]="selected() === key" (click)="showLog(key)"><mv-icon name="terminal" /> Logs</button>
+            @if (r.running && !readOnly()) {
+              <button type="button" class="btn small" [class.danger]="confirming() === key" [disabled]="busy()"
+                      title="Restart the container in place; it does not pick up a changed image" (click)="restart(r)">
+                <mv-icon name="refresh" /> {{ confirming() === key ? 'Restart, really' : 'Restart' }}
+              </button>
+            }
+            <mv-copy [text]="shell(r)" label="Shell" />
+            <mv-copy [text]="r.name" label="Name" />
           </div>
           @if (r.running) {
             @if (stats()[r.name]; as st) {
@@ -36,7 +47,7 @@
                   <span class="mono val">{{ st.memUsage.split('/')[0] }}</span>
                 </span>
                 @if ((history()[r.name] ?? []).length > 1) {
-                  <mv-sparkline [values]="history()[r.name]" [max]="100" [label]="'CPU of ' + r.app + '/' + r.service" />
+                  <mv-sparkline [values]="history()[r.name]" [max]="100" [label]="'CPU of ' + key" />
                 }
                 <span class="muted small net">net {{ st.netIO || '—' }} · {{ plural(st.pids, 'process', 'processes') }}</span>
               </div>
@@ -44,22 +55,14 @@
               <div class="meters muted small">Reading…</div>
             }
           }
-          @for (url of urlsFor(r); track url) {
-            <div class="url"><a [href]="url" target="_blank" rel="noopener noreferrer">{{ url }} <mv-icon name="external" /></a></div>
+          @if (urlsFor(r).length || r.ports) {
+            <div class="where">
+              @for (url of urlsFor(r); track url) {
+                <a [href]="url" target="_blank" rel="noopener noreferrer">{{ url }} <mv-icon name="external" /></a>
+              }
+              @if (r.ports) { <span class="muted mono small">{{ r.ports }}</span> }
+            </div>
           }
-          @if (r.ports) { <div class="muted mono small">{{ r.ports }}</div> }
-          <div class="row tools">
-            <button type="button" class="btn small" (click)="showLog(r.app + '/' + r.service)"><mv-icon name="terminal" /> Logs</button>
-            @if (r.running && !readOnly()) {
-              <button type="button" class="btn small" [class.danger]="confirming() === r.app + '/' + r.service" [disabled]="busy()"
-                      title="Restart the container in place; it does not pick up a changed image" (click)="restart(r)">
-                <mv-icon name="refresh" /> {{ confirming() === r.app + '/' + r.service ? 'Restart, really' : 'Restart' }}
-              </button>
-            }
-            <mv-copy [text]="shell(r)" label="Shell command" />
-            <span class="grow"></span>
-            <mv-copy [text]="r.name" label="Container name" />
-          </div>
         </li>
       }
     </ul>

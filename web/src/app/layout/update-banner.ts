@@ -37,7 +37,7 @@ import { Icon } from '../shared/ui/icon';
       </div>
     }`,
   styles: `
-    .update { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; padding: 9px 20px; background: var(--info-bg); border-bottom: 1px solid var(--info) }`,
+    .update { display: flex; align-items: center; gap: .5rem .75rem; flex-wrap: wrap; padding: .5625rem 1.25rem; background: var(--info-bg); border-bottom: 1px solid var(--info) }`,
 })
 export class UpdateBanner {
   protected readonly updater = inject(Updater);

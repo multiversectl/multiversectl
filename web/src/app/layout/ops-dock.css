@@ -1,7 +1,9 @@
-.dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; background: var(--panel); border-top: 1px solid var(--line); padding: 8px 20px 10px; box-shadow: 0 -8px 24px rgb(0 0 0 / .12) }
-.head { display: flex; align-items: center; gap: 10px; min-height: 34px }
+.dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; background: var(--panel); border-top: 1px solid var(--line); padding: .5rem 1.25rem .625rem; box-shadow: 0 -8px 24px rgb(0 0 0 / .12) }
+.head { display: flex; align-items: center; gap: .625rem; min-height: 2.125rem }
 .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.log { height: min(38vh, 340px); margin-top: 8px }
-.chips { display: flex; gap: 6px; margin-top: 8px; overflow-x: auto }
-.chip { font: 500 .82rem var(--sans); color: var(--muted); background: var(--sunk); border: 1px solid var(--line); border-radius: 999px; padding: 4px 11px; cursor: pointer; white-space: nowrap }
+.log { height: min(38vh, 21.25rem); margin-top: .5rem }
+.chips { display: flex; gap: .375rem; margin-top: .5rem; overflow-x: auto }
+.chip { font: 500 .82rem var(--sans); color: var(--muted); background: var(--sunk); border: 1px solid var(--line); border-radius: 999px; padding: .25rem .6875rem; cursor: pointer; white-space: nowrap }
 .chip.on { color: var(--text); border-color: var(--accent) }
+/* Beside the column of sections, not over its foot, where the connection and controls are. */
+@media (min-width: 53.8125em) { .dock { left: var(--side-w, var(--rail)); padding-left: 1.5rem } }

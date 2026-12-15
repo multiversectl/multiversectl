@@ -2,6 +2,7 @@
   <mv-empty title="Nothing to read yet">Start the universe, and its services will be listed here.</mv-empty>
 } @else {
   <div class="card logs">
+    <!-- One toolbar: what is read, how, and what to do with it. It wraps where it has to rather than stacking three bars above the lines. -->
     <div class="bar">
       <select [attr.aria-label]="'Service to read'" (change)="pick($event)">
         <option value="" [selected]="!selected()">Choose a service…</option>
@@ -12,26 +13,26 @@
           <span class="dot" [class]="stateLabel()[0]" [class.pulse]="state() === 'following'"></span>
           <span class="muted">{{ stateLabel()[1] }}{{ detail() ? ': ' + detail() : '' }}</span>
         </span>
-      }
-      <span class="grow"></span>
-      @if (selected()) {
+        <input type="search" class="filter" name="filter-log" placeholder="Only lines containing…" aria-label="Filter the lines" autocomplete="off" [value]="filter()" (input)="filter.set($any($event.target).value)" />
+        <span class="muted small count">{{ count() }}</span>
+        <span class="grow"></span>
         <select aria-label="Lines of history" (change)="setTail($event)">
           @for (n of tails; track n) { <option [value]="n" [selected]="n === tail()">Last {{ n }}</option> }
         </select>
-        <label class="switch"><input type="checkbox" [checked]="follow()" (change)="follow.set(!follow())" /> Follow</label>
+        <label class="toggle-switch" [class.on]="follow()"><input type="checkbox" role="switch" [checked]="follow()" (change)="follow.set(!follow())" /><span class="knob"></span> Follow</label>
+        <label class="toggle-switch" [class.on]="wrap()"><input type="checkbox" role="switch" [checked]="wrap()" (change)="wrap.set(!wrap())" /><span class="knob"></span> Wrap</label>
+        <label class="toggle-switch" [class.on]="times()"><input type="checkbox" role="switch" [checked]="times()" (change)="times.set(!times())" /><span class="knob"></span> Times</label>
+        <span class="acts">
+          <button type="button" class="btn small ghost" (click)="clear()" title="Clear the lines read so far">Clear</button>
+          <button type="button" class="btn small ghost" (click)="copy()" title="Copy the lines shown"><mv-icon name="copy" /> Copy</button>
+          <button type="button" class="btn small ghost" (click)="download()" title="Download the lines shown">Download</button>
+        </span>
       }
     </div>
 
     @if (!selected()) {
       <p class="muted pick">Pick a service to read its log. It streams from docker only while it is open here.</p>
     } @else {
-      <div class="bar">
-        <input type="search" class="filter" name="filter-log" placeholder="Only lines containing…" aria-label="Filter the lines" [value]="filter()" (input)="filter.set($any($event.target).value)" />
-        <span class="muted small">{{ count() }}</span>
-        <span class="grow"></span>
-        <label class="switch"><input type="checkbox" [checked]="wrap()" (change)="wrap.set(!wrap())" /> Wrap</label>
-        <label class="switch"><input type="checkbox" [checked]="times()" (change)="times.set(!times())" /> Times</label>
-      </div>
       <div class="viewport">
         <div #box class="out mono" [class.wrap]="wrap()" tabindex="0" role="log" aria-live="off" [attr.aria-label]="'Log of ' + selected()" (scroll)="scrolled()">
           @for (l of rows(); track l.id) {
@@ -41,13 +42,6 @@
           }
         </div>
         @if (!atEnd()) { <button type="button" class="btn small latest" (click)="latest()"><mv-icon name="arrowDown" /> Latest</button> }
-      </div>
-      <div class="bar">
-        <button type="button" class="btn small" (click)="clear()">Clear</button>
-        <button type="button" class="btn small" (click)="copy()"><mv-icon name="copy" /> Copy</button>
-        <button type="button" class="btn small" (click)="download()">Download</button>
-        <span class="grow"></span>
-        <span class="muted small">docker logs of {{ selected() }}</span>
       </div>
     }
   </div>

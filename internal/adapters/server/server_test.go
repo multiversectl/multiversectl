@@ -10,6 +10,7 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -43,9 +44,12 @@ type fake struct {
 	asked []string
 	did   []opRequest
 	// hold, when set, makes Do wait on it, so an operation can be in progress.
-	hold   chan struct{}
-	config configView
-	notes  []noteView
+	hold     chan struct{}
+	config   configView
+	notes    []noteView
+	comments []commentView
+	agents   agentsView
+	settings settingsView
 	// doErr is what Do returns.
 	doErr error
 	// containers, stats and logText answer the side panel; logHold keeps a log
@@ -140,6 +144,82 @@ func (f *fake) Diff(_ context.Context, ws, u, repo, scope, base string) (diffFil
 }
 func (f *fake) File(_ context.Context, ws, u, repo, file string) (fileContentView, error) {
 	return fileContentView{Path: file}, f.err
+}
+func (f *fake) SaveFile(_ context.Context, r saveRequest) (fileContentView, error) {
+	f.ask("save:" + r.Multiverse + ":" + r.Universe + ":" + r.Repo + ":" + r.File + ":" + r.SHA256)
+	return fileContentView{Path: r.File, Text: r.Text}, f.err
+}
+func (f *fake) Comments(_ context.Context, ws, u string) ([]commentView, error) {
+	f.ask("comments:" + ws + ":" + u)
+	return f.comments, f.err
+}
+func (f *fake) Agents(_ context.Context, multiverse, universe string) (agentsView, error) {
+	f.ask("agents:" + multiverse + ":" + universe)
+	if f.agents.Agents == nil {
+		f.agents.Agents = []agentView{}
+	}
+	return f.agents, f.err
+}
+
+func (f *fake) PromptAgent(_ context.Context, r promptRequest) (bool, error) {
+	what := r.Text
+	if r.Waiting {
+		what = "<waiting>"
+	}
+	f.ask("prompt:" + r.Universe + ":" + r.ID + ":" + what)
+	return strings.HasPrefix(r.ID, "claude:"), f.err
+}
+
+func (f *fake) CheckoutDir(_ context.Context, _, _, repo string) (string, error) {
+	if repo != "api" {
+		return "", fmt.Errorf("no %s: %w", repo, domain.ErrNotFound)
+	}
+	return os.TempDir(), nil
+}
+
+func (f *fake) AgentScreen(_ context.Context, multiverse, universe, id string, lines int) (app.Screen, error) {
+	f.ask(fmt.Sprintf("screen:%s:%s:%s:%d", multiverse, universe, id, lines))
+	return app.Screen{From: "conversation", Turns: []app.Turn{{Role: "user", Text: "> hello"}}}, f.err
+}
+
+func (f *fake) Settings() settingsView { return f.settings }
+
+func (f *fake) SetSettings(v settingsView) (settingsView, error) {
+	f.ask("settings:" + v.AgentBridge)
+	if f.err != nil {
+		return settingsView{}, f.err
+	}
+	f.settings.AgentBridge = v.AgentBridge
+	return f.settings, nil
+}
+
+func (f *fake) Comment(_ context.Context, r commentRequest) ([]commentView, error) {
+	f.ask("comment:" + r.Multiverse + ":" + r.Universe + ":" + r.Action + ":" + r.ID + ":" + r.Text)
+	if f.err != nil {
+		return nil, f.err
+	}
+	now := time.Now().UTC().Format(time.RFC3339)
+	switch r.Action {
+	case "add":
+		f.comments = append(f.comments, commentView{ID: fmt.Sprintf("c%d", len(f.comments)+1), At: now, By: r.By, Repo: r.Repo, Path: r.Path,
+			Start: r.Start, End: r.End, Side: r.Side, Quote: r.Quote, Text: r.Text, Replies: []replyView{}})
+	default:
+		for i, c := range f.comments {
+			if c.ID != r.ID {
+				continue
+			}
+			switch r.Action {
+			case "reply":
+				f.comments[i].Replies = append(c.Replies, replyView{At: now, By: r.By, Text: r.Text})
+			case "resolve", "reopen":
+				f.comments[i].Resolved = r.Action == "resolve"
+			case "rm":
+				f.comments = append(f.comments[:i], f.comments[i+1:]...)
+			}
+			break
+		}
+	}
+	return f.comments, nil
 }
 func (f *fake) Patch(_ context.Context, ws, u, repo, scope, base, file string) (patchView, error) {
 	f.ask("patch:" + ws + ":" + u + ":" + repo + ":" + scope + ":" + base + ":" + file)
@@ -1202,10 +1282,111 @@ func TestAUniversesJournalIsReadAndAddedTo(t *testing.T) {
 	}
 }
 
+// Comments are read and written like the journal; a write answers with them all.
+func TestCommentsAreReadAndWritten(t *testing.T) {
+	f := &fake{}
+	_, h := serve(t, f, Options{})
+	body := `{"multiverse":"acme","universe":"1","action":"add","repo":"api","path":"a.go","start":3,"text":"why?"}`
+	rec := do(t, h, "POST", "/api/universe/comments", body, actionHeaders)
+	var got struct{ Comments []commentView }
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || rec.Code != 200 || len(got.Comments) != 1 || got.Comments[0].Path != "a.go" {
+		t.Fatalf("add: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(t, h, "GET", "/api/universe/comments?multiverse=acme&universe=1", "", nil); rec.Code != 200 || !strings.Contains(f.asks(), "comments:acme:1") {
+		t.Errorf("read: %d %s", rec.Code, f.asks())
+	}
+	if rec := do(t, h, "GET", "/api/universe/comments?multiverse=acme", "", nil); rec.Code != http.StatusBadRequest {
+		t.Errorf("without a universe: %d", rec.Code)
+	}
+	if rec := do(t, h, "POST", "/api/universe/comments", body, map[string]string{"Content-Type": "application/json"}); rec.Code != http.StatusForbidden {
+		t.Errorf("without the CSRF header: %d", rec.Code)
+	}
+	_, ro := serve(t, &fake{}, Options{ReadOnly: true})
+	if rec := do(t, ro, "POST", "/api/universe/comments", body, actionHeaders); rec.Code != http.StatusForbidden {
+		t.Errorf("read-only: %d", rec.Code)
+	}
+}
+
+// A save over a file that moved on is a conflict, and says what the file is now.
+func TestSavingAFileThatChangedIsAConflict(t *testing.T) {
+	f := &fake{}
+	_, h := serve(t, f, Options{})
+	body := `{"multiverse":"acme","universe":"1","repo":"api","file":"a.go","text":"x","sha256":"abc"}`
+	if rec := do(t, h, "POST", "/api/universe/file", body, actionHeaders); rec.Code != 200 || !strings.Contains(f.asks(), "save:acme:1:api:a.go:abc") {
+		t.Fatalf("save: %d %s %s", rec.Code, rec.Body, f.asks())
+	}
+	f.err = fmt.Errorf("a.go: %w", app.ErrFileChanged)
+	rec := do(t, h, "POST", "/api/universe/file", body, actionHeaders)
+	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), `"current"`) {
+		t.Errorf("conflict: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(t, h, "POST", "/api/universe/file", `{"multiverse":"acme"}`, actionHeaders); rec.Code != http.StatusBadRequest {
+		t.Errorf("without a file: %d", rec.Code)
+	}
+	_, ro := serve(t, &fake{}, Options{ReadOnly: true})
+	if rec := do(t, ro, "POST", "/api/universe/file", body, actionHeaders); rec.Code != http.StatusForbidden {
+		t.Errorf("read-only: %d", rec.Code)
+	}
+}
+
 func TestAReadOnlyServerWritesNoNote(t *testing.T) {
 	_, h := serve(t, &fake{}, Options{ReadOnly: true})
 	body := `{"multiverse":"acme","universe":"1","action":"add","text":"no"}`
 	if rec := do(t, h, "POST", "/api/universe/notes", body, actionHeaders); rec.Code != http.StatusForbidden {
 		t.Errorf("read-only: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// A universe's agents are listed, and one is sent the comments waiting for it;
+// neither is offered on a read-only server, nor without the CSRF header.
+func TestAgentsAreListedAndPrompted(t *testing.T) {
+	f := &fake{agents: agentsView{Agents: []agentView{{ID: "w1:p2", Tool: "claude", Dir: "/m/universes/1/api"}}}}
+	_, h := serve(t, f, Options{})
+	rec := do(t, h, "GET", "/api/universe/agents?multiverse=acme&universe=1", "", nil)
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"w1:p2"`) {
+		t.Fatalf("list: %d %s", rec.Code, rec.Body)
+	}
+	body := `{"multiverse":"acme","universe":"1","id":"w1:p2","waiting":true}`
+	if rec := do(t, h, "POST", "/api/universe/agents", body, actionHeaders); rec.Code != 200 || !strings.Contains(f.asks(), "prompt:1:w1:p2:<waiting>") {
+		t.Errorf("prompt: %d %s", rec.Code, f.asks())
+	}
+	if rec := do(t, h, "POST", "/api/universe/agents", `{"multiverse":"acme","universe":"1"}`, actionHeaders); rec.Code != http.StatusBadRequest {
+		t.Errorf("without an agent: %d", rec.Code)
+	}
+	if rec := do(t, h, "POST", "/api/universe/agents", body, map[string]string{"Content-Type": "application/json"}); rec.Code != http.StatusForbidden {
+		t.Errorf("without the CSRF header: %d", rec.Code)
+	}
+	_, ro := serve(t, &fake{}, Options{ReadOnly: true})
+	if rec := do(t, ro, "POST", "/api/universe/agents", body, actionHeaders); rec.Code != http.StatusForbidden {
+		t.Errorf("read-only: %d", rec.Code)
+	}
+}
+
+// The page reads an agent's screen; a read-only server shows none.
+func TestAnAgentsScreenIsRead(t *testing.T) {
+	f := &fake{}
+	_, h := serve(t, f, Options{})
+	rec := do(t, h, "GET", "/api/universe/agents/screen?multiverse=acme&universe=1&id=w1:p2&lines=80", "", nil)
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"text":"\u003e hello"`) || !strings.Contains(rec.Body.String(), `"from":"conversation"`) || !strings.Contains(rec.Body.String(), `"role":"user"`) || !strings.Contains(f.asks(), "screen:acme:1:w1:p2:80") {
+		t.Fatalf("screen: %d %s %s", rec.Code, rec.Body, f.asks())
+	}
+	if rec := do(t, h, "GET", "/api/universe/agents/screen?multiverse=acme&universe=1", "", nil); rec.Code != http.StatusBadRequest {
+		t.Errorf("without an agent: %d", rec.Code)
+	}
+	_, ro := serve(t, &fake{}, Options{ReadOnly: true})
+	if rec := do(t, ro, "GET", "/api/universe/agents/screen?multiverse=acme&universe=1&id=w1:p2", "", nil); rec.Code != http.StatusForbidden {
+		t.Errorf("read-only: %d", rec.Code)
+	}
+}
+
+func TestSettingsChooseTheBridge(t *testing.T) {
+	f := &fake{settings: settingsView{Bridges: []string{"multiversectl-herdr"}}}
+	_, h := serve(t, f, Options{})
+	rec := do(t, h, "POST", "/api/settings", `{"agentBridge":"multiversectl-herdr"}`, actionHeaders)
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"agentBridge":"multiversectl-herdr"`) {
+		t.Fatalf("set: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(t, h, "GET", "/api/settings", "", nil); !strings.Contains(rec.Body.String(), `"multiversectl-herdr"`) {
+		t.Errorf("read: %s", rec.Body)
 	}
 }

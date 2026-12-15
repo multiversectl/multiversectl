@@ -15,7 +15,8 @@ import { Skeleton } from '../../shared/ui/skeleton';
 import { CatalogTree } from './catalog-tree';
 import { InstallDialog } from './install-dialog';
 import { FetchProgress } from './fetch-progress';
-import { Step, stepKey, tally } from './catalog.model';
+import { Step, countMatches, stepKey, tally } from './catalog.model';
+import { plural } from '../../core/util';
 
 /** Your index of multiverses, as a tree, and the way to read it from the remotes. */
 @Component({
@@ -47,6 +48,14 @@ export class CatalogPage {
   protected readonly empty = computed(() => {
     const d = this.data();
     return !!d && !(d.root.children?.length);
+  });
+  /** What the filter found, for the status beside it. */
+  protected readonly matchLabel = computed(() => {
+    const d = this.data();
+    const f = this.filter().trim().toLowerCase();
+    if (!d || !f) return '';
+    const n = countMatches(d.root, f);
+    return n ? `${plural(n, 'match', 'matches')}` : 'No matches';
   });
   protected readonly showProgress = computed(() => this.fetching() && this.steps().size > 0);
 

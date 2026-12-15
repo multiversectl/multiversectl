@@ -51,9 +51,9 @@ export class DoctorButton {
       }
     }`,
   styles: `
-    .result { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--sunk); padding: 10px 14px; margin-top: 10px }
-    .head { display: flex; align-items: center; gap: 8px } ul { list-style: none; margin: 6px 0 0; padding: 0 }
-    li { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; padding: 4px 0 } p { margin: 10px 0 0 }`,
+    .result { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--sunk); padding: .625rem .875rem; margin-top: .625rem }
+    .head { display: flex; align-items: center; gap: .5rem } ul { list-style: none; margin: .375rem 0 0; padding: 0 }
+    li { display: flex; gap: .625rem; align-items: baseline; flex-wrap: wrap; padding: .25rem 0 } p { margin: .625rem 0 0 }`,
 })
 export class DoctorResult {
   protected readonly doctor = inject(Doctor);

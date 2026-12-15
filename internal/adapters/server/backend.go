@@ -19,9 +19,13 @@ import (
 	"github.com/multiversectl/multiversectl/internal/domain"
 )
 
-// Backend is what the server reads. It is read-only by construction: there is
-// no method here that changes a catalog, a multiverse or a universe.
+// Backend is what the server reads and the few things a page may do: run the
+// lifecycle's operations, save a file, comment, message an agent, change the
+// settings. A read-only server refuses every one of those before it gets here.
 type Backend interface {
+	// CheckoutDir is the folder a universe's repository is checked out in: where
+	// a language server for its files runs.
+	CheckoutDir(ctx context.Context, multiverse, universe, repo string) (string, error)
 	Status(ctx context.Context, fetch bool) (app.StatusReport, error)
 	// Catalog is the tree; observe is told, while it is read, which repository
 	// is being fetched and how that went. It may be nil.
@@ -74,6 +78,22 @@ type Backend interface {
 	// File is a repository file's current content (not a diff), for the viewer's
 	// raw and rendered modes.
 	File(ctx context.Context, multiverse, universe, repo, file string) (fileContentView, error)
+	// SaveFile writes a file the page's editor changed, refused when the file is
+	// no longer the version the edit began from.
+	SaveFile(ctx context.Context, r saveRequest) (fileContentView, error)
+	// Comments are the remarks left on a universe's code, the same ones
+	// `universe comments` reads; Comment adds, answers, settles or removes one
+	// and answers with the comments as they stand.
+	Comments(ctx context.Context, multiverse, universe string) ([]commentView, error)
+	Comment(ctx context.Context, r commentRequest) ([]commentView, error)
+	Agents(ctx context.Context, multiverse, universe string) (agentsView, error)
+	// PromptAgent says queued when the message waits for the agent's stop hook.
+	PromptAgent(ctx context.Context, r promptRequest) (queued bool, err error)
+	// AgentScreen is one of a universe's agents' conversation lately: its turns
+	// from its transcript, or its terminal's text.
+	AgentScreen(ctx context.Context, multiverse, universe, id string, limit int) (app.Screen, error)
+	Settings() settingsView
+	SetSettings(v settingsView) (settingsView, error)
 	Logs(ctx context.Context, multiverse, universe, appKey, service string, tail int, follow bool, w io.Writer) error
 	// FleetStats reads every running container of one multiverse, or of all.
 	FleetStats(ctx context.Context, multiverse string) (fleetStatsView, error)
@@ -117,13 +137,17 @@ type Services struct {
 	// a page cannot show, so the server collects it per request; stdout and
 	// stderr are where the commands it runs print, nil to drop them.
 	At func(out app.Output, stdout, stderr io.Writer, root, manifest string) (*app.Service, error)
+	// deliveries hands queued messages to agents when they stop working.
+	deliveries *deliveries
 }
 
 var _ Backend = Services{}
 
 // NewServices wires the Backend.
 func NewServices(c *app.Catalogs, machine *app.Service, at func(out app.Output, stdout, stderr io.Writer, root, manifest string) (*app.Service, error)) Services {
-	return Services{Catalogs: c, Machine: machine, At: at, mu: &sync.Mutex{}}
+	sv := Services{Catalogs: c, Machine: machine, At: at, mu: &sync.Mutex{}}
+	sv.deliveries = &deliveries{waiting: map[deliveryKey]bool{}, service: sv.service}
+	return sv
 }
 
 func (s Services) Status(ctx context.Context, fetch bool) (app.StatusReport, error) {
@@ -470,7 +494,158 @@ func (s Services) File(ctx context.Context, multiverse, universe, repo, file str
 	if err != nil {
 		return fileContentView{}, err
 	}
-	return fileContentView{Path: file, Text: fc.Text, Binary: fc.Binary, Truncated: fc.Truncated, Bytes: fc.Bytes}, nil
+	return fileContentView{Path: file, Text: fc.Text, Binary: fc.Binary, Truncated: fc.Truncated, Bytes: fc.Bytes, SHA256: fc.SHA256}, nil
+}
+
+func (s Services) SaveFile(ctx context.Context, r saveRequest) (fileContentView, error) {
+	svc, err := s.service(r.Multiverse)
+	if err != nil {
+		return fileContentView{}, err
+	}
+	fc, err := svc.WriteUniverseFile(ctx, r.Universe, r.Repo, r.File, r.Text, r.SHA256)
+	v := fileContentView{Path: r.File, Text: fc.Text, Binary: fc.Binary, Truncated: fc.Truncated, Bytes: fc.Bytes, SHA256: fc.SHA256}
+	return v, err
+}
+
+func (s Services) Comments(_ context.Context, multiverse, universe string) ([]commentView, error) {
+	svc, err := s.service(multiverse)
+	if err != nil {
+		return nil, err
+	}
+	list, err := svc.Comments(universe, app.CommentFilter{})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]commentView, 0, len(list))
+	for _, c := range list {
+		out = append(out, commentViewOf(c))
+	}
+	return out, nil
+}
+
+func (s Services) Comment(ctx context.Context, r commentRequest) ([]commentView, error) {
+	svc, err := s.service(r.Multiverse)
+	if err != nil {
+		return nil, err
+	}
+	switch r.Action {
+	case "add":
+		_, err = svc.AddComment(ctx, r.Universe, app.NewComment{Repo: r.Repo, Path: r.Path, Start: r.Start, End: r.End,
+			Side: r.Side, Quote: r.Quote, Text: r.Text, By: r.By})
+	case "reply":
+		var settle *bool
+		if r.Resolve {
+			settle = &r.Resolve
+		}
+		_, err = svc.ReplyComment(ctx, r.Universe, r.ID, r.Text, r.By, settle)
+	case "resolve", "reopen":
+		_, err = svc.ResolveComment(ctx, r.Universe, r.ID, r.By, r.Action == "resolve")
+	case "rm":
+		_, err = svc.RemoveComment(ctx, r.Universe, r.ID)
+	default:
+		return nil, domain.Invalid("unknown action %q: add, reply, resolve, reopen or rm", r.Action)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return s.Comments(ctx, r.Multiverse, r.Universe)
+}
+
+func (s Services) Agents(ctx context.Context, multiverse, universe string) (agentsView, error) {
+	v := agentsView{Agents: []agentView{}}
+	svc, err := s.service(multiverse)
+	if err != nil {
+		return v, err
+	}
+	list, err := svc.UniverseAgents(ctx, universe)
+	if err != nil {
+		// A source could not answer (the terminal manager is not running): say
+		// so on the page, beside what the other found, rather than failing it.
+		v.Error = err.Error()
+	}
+	ids := make([]string, len(list))
+	for i, a := range list {
+		ids[i] = a.ID
+	}
+	queued, _ := svc.QueuedFor(universe, ids...)
+	for _, a := range list {
+		av := agentView{ID: a.ID, Name: a.Name, Tool: a.Tool, State: a.State, Dir: a.Dir, Focused: a.Focused, Via: a.Via, Delivery: "stop"}
+		if svc.Reachable(a) {
+			av.Delivery = "now" // through the bridge, or Codex's own queue; else at its stop hook
+		}
+		if a.Bound != nil {
+			av.Bound, av.As, av.BoundAt = true, a.Bound.As, a.Bound.At.Format(time.RFC3339)
+		}
+		for _, m := range queued[a.ID] {
+			av.Queued = append(av.Queued, queuedView{ID: m.ID, Text: m.Text, At: m.At.Format(time.RFC3339)})
+		}
+		v.Agents = append(v.Agents, av)
+	}
+	return v, nil
+}
+
+func (s Services) AgentScreen(ctx context.Context, multiverse, universe, id string, limit int) (app.Screen, error) {
+	svc, err := s.service(multiverse)
+	if err != nil {
+		return app.Screen{}, err
+	}
+	return svc.AgentScreen(ctx, universe, id, limit)
+}
+
+func (s Services) PromptAgent(ctx context.Context, r promptRequest) (bool, error) {
+	svc, err := s.service(r.Multiverse)
+	if err != nil {
+		return false, err
+	}
+	switch r.Action {
+	case "unqueue":
+		return false, svc.UnqueueMessage(r.Universe, r.ID, r.Message)
+	case "flush":
+		_, err := svc.FlushMessages(ctx, r.Universe, r.ID)
+		return false, err
+	case "":
+	default:
+		return false, domain.Invalid("unknown action %q: unqueue or flush", r.Action)
+	}
+	text := r.Text
+	if r.Waiting {
+		cs, err := svc.WaitingComments(r.Universe)
+		if err != nil {
+			return false, err
+		}
+		if len(cs) == 0 {
+			return false, domain.Invalid("no comment is waiting for an answer")
+		}
+		text = app.CommentsPrompt(r.Universe, cs)
+		if t := strings.TrimSpace(r.Text); t != "" {
+			text = t + "\n\n" + text
+		}
+	}
+	queued, err := svc.PromptAgent(ctx, r.Universe, r.ID, text)
+	if queued && err == nil {
+		s.deliveries.wait(r.Multiverse, r.Universe, r.ID)
+	}
+	return queued, err
+}
+
+func (s Services) Settings() settingsView {
+	cur, cands := s.Machine.AgentBridgeOf()
+	if c, err := s.Machine.Config.Load(); err == nil {
+		cur = c.AgentBridge // as chosen, even when it is not installed (any more)
+	}
+	return settingsView{AgentBridge: cur, Bridges: append([]string{}, cands...)}
+}
+
+func (s Services) SetSettings(v settingsView) (settingsView, error) {
+	// From a page, only a program on the PATH: a path would let the web view
+	// start any file named multiversectl-<something>. The shell may name one.
+	if strings.ContainsAny(v.AgentBridge, `/\`) {
+		return settingsView{}, domain.Invalid("%q: choose the agent bridge by its name on the PATH, such as multiversectl-herdr", v.AgentBridge)
+	}
+	if err := s.Machine.SetAgentBridge(v.AgentBridge); err != nil {
+		return settingsView{}, err
+	}
+	return s.Settings(), nil
 }
 
 // diffOf leaves out a change of nothing, so a page can ask whether there is one.
@@ -1113,4 +1288,12 @@ func (s Services) Branches(ctx context.Context, multiverse string) ([]branchView
 		out[i] = branchView{Name: b.Name, Repos: b.Repos}
 	}
 	return out, nil
+}
+
+func (s Services) CheckoutDir(_ context.Context, multiverse, universe, repo string) (string, error) {
+	svc, err := s.service(multiverse)
+	if err != nil {
+		return "", err
+	}
+	return svc.CheckoutDir(universe, repo)
 }
