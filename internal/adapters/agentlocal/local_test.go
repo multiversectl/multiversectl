@@ -29,11 +29,12 @@ func home(t *testing.T, now time.Time) Local {
 	write(t, filepath.Join(h, ".claude", "sessions", "1.abc.key"), "secret, never read")
 	write(t, filepath.Join(h, ".claude", "sessions", "2.json"), `{"pid":999999999,"sessionId":"gone","cwd":"/m"}`)
 	write(t, filepath.Join(h, ".claude", "projects", "-m-universes-3-api", "s1.jsonl"), strings.Join([]string{
-		`{"type":"user","message":{"role":"user","content":"Add a tax column"}}`,
+		`{"type":"user","timestamp":"2026-12-16T09:00:00Z","message":{"role":"user","content":"Add a tax column"}}`,
+		`{"type":"user","message":{"role":"user","content":"[Request interrupted by user]"}}`,
 		`{"type":"user","isMeta":true,"message":{"role":"user","content":"<system-reminder>x</system-reminder>"}}`,
 		`{"type":"assistant","message":{"role":"assistant","content":[{"type":"thinking","thinking":"hm"},{"type":"text","text":"I'll split total.\nInto net and tax."}]}}`,
-		`{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","name":"Bash","input":{"command":"go test ./...","description":"run"}}]}}`,
-		`{"type":"user","message":{"role":"user","content":[{"type":"tool_result","content":"ok"}]}}`,
+		`{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"tu1","name":"Bash","input":{"command":"go test ./...","description":"run"}}]}}`,
+		`{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"tu1","is_error":true,"content":"FAIL"}]}}`,
 		`{"type":"assistant","isSidechain":true,"message":{"role":"assistant","content":[{"type":"text","text":"a subagent"}]}}`,
 		`{"type":"ai-title","title":"x"}`,
 		``,
@@ -81,20 +82,27 @@ func TestClaudeAndCodexAreFoundFromWhatTheyKeep(t *testing.T) {
 
 func TestTheConversationIsReadFromTheTranscript(t *testing.T) {
 	l := home(t, time.Now())
-	text, err := l.Read(context.Background(), "claude:s1", 0)
-	want := "> Add a tax column\n\n● I'll split total.\n  Into net and tax.\n\n  ⎿ Bash(go test ./...)"
-	if err != nil || text != want {
-		t.Errorf("claude:\n%s\n--- want\n%s (%v)", text, want, err)
+	turns, err := l.Conversation(context.Background(), "claude:s1", 0)
+	if err != nil || len(turns) != 3 {
+		t.Fatalf("claude: %+v %v", turns, err)
 	}
-	text, err = l.Read(context.Background(), "codex:t1", 0)
-	want = "> Show the tax column\n\n  ⎿ exec({\"cmd\":\"ls\"})\n● Done.\n"
-	if err != nil || text != want {
-		t.Errorf("codex:\n%q\n--- want\n%q (%v)", text, want, err)
+	if u := turns[0]; u.Role != "user" || u.Text != "Add a tax column" || u.At.IsZero() {
+		t.Errorf("what the person said: %+v", u)
 	}
-	if text, _ := l.Read(context.Background(), "claude:s1", 2); text != "\n  ⎿ Bash(go test ./...)" {
-		t.Errorf("the last lines: %q", text)
+	if a := turns[1]; a.Role != "agent" || a.Text != "I'll split total.\nInto net and tax." {
+		t.Errorf("the answer: %+v", a)
 	}
-	if _, err := l.Read(context.Background(), "claude:../../x", 0); err == nil {
+	if tl := turns[2]; tl.Role != "tool" || tl.Tool != "Bash" || tl.Text != "go test ./..." || !tl.Failed {
+		t.Errorf("the tool, failed: %+v", tl)
+	}
+	turns, err = l.Conversation(context.Background(), "codex:t1", 0)
+	if err != nil || len(turns) != 3 || turns[0].Text != "Show the tax column" || turns[1].Tool != "exec" || turns[1].Text != "ls" || turns[2].Role != "agent" || turns[2].Text != "Done." {
+		t.Errorf("codex: %+v %v", turns, err)
+	}
+	if turns, _ := l.Conversation(context.Background(), "claude:s1", 1); len(turns) != 1 || turns[0].Role != "tool" {
+		t.Errorf("the last turn: %+v", turns)
+	}
+	if _, err := l.Conversation(context.Background(), "claude:../../x", 0); err == nil {
 		t.Error("read a path out of the projects")
 	}
 }

@@ -86,9 +86,9 @@ type Backend interface {
 	Agents(ctx context.Context, multiverse, universe string) (agentsView, error)
 	// PromptAgent says queued when the message waits for the agent's stop hook.
 	PromptAgent(ctx context.Context, r promptRequest) (queued bool, err error)
-	// AgentScreen is one of a universe's agents' conversation lately: from its
-	// transcript ("conversation") or its terminal ("terminal").
-	AgentScreen(ctx context.Context, multiverse, universe, id string, lines int) (text, from string, err error)
+	// AgentScreen is one of a universe's agents' conversation lately: its turns
+	// from its transcript, or its terminal's text.
+	AgentScreen(ctx context.Context, multiverse, universe, id string, limit int) (app.Screen, error)
 	Settings() settingsView
 	SetSettings(v settingsView) (settingsView, error)
 	Logs(ctx context.Context, multiverse, universe, appKey, service string, tail int, follow bool, w io.Writer) error
@@ -573,12 +573,12 @@ func delivery(a app.Agent) string {
 	return "stop"
 }
 
-func (s Services) AgentScreen(ctx context.Context, multiverse, universe, id string, lines int) (string, string, error) {
+func (s Services) AgentScreen(ctx context.Context, multiverse, universe, id string, limit int) (app.Screen, error) {
 	svc, err := s.service(multiverse)
 	if err != nil {
-		return "", "", err
+		return app.Screen{}, err
 	}
-	return svc.AgentScreen(ctx, universe, id, lines)
+	return svc.AgentScreen(ctx, universe, id, limit)
 }
 
 func (s Services) PromptAgent(ctx context.Context, r promptRequest) (bool, error) {

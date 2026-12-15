@@ -180,10 +180,10 @@ func TestABoundAgentIsTheUniversesWhereverItRuns(t *testing.T) {
 	if len(got) != 2 || got[0].ID != "far" || got[0].Bound == nil || got[1].ID != "in" || got[1].Bound != nil {
 		t.Fatalf("agents of universe 3: %+v", got)
 	}
-	if text, from, err := s.AgentScreen(ctx, "3", "far", 0); err != nil || text != "screen of far" || from != "terminal" {
-		t.Errorf("screen: %q %q %v", text, from, err)
+	if sc, err := s.AgentScreen(ctx, "3", "far", 0); err != nil || sc.Text != "screen of far" || sc.From != "terminal" {
+		t.Errorf("screen: %+v %v", sc, err)
 	}
-	if _, _, err := s.AgentScreen(ctx, "3", "out", 0); !errors.Is(err, domain.ErrNotFound) {
+	if _, err := s.AgentScreen(ctx, "3", "out", 0); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("the screen of an agent elsewhere: %v", err)
 	}
 	if err := s.UnbindAgent(ctx); err != nil || len(store.b["3"]) != 0 {
@@ -204,8 +204,8 @@ type fakeSessions struct {
 
 func (f *fakeSessions) Agents(context.Context) ([]Agent, error) { return f.agents, nil }
 func (f *fakeSessions) Self(context.Context) (Agent, bool)      { return f.self, f.self.ID != "" }
-func (f *fakeSessions) Read(_ context.Context, id string, _ int) (string, error) {
-	return "transcript of " + id, nil
+func (f *fakeSessions) Conversation(_ context.Context, id string, _ int) ([]Turn, error) {
+	return []Turn{{Role: "user", Text: "transcript of " + id}, {Role: "user", Text: MessagesPrompt([]Message{{Text: "hi"}})}}, nil
 }
 func (f *fakeSessions) Prompt(_ context.Context, id, text string) (bool, error) {
 	if !strings.HasPrefix(id, "codex:") {
@@ -251,8 +251,8 @@ func TestAgentsDirectlyAndThroughTheBridge(t *testing.T) {
 	if err != nil || len(got) != 2 || got[0].ID != "claude:s1" || got[0].Via[0] != "direct" {
 		t.Fatalf("direct agents: %+v %v", got, err)
 	}
-	if text, from, err := s.AgentScreen(ctx, "3", "claude:s1", 0); err != nil || text != "transcript of claude:s1" || from != "conversation" {
-		t.Errorf("read: %q %q %v", text, from, err)
+	if sc, err := s.AgentScreen(ctx, "3", "claude:s1", 0); err != nil || sc.From != "conversation" || len(sc.Turns) != 2 || sc.Turns[0].Text != "transcript of claude:s1" || sc.Turns[0].Web || !sc.Turns[1].Web {
+		t.Errorf("read: %+v %v", sc, err)
 	}
 	if q, err := s.PromptAgent(ctx, "3", "codex:t1", "go on"); err != nil || q || len(direct.sent) != 1 {
 		t.Errorf("codex: queued=%v %v %v", q, direct.sent, err)
@@ -288,8 +288,8 @@ func TestAgentsDirectlyAndThroughTheBridge(t *testing.T) {
 	if q, err := s.PromptAgent(ctx, "3", "claude:s1", "now"); err != nil || q || len(b.sent) != 1 || b.sent[0] != "w1:p1: now" {
 		t.Errorf("through the pane: queued=%v %v %v", q, b.sent, err)
 	}
-	if text, from, _ := s.AgentScreen(ctx, "3", "w1:p2", 0); text != "screen of w1:p2" || from != "terminal" {
-		t.Errorf("a bridge-only agent's screen: %q %q", text, from)
+	if sc, _ := s.AgentScreen(ctx, "3", "w1:p2", 0); sc.Text != "screen of w1:p2" || sc.From != "terminal" {
+		t.Errorf("a bridge-only agent's screen: %+v", sc)
 	}
 
 	// The environment names the agent before the bridge does.

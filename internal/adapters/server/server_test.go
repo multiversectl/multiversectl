@@ -169,9 +169,9 @@ func (f *fake) PromptAgent(_ context.Context, r promptRequest) (bool, error) {
 	return strings.HasPrefix(r.ID, "claude:"), f.err
 }
 
-func (f *fake) AgentScreen(_ context.Context, multiverse, universe, id string, lines int) (string, string, error) {
+func (f *fake) AgentScreen(_ context.Context, multiverse, universe, id string, lines int) (app.Screen, error) {
 	f.ask(fmt.Sprintf("screen:%s:%s:%s:%d", multiverse, universe, id, lines))
-	return "> hello", "conversation", f.err
+	return app.Screen{From: "conversation", Turns: []app.Turn{{Role: "user", Text: "> hello"}}}, f.err
 }
 
 func (f *fake) Settings() settingsView { return f.settings }
@@ -1359,7 +1359,7 @@ func TestAnAgentsScreenIsRead(t *testing.T) {
 	f := &fake{}
 	_, h := serve(t, f, Options{})
 	rec := do(t, h, "GET", "/api/universe/agents/screen?multiverse=acme&universe=1&id=w1:p2&lines=80", "", nil)
-	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"text":"\u003e hello"`) || !strings.Contains(rec.Body.String(), `"from":"conversation"`) || !strings.Contains(f.asks(), "screen:acme:1:w1:p2:80") {
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"text":"\u003e hello"`) || !strings.Contains(rec.Body.String(), `"from":"conversation"`) || !strings.Contains(rec.Body.String(), `"role":"user"`) || !strings.Contains(f.asks(), "screen:acme:1:w1:p2:80") {
 		t.Fatalf("screen: %d %s %s", rec.Code, rec.Body, f.asks())
 	}
 	if rec := do(t, h, "GET", "/api/universe/agents/screen?multiverse=acme&universe=1", "", nil); rec.Code != http.StatusBadRequest {

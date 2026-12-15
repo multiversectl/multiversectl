@@ -150,6 +150,25 @@ export interface AgentView {
   delivery?: 'now' | 'stop';
 }
 
+/** One step of an agent's conversation, read from its transcript. */
+export interface AgentTurn {
+  role: 'user' | 'agent' | 'tool';
+  /** Markdown for the agent, what was said for the person, what it was asked for a tool. */
+  text?: string;
+  tool?: string;
+  failed?: boolean;
+  /** Sent from the web view: comments, or a message from the page. */
+  web?: boolean;
+  at?: string;
+}
+
+/** An agent's conversation: its turns, or its terminal's text for an agent only herdr sees. */
+export interface AgentScreen {
+  from: 'conversation' | 'terminal';
+  turns?: AgentTurn[];
+  text?: string;
+}
+
 export interface AgentsView {
   /** The bridge program, '' when none is chosen. */
   bridge: string;

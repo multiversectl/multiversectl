@@ -394,12 +394,12 @@ func (s *Server) agentScreen(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	lines, _ := strconv.Atoi(q.Get("lines"))
-	text, from, err := s.b.AgentScreen(ctx, q.Get("multiverse"), q.Get("universe"), q.Get("id"), lines)
+	v, err := s.b.AgentScreen(ctx, q.Get("multiverse"), q.Get("universe"), q.Get("id"), lines)
 	if err != nil {
 		failErr(w, err)
 		return
 	}
-	reply(w, map[string]any{"text": text, "from": from})
+	reply(w, v)
 }
 
 // settings reads (GET) or changes (POST) the machine's settings.

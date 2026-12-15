@@ -942,12 +942,28 @@ type AgentSessions interface {
 	// Self is the agent this process was started by, read from the
 	// environment the tool gives the commands it runs; false when none.
 	Self(ctx context.Context) (Agent, bool)
-	// Read is the conversation, as text, its last lines lines.
-	Read(ctx context.Context, id string, lines int) (string, error)
+	// Conversation is the agent's conversation, its last limit turns.
+	Conversation(ctx context.Context, id string, limit int) ([]Turn, error)
 	// Prompt hands the agent a message now when its tool allows it, and says
 	// false when the tool offers no way in: the message must wait for the
 	// agent to look (see AgentInbox).
 	Prompt(ctx context.Context, id, text string) (bool, error)
+}
+
+// Turn is one step of an agent's conversation: what the person said, what the
+// agent answered (markdown), or a tool it used.
+type Turn struct {
+	// Role is "user", "agent" or "tool".
+	Role string `json:"role"`
+	Text string `json:"text,omitempty"`
+	// Tool is the tool's name, Text then what it was asked, in a few words;
+	// Failed says it answered with an error.
+	Tool   string `json:"tool,omitempty"`
+	Failed bool   `json:"failed,omitempty"`
+	// Web says a user turn came from the web view: comments or a message
+	// sent from the page, not typed in the terminal.
+	Web bool      `json:"web,omitempty"`
+	At  time.Time `json:"at,omitempty"`
 }
 
 // AgentInbox holds the messages for agents that cannot be reached at once, a

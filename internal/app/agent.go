@@ -205,26 +205,51 @@ func (s *Service) unbind(bs BindingStore, agent string) error {
 	return nil
 }
 
-// AgentScreen is one of a universe's agents' side of the conversation: its
-// transcript when the tool keeps one (from "conversation"), else what its
-// terminal shows lately (from "terminal").
-func (s *Service) AgentScreen(ctx context.Context, name, id string, lines int) (text, from string, err error) {
+// Screen is what the page shows of an agent's conversation: its turns, from
+// its transcript (From "conversation"), or what its terminal shows lately (From
+// "terminal", Text) for an agent only the bridge sees.
+type Screen struct {
+	From  string `json:"from"`
+	Turns []Turn `json:"turns,omitempty"`
+	Text  string `json:"text,omitempty"`
+}
+
+// AgentScreen is one of a universe's agents' conversation, lately.
+func (s *Service) AgentScreen(ctx context.Context, name, id string, limit int) (Screen, error) {
 	a, err := s.universeAgent(ctx, name, id)
 	if err != nil {
-		return "", "", err
-	}
-	if lines <= 0 || lines > 2000 {
-		lines = 400
+		return Screen{}, err
 	}
 	if s.Sessions != nil && a.Session != "" && slices.Contains(a.Via, "direct") {
-		text, err := s.Sessions.Read(ctx, a.ID, lines)
-		return text, "conversation", err
+		if limit <= 0 || limit > 1000 {
+			limit = 200
+		}
+		turns, err := s.Sessions.Conversation(ctx, a.ID, limit)
+		for i := range turns {
+			if turns[i].Role == "user" && FromWebView(turns[i].Text) {
+				turns[i].Web = true
+			}
+		}
+		return Screen{From: "conversation", Turns: turns}, err
 	}
 	if a.Pane != "" && s.Agents != nil {
-		text, err := s.Agents.Read(ctx, a.Pane, lines)
-		return text, "terminal", err
+		if limit <= 0 || limit > 2000 {
+			limit = 400
+		}
+		text, err := s.Agents.Read(ctx, a.Pane, limit)
+		return Screen{From: "terminal", Text: text}, err
 	}
-	return "", "", fmt.Errorf("nothing can read agent %s", id)
+	return Screen{}, fmt.Errorf("nothing can read agent %s", id)
+}
+
+// FromWebView says whether a prompt is one this package wrote for the web view:
+// comments waiting, or a message sent from the page.
+func FromWebView(text string) bool {
+	t := strings.TrimSpace(text)
+	return strings.HasPrefix(t, "The user left a comment on the code of universe") ||
+		strings.HasPrefix(t, "The user left ") && strings.Contains(t, " comments on the code of universe") ||
+		strings.HasPrefix(t, "The user sent you a message from the multiversectl web view") ||
+		strings.HasPrefix(t, "The user sent you ") && strings.Contains(t, " messages from the multiversectl web view")
 }
 
 func (s *Service) universeAgent(ctx context.Context, name, id string) (Agent, error) {

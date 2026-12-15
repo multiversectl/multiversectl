@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Events } from '../../core/events.service';
-import { AgentView } from '../../core/models';
+import { AgentScreen, AgentView } from '../../core/models';
 import { AgoPipe } from '../../shared/ui/ago.pipe';
+import { AgentChat } from './agent-chat';
 import { Badge } from '../../shared/ui/badge';
 import { Icon } from '../../shared/ui/icon';
 import { CodeAgents } from './code-agents';
@@ -16,7 +17,7 @@ import { UniverseStore } from './universe.store';
  */
 @Component({
   selector: 'mv-agent-panel',
-  imports: [Icon, Badge, RouterLink, AgoPipe],
+  imports: [Icon, Badge, RouterLink, AgoPipe, AgentChat],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
       <div class="head">
@@ -58,8 +59,17 @@ import { UniverseStore } from './universe.store';
             <h3>{{ screenFrom() === 'terminal' ? 'Its terminal' : 'Conversation' }}</h3>
             <button type="button" class="btn small ghost icon" (click)="readScreen()" [disabled]="screenLoading()" [attr.aria-busy]="screenLoading()" title="Read it again" aria-label="Read the terminal again"><mv-icon name="refresh" /></button>
           </div>
-          <pre #screenEl class="screen" tabindex="0" [attr.aria-label]="screenFrom() === 'terminal' ? 'The agent’s terminal, lately' : 'The conversation, lately'" aria-live="off" (scroll)="scrolled()">{{ screen() || (screenLoading() ? 'Reading…' : screenError() || 'Nothing on its screen yet.') }}</pre>
-          @if (a.state === 'working') { <p class="muted small">Read again every few seconds while it works.</p> }
+          <div #screenEl class="screen" [class.chat]="screen()?.from === 'conversation'" tabindex="0" role="log" [attr.aria-label]="screenFrom() === 'terminal' ? 'The agent’s terminal, lately' : 'The conversation, lately'" aria-live="off" (scroll)="scrolled()">
+            @if (screen(); as sc) {
+              @if (sc.from === 'conversation') {
+                <mv-agent-chat [turns]="sc.turns ?? []" [tool]="a.tool ?? ''" [working]="a.state === 'working'" />
+              } @else {
+                <pre class="term">{{ sc.text || 'Nothing on its screen yet.' }}</pre>
+              }
+            } @else {
+              <p class="muted">{{ screenLoading() ? 'Reading…' : screenError() || 'Nothing yet.' }}</p>
+            }
+          </div>
         }
       }
 
@@ -104,8 +114,11 @@ import { UniverseStore } from './universe.store';
     .guess { flex: none; font-style: italic }
     .src { flex: none; padding: 0 .3rem; border: 1px solid var(--line); border-radius: var(--r-sm, .25rem); font-size: .7rem }
     .screen-head { margin-top: .25rem }
-    .screen { margin: 0 0 .75rem; padding: .625rem .75rem; max-block-size: 45vh; overflow: auto; background: var(--sunk); color: var(--text);
-      border: 1px solid var(--line); border-radius: var(--r-md); font: calc(var(--code-size, .875rem) * .9)/1.45 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere }
+    .screen { margin: 0 0 .75rem; padding: .625rem .75rem; block-size: 55vh; min-block-size: 16rem; overflow: auto; background: var(--sunk); color: var(--text);
+      border: 1px solid var(--line); border-radius: var(--r-md); overscroll-behavior: contain }
+    .screen.chat { padding: .875rem 1rem; background: color-mix(in oklab, var(--sunk) 60%, var(--panel)) }
+    .screen p { margin: 0 }
+    .term { margin: 0; font: calc(var(--code-size, .875rem) * .9)/1.45 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere }
     .screen:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }`,
 })
 export class AgentPanel {
@@ -128,11 +141,11 @@ export class AgentPanel {
   protected readonly anyBound = computed(() => this.agents.agents().some((a) => a.bound));
 
   /** The chosen agent's terminal, lately: its side of the conversation. */
-  protected readonly screen = signal('');
+  protected readonly screen = signal<AgentScreen | null>(null);
   protected readonly screenError = signal('');
   protected readonly screenLoading = signal(false);
   protected readonly screenFrom = signal<'conversation' | 'terminal'>('conversation');
-  private readonly screenEl = viewChild<ElementRef<HTMLPreElement>>('screenEl');
+  private readonly screenEl = viewChild<ElementRef<HTMLElement>>('screenEl');
   /** Whether the reader is at the end of the screen, where new text keeps them. */
   private atEnd = true;
 
@@ -143,7 +156,7 @@ export class AgentPanel {
     // A new agent chosen: read its screen afresh, from its end.
     effect(() => {
       const id = this.chosen()?.id;
-      untracked(() => { this.screen.set(''); this.screenError.set(''); this.atEnd = true; if (id) void this.readScreen(); });
+      untracked(() => { this.screen.set(null); this.screenError.set(''); this.atEnd = true; if (id) void this.readScreen(); });
     });
     // While it works, follow it; asked of a terminal manager, so only while the panel is open.
     const timer = setInterval(() => {
@@ -159,7 +172,7 @@ export class AgentPanel {
     try {
       const r = await this.agents.screen(a.id);
       if (this.chosen()?.id !== a.id) return;
-      this.screen.set(r.text.replace(/\s+$/, ''));
+      this.screen.set(r.from === 'terminal' ? { ...r, text: (r.text ?? '').replace(/\s+$/, '') } : r);
       this.screenFrom.set(r.from);
       this.screenError.set('');
       if (this.atEnd) queueMicrotask(() => requestAnimationFrame(() => { const el = this.screenEl()?.nativeElement; if (el) el.scrollTop = el.scrollHeight; }));

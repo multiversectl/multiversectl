@@ -57,32 +57,26 @@ func (d demo) Agents(_ context.Context, _, universe string) (agentsView, error) 
 	}}, nil
 }
 
-func (d demo) AgentScreen(_ context.Context, _, _, id string, _ int) (string, string, error) {
+func (d demo) AgentScreen(_ context.Context, _, _, id string, _ int) (app.Screen, error) {
 	if id == "codex:01a2b3c4" {
-		return "› Make the invoice list show the tax column\n\n• Reading ui/src/invoices/list.tsx\n• Editing ui/src/invoices/list.tsx (+18 -4)\n\n  Working (1m 12s • esc to interrupt)\n", "terminal", nil
+		return app.Screen{From: "terminal", Text: "› Make the invoice list show the tax column\n\n• Reading ui/src/invoices/list.tsx\n• Editing ui/src/invoices/list.tsx (+18 -4)\n\n  Working (1m 12s • esc to interrupt)\n"}, nil
 	}
-	return `> Add a tax column to invoices, kept apart from the net amount.
-
-● I'll split total into net and tax on the Invoice model.
-
-● Update(api/invoices/models.py)
-  ⎿  Updated api/invoices/models.py with 3 additions and 1 removal
-
-● Bash(python manage.py makemigrations invoices)
-  ⎿  Migrations for 'invoices':
-       0007_invoice_net_tax.py
-
-● The model now keeps net and tax; total is their sum. The migration
-  fills tax with 0 for the invoices already issued.
-
-> Comment c1 on api/invoices/models.py:20-21: should tax be nullable?
-
-● No: the migration fills it with 0, so the total reads the same.
-  Added a test for it in test_tax.py.
-
-  Bash(multiversectl universe comments reply 3 c1 --by claude "…")
-  ⎿  replied to c1
-`, "conversation", nil
+	t0 := time.Now().Add(-55 * time.Minute)
+	at := func(m int) time.Time { return t0.Add(time.Duration(m) * time.Minute) }
+	return app.Screen{From: "conversation", Turns: []app.Turn{
+		{Role: "user", Text: "Add a tax column to invoices, kept apart from the net amount.", At: at(0)},
+		{Role: "agent", Text: "I'll split `total` into **net** and **tax** on the `Invoice` model, and keep `total` as their sum so nothing reading it breaks.", At: at(1)},
+		{Role: "tool", Tool: "Read", Text: "api/invoices/models.py", At: at(1)},
+		{Role: "tool", Tool: "Edit", Text: "api/invoices/models.py", At: at(2)},
+		{Role: "tool", Tool: "Bash", Text: "python manage.py makemigrations invoices", At: at(3)},
+		{Role: "tool", Tool: "Bash", Text: "pytest api/invoices -q", Failed: true, At: at(4)},
+		{Role: "tool", Tool: "Edit", Text: "api/invoices/tests/test_tax.py", At: at(5)},
+		{Role: "tool", Tool: "Bash", Text: "pytest api/invoices -q", At: at(6)},
+		{Role: "agent", Text: "Done. The model now keeps both amounts:\n\n```python\nnet = models.DecimalField(max_digits=10, decimal_places=2)\ntax = models.DecimalField(max_digits=10, decimal_places=2, default=0)\n\n@property\ndef total(self):\n    return self.net + self.tax\n```\n\n- Migration `0007_invoice_net_tax` fills `tax` with 0 for invoices already issued.\n- One test failed at first: the fixture still set `total`. Fixed.", At: at(7)},
+		{Role: "user", Web: true, Text: "The user left a comment on the code of universe 3, waiting for you:\n\nc1 on api/invoices/models.py:20-21:\n  Should tax be nullable for the invoices imported before this?", At: at(20)},
+		{Role: "agent", Text: "No — the migration fills it with `0`, so the total reads the same for old invoices. I added a test for that and answered on the comment.", At: at(21)},
+		{Role: "tool", Tool: "Bash", Text: "multiversectl universe comments reply 3 c1 --by claude --resolve \"…\"", At: at(22)},
+	}}, nil
 }
 
 func (d demo) PromptAgent(_ context.Context, r promptRequest) (bool, error) {

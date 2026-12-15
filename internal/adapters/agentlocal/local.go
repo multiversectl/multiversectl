@@ -96,30 +96,30 @@ func (l Local) Self(_ context.Context) (app.Agent, bool) {
 	return app.Agent{}, false
 }
 
-func (l Local) Read(_ context.Context, id string, lines int) (string, error) {
+func (l Local) Conversation(_ context.Context, id string, limit int) ([]app.Turn, error) {
 	tool, sid, _ := strings.Cut(id, ":")
 	var path string
-	var render func([]byte) []string
+	var parse func([]byte) []app.Turn
 	switch tool {
 	case "claude":
-		path, render = l.claudeTranscript(sid), claudeLines
+		path, parse = l.claudeTranscript(sid), claudeTurns
 	case "codex":
-		path, render = l.codexRollout(sid), codexLines
+		path, parse = l.codexRollout(sid), codexTurns
 	default:
-		return "", fmt.Errorf("no transcript for %s", id)
+		return nil, fmt.Errorf("no transcript for %s", id)
 	}
 	if path == "" {
-		return "", fmt.Errorf("the conversation of %s is not on this machine", id)
+		return nil, fmt.Errorf("the conversation of %s is not on this machine", id)
 	}
 	data, err := tail(path, 4<<20)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	out := render(data)
-	if lines > 0 && len(out) > lines {
-		out = out[len(out)-lines:]
+	out := parse(data)
+	if limit > 0 && len(out) > limit {
+		out = out[len(out)-limit:]
 	}
-	return strings.Join(out, "\n"), nil
+	return out, nil
 }
 
 func (l Local) Prompt(ctx context.Context, id, text string) (bool, error) {
@@ -184,15 +184,18 @@ func (l Local) claudeTranscript(sid string) string {
 	return m[0]
 }
 
-// claudeLines renders a Claude Code transcript as the conversation: what the
-// person said, what the agent answered, and a line for each tool it used.
-func claudeLines(data []byte) []string {
-	var out []string
+// claudeTurns reads a Claude Code transcript as the conversation: what the
+// person said, what the agent answered, and each tool it used (failed when
+// its result was an error). Its thinking, subagents and bookkeeping are left out.
+func claudeTurns(data []byte) []app.Turn {
+	var out []app.Turn
+	tools := map[string]int{} // tool_use id → its turn
 	for _, raw := range bytes.Split(data, []byte("\n")) {
 		var e struct {
-			Type      string `json:"type"`
-			IsMeta    bool   `json:"isMeta"`
-			Sidechain bool   `json:"isSidechain"`
+			Type      string    `json:"type"`
+			IsMeta    bool      `json:"isMeta"`
+			Sidechain bool      `json:"isSidechain"`
+			At        time.Time `json:"timestamp"`
 			Message   struct {
 				Content json.RawMessage `json:"content"`
 			} `json:"message"`
@@ -202,30 +205,45 @@ func claudeLines(data []byte) []string {
 		}
 		var text string
 		if json.Unmarshal(e.Message.Content, &text) == nil {
-			if e.Type == "user" {
-				out = append(out, said("> ", text)...)
+			if e.Type == "user" && said(text) {
+				out = append(out, app.Turn{Role: "user", Text: strings.TrimSpace(text), At: e.At})
 			}
 			continue
 		}
 		var blocks []struct {
-			Type  string          `json:"type"`
-			Text  string          `json:"text"`
-			Name  string          `json:"name"`
-			Input json.RawMessage `json:"input"`
+			Type    string          `json:"type"`
+			Text    string          `json:"text"`
+			ID      string          `json:"id"`
+			Name    string          `json:"name"`
+			Input   json.RawMessage `json:"input"`
+			UseID   string          `json:"tool_use_id"`
+			IsError bool            `json:"is_error"`
 		}
 		_ = json.Unmarshal(e.Message.Content, &blocks)
 		for _, b := range blocks {
 			switch {
-			case b.Type == "text" && e.Type == "user":
-				out = append(out, said("> ", b.Text)...)
-			case b.Type == "text":
-				out = append(out, said("● ", b.Text)...)
+			case b.Type == "text" && e.Type == "user" && said(b.Text):
+				out = append(out, app.Turn{Role: "user", Text: strings.TrimSpace(b.Text), At: e.At})
+			case b.Type == "text" && e.Type == "assistant" && strings.TrimSpace(b.Text) != "":
+				out = append(out, app.Turn{Role: "agent", Text: strings.TrimSpace(b.Text), At: e.At})
 			case b.Type == "tool_use":
-				out = append(out, "  ⎿ "+b.Name+"("+gist(b.Input)+")")
+				tools[b.ID] = len(out)
+				out = append(out, app.Turn{Role: "tool", Tool: b.Name, Text: gist(b.Input), At: e.At})
+			case b.Type == "tool_result" && b.IsError:
+				if i, ok := tools[b.UseID]; ok {
+					out[i].Failed = true
+				}
 			}
 		}
 	}
 	return out
+}
+
+// said says whether a user's text is something the person said, not what the
+// tool put in their place (a command's output, a reminder, an interruption).
+func said(text string) bool {
+	t := strings.TrimSpace(text)
+	return t != "" && !strings.HasPrefix(t, "<") && !strings.HasPrefix(t, "[Request interrupted")
 }
 
 /* ---- Codex ------------------------------------------------------------ */
@@ -362,12 +380,13 @@ func rolloutState(path string) string {
 	return state
 }
 
-// codexLines renders a rollout as the conversation.
-func codexLines(data []byte) []string {
-	var out []string
+// codexTurns reads a rollout as the conversation.
+func codexTurns(data []byte) []app.Turn {
+	var out []app.Turn
 	for _, raw := range bytes.Split(data, []byte("\n")) {
 		var e struct {
-			Type    string `json:"type"`
+			Type    string    `json:"type"`
+			At      time.Time `json:"timestamp"`
 			Payload struct {
 				Type      string `json:"type"`
 				Role      string `json:"role"`
@@ -389,36 +408,47 @@ func codexLines(data []byte) []string {
 			for _, c := range p.Content {
 				t := strings.TrimSpace(c.Text)
 				switch {
-				case p.Role == "user" && t != "" && !strings.HasPrefix(t, "<") && !strings.HasPrefix(t, "# AGENTS.md"):
-					out = append(out, said("> ", t)...)
+				case p.Role == "user" && said(t) && !strings.HasPrefix(t, "# AGENTS.md"):
+					out = append(out, app.Turn{Role: "user", Text: t, At: e.At})
 				case p.Role == "assistant" && t != "":
-					out = append(out, said("● ", t)...)
+					out = append(out, app.Turn{Role: "agent", Text: t, At: e.At})
 				}
 			}
-		case "function_call":
-			out = append(out, "  ⎿ "+p.Name+"("+clip(oneLine(p.Arguments), 80)+")")
-		case "custom_tool_call":
-			out = append(out, "  ⎿ "+p.Name+"("+clip(oneLine(p.Input), 80)+")")
+		case "function_call", "custom_tool_call":
+			args := p.Arguments
+			if p.Type == "custom_tool_call" {
+				args = p.Input
+			}
+			out = append(out, app.Turn{Role: "tool", Tool: p.Name, Text: codexGist(args), At: e.At})
 		}
 	}
 	return out
 }
 
-/* ---- helpers ---------------------------------------------------------- */
-
-// said is a message as lines: the mark on the first, the rest indented under it.
-func said(mark, text string) []string {
-	text = strings.TrimSpace(text)
-	if text == "" {
-		return nil
+// codexGist is what a Codex tool was asked: its command when the arguments are
+// JSON with one, else their first line.
+func codexGist(args string) string {
+	if g := gist(json.RawMessage(args)); g != "" {
+		return g
 	}
-	ls := strings.Split(text, "\n")
-	ls[0] = mark + ls[0]
-	for i := 1; i < len(ls); i++ {
-		ls[i] = "  " + ls[i]
+	var m map[string]any
+	if json.Unmarshal([]byte(args), &m) == nil {
+		if c, ok := m["cmd"].([]any); ok {
+			var parts []string
+			for _, x := range c {
+				parts = append(parts, fmt.Sprint(x))
+			}
+			return clip(oneLine(strings.Join(parts, " ")), 80)
+		}
+		if c, ok := m["cmd"].(string); ok {
+			return clip(oneLine(c), 80)
+		}
 	}
-	return append(append([]string{}, ls...), "")
+	l, _, _ := strings.Cut(strings.TrimSpace(args), "\n")
+	return clip(oneLine(l), 80)
 }
+
+/* ---- helpers ---------------------------------------------------------- */
 
 // gist is what a tool was asked, in a few words: its command or file, else its
 // first word-like argument.

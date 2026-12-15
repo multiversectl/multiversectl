@@ -1,6 +1,6 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Api } from '../../core/api.service';
-import { AgentsView } from '../../core/models';
+import { AgentScreen, AgentsView } from '../../core/models';
 import { UniverseStore } from './universe.store';
 
 /**
@@ -43,7 +43,7 @@ export class CodeAgents {
   }
 
   /** The recent text of an agent's terminal: its side of the conversation. */
-  screen(id: string, lines = 400): Promise<{ text: string; from: 'conversation' | 'terminal' }> {
+  screen(id: string, lines = 400): Promise<AgentScreen> {
     return this.api.get('universe/agents/screen', { ...this.store.query(), id, lines: String(lines) });
   }
 
