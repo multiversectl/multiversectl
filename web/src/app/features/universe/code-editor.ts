@@ -22,8 +22,8 @@ import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, input
     </div>`,
   styles: `
     :host { display: block }
-    .ed { display: grid; grid-template-columns: auto minmax(0, 1fr); background: var(--sunk); font: .8rem/1.3rem var(--mono); overflow-x: auto }
-    .nums { margin: 0; padding: 8px 8px 8px 6px; text-align: right; color: var(--faint); font: inherit; font-size: .74rem; user-select: none; border-right: 1px solid var(--line-soft); min-width: 3ch }
+    .ed { display: grid; grid-template-columns: auto minmax(0, 1fr); background: var(--sunk); font: var(--code-size, 14px)/var(--code-line, 22px) var(--mono); overflow-x: auto }
+    .nums { margin: 0; padding: 8px 8px 8px 6px; text-align: right; color: var(--faint); font: inherit; font-size: .88em; user-select: none; border-right: 1px solid var(--line-soft); min-width: 3ch }
     textarea { display: block; width: 100%; box-sizing: border-box; margin: 0; padding: 8px 12px; border: 0; outline: none; resize: none; overflow: hidden;
       background: var(--panel); color: var(--text); font: inherit; tab-size: 4; white-space: pre; caret-color: var(--accent) }
     textarea:focus { box-shadow: inset 0 0 0 2px var(--accent) }`,

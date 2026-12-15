@@ -1,0 +1,20 @@
+:host { display: block; max-width: 880px }
+.card { padding: 18px 20px; margin-bottom: 18px }
+h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: 1.1rem }
+h3 { margin: 18px 0 4px; font-size: .96rem }
+p { margin: 0 0 10px; max-width: 75ch }
+.field { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: center; gap: 12px; margin: 14px 0 }
+.field label, .lbl { font-weight: 500 }
+.control { display: flex; align-items: center; gap: 10px; flex-wrap: wrap }
+input[type=range] { width: min(320px, 50vw); accent-color: var(--accent) }
+output { min-width: 4.5ch; color: var(--muted) }
+select { font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); color: var(--text); min-width: 220px }
+.preview { margin: 0 0 6px 122px; padding: 8px 12px; background: var(--sunk); border: 1px solid var(--line-soft); border-radius: var(--r-md);
+  font: var(--code-size, 14px)/var(--code-line, 22px) var(--mono); overflow-x: auto }
+.preview .n { display: inline-block; width: 3ch; margin-right: 12px; color: var(--faint); text-align: right; user-select: none }
+.preview .k { color: var(--accent) } .preview .c { color: var(--faint); font-style: italic } .preview .v { color: var(--info) }
+.snippet { position: relative; display: flex; align-items: flex-start; gap: 8px }
+.snippet pre { flex: 1; margin: 0; padding: 10px 12px; background: var(--sunk); border-radius: var(--r-md); font: .82rem/1.5 var(--mono); overflow-x: auto }
+.small { font-size: .84rem }
+@media (max-width: 640px) { .field { grid-template-columns: minmax(0, 1fr) } .preview { margin-left: 0 } }
+.field .seg { justify-self: start }

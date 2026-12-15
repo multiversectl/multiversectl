@@ -43,6 +43,17 @@ export class CodeComments {
     return m;
   });
 
+  /**
+   * The open comments whose author spoke last: nobody has answered them, or
+   * the author came back after an answer. What an agent should be told about,
+   * by the same rule as `multiversectl universe comments waiting`.
+   */
+  readonly waiting = computed(() => this.all().filter((c) => {
+    if (c.resolved) return false;
+    const last = c.replies?.at(-1);
+    return !last || last.by === c.by;
+  }));
+
   constructor() {
     effect(() => {
       this.store.query();

@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { NgTemplateOutlet } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map, startWith } from 'rxjs';
 import { Events } from '../../core/events.service';
@@ -19,7 +20,7 @@ import { UniverseStore } from './universe.store';
 /** One universe: its number, whether it runs, what can be done to it, and its tabs. */
 @Component({
   selector: 'mv-universe-page',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, Badge, Icon, Ring, EmptyState, Skeleton, UniverseAside, Drawer, PrIcon, RemoveUniversePopover],
+  imports: [NgTemplateOutlet, RouterLink, RouterLinkActive, RouterOutlet, Badge, Icon, Ring, EmptyState, Skeleton, UniverseAside, Drawer, PrIcon, RemoveUniversePopover],
   providers: [UniverseStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './universe-page.html',

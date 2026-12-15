@@ -340,3 +340,57 @@ func (s *Server) comments(w http.ResponseWriter, r *http.Request) {
 	}
 	reply(w, map[string]any{"comments": list})
 }
+
+// agents lists a universe's coding agents (GET), or sends one a message (POST):
+// some text, or the comments waiting in the universe.
+func (s *Server) agents(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := s.ctx(r)
+	defer cancel()
+	if r.Method != http.MethodPost {
+		q := r.URL.Query()
+		if q.Get("multiverse") == "" || q.Get("universe") == "" {
+			fail(w, http.StatusBadRequest, "multiverse and universe are required")
+			return
+		}
+		v, err := s.b.Agents(ctx, q.Get("multiverse"), q.Get("universe"))
+		if err != nil {
+			failErr(w, err)
+			return
+		}
+		reply(w, v)
+		return
+	}
+	var req promptRequest
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, domain.NoteLimit+maxReqBody)).Decode(&req); err != nil {
+		fail(w, http.StatusBadRequest, "a message for an agent is required")
+		return
+	}
+	if req.Multiverse == "" || req.Universe == "" || req.ID == "" {
+		fail(w, http.StatusBadRequest, "multiverse, universe and the agent's id are required")
+		return
+	}
+	if err := s.b.PromptAgent(ctx, req); err != nil {
+		failErr(w, err)
+		return
+	}
+	reply(w, map[string]any{"sent": true})
+}
+
+// settings reads (GET) or changes (POST) the machine's settings.
+func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		reply(w, s.b.Settings())
+		return
+	}
+	var v settingsView
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxReqBody)).Decode(&v); err != nil {
+		fail(w, http.StatusBadRequest, "settings are required")
+		return
+	}
+	got, err := s.b.SetSettings(v)
+	if err != nil {
+		failErr(w, err)
+		return
+	}
+	reply(w, got)
+}

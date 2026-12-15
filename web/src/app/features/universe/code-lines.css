@@ -1,7 +1,7 @@
 :host { display: block }
 /* The scroller is a size container, so a thread inside a line wider than the
    pane can be as wide as the pane and no wider (see .thr). */
-.code { container-type: inline-size; overflow: auto; background: var(--sunk); font: .8rem/1.3rem var(--mono); padding: 4px 0 8px; outline: none; color: var(--text); tab-size: 4 }
+.code { container-type: inline-size; overflow: auto; background: var(--sunk); font: var(--code-size, 14px)/var(--code-line, 22px) var(--mono); padding: 4px 0 8px; outline: none; color: var(--text); tab-size: 4 }
 .code:focus-visible { box-shadow: inset 0 0 0 2px var(--accent) }
 
 /* Unified, and a file: a row is the numbers, the mark and the code. Not wrapped,
@@ -12,7 +12,7 @@
 .tx { white-space: pre; padding-right: 14px }
 .wrap .tx { white-space: pre-wrap; overflow-wrap: anywhere }
 :not(.two) > .ln .tx { padding-left: 12px }
-.num { position: sticky; left: 0; z-index: 1; text-align: right; padding: 0 8px 0 6px; color: var(--faint); background: var(--sunk); user-select: none; font-size: .74rem; white-space: nowrap; overflow: hidden }
+.num { position: sticky; left: 0; z-index: 1; text-align: right; padding: 0 8px 0 6px; color: var(--faint); background: var(--sunk); user-select: none; font-size: .88em; white-space: nowrap; overflow: hidden }
 .two .ln .num + .num { left: var(--nw) }
 .mk { user-select: none; text-align: center; color: var(--muted) }
 .can .num:not(:empty) { cursor: pointer }

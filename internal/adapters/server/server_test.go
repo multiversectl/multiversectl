@@ -47,6 +47,8 @@ type fake struct {
 	config   configView
 	notes    []noteView
 	comments []commentView
+	agents   agentsView
+	settings settingsView
 	// doErr is what Do returns.
 	doErr error
 	// containers, stats and logText answer the side panel; logHold keeps a log
@@ -150,6 +152,34 @@ func (f *fake) Comments(_ context.Context, ws, u string) ([]commentView, error) 
 	f.ask("comments:" + ws + ":" + u)
 	return f.comments, f.err
 }
+func (f *fake) Agents(_ context.Context, multiverse, universe string) (agentsView, error) {
+	f.ask("agents:" + multiverse + ":" + universe)
+	if f.agents.Agents == nil {
+		f.agents.Agents = []agentView{}
+	}
+	return f.agents, f.err
+}
+
+func (f *fake) PromptAgent(_ context.Context, r promptRequest) error {
+	what := r.Text
+	if r.Waiting {
+		what = "<waiting>"
+	}
+	f.ask("prompt:" + r.Universe + ":" + r.ID + ":" + what)
+	return f.err
+}
+
+func (f *fake) Settings() settingsView { return f.settings }
+
+func (f *fake) SetSettings(v settingsView) (settingsView, error) {
+	f.ask("settings:" + v.AgentBridge)
+	if f.err != nil {
+		return settingsView{}, f.err
+	}
+	f.settings.AgentBridge = v.AgentBridge
+	return f.settings, nil
+}
+
 func (f *fake) Comment(_ context.Context, r commentRequest) ([]commentView, error) {
 	f.ask("comment:" + r.Multiverse + ":" + r.Universe + ":" + r.Action + ":" + r.ID + ":" + r.Text)
 	if f.err != nil {
@@ -1291,5 +1321,42 @@ func TestAReadOnlyServerWritesNoNote(t *testing.T) {
 	body := `{"multiverse":"acme","universe":"1","action":"add","text":"no"}`
 	if rec := do(t, h, "POST", "/api/universe/notes", body, actionHeaders); rec.Code != http.StatusForbidden {
 		t.Errorf("read-only: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// A universe's agents are listed, and one is sent the comments waiting for it;
+// neither is offered on a read-only server, nor without the CSRF header.
+func TestAgentsAreListedAndPrompted(t *testing.T) {
+	f := &fake{agents: agentsView{Bridge: "multiversectl-herdr", Agents: []agentView{{ID: "w1:p2", Tool: "claude", Dir: "/m/universes/1/api"}}}}
+	_, h := serve(t, f, Options{})
+	rec := do(t, h, "GET", "/api/universe/agents?multiverse=acme&universe=1", "", nil)
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"w1:p2"`) {
+		t.Fatalf("list: %d %s", rec.Code, rec.Body)
+	}
+	body := `{"multiverse":"acme","universe":"1","id":"w1:p2","waiting":true}`
+	if rec := do(t, h, "POST", "/api/universe/agents", body, actionHeaders); rec.Code != 200 || !strings.Contains(f.asks(), "prompt:1:w1:p2:<waiting>") {
+		t.Errorf("prompt: %d %s", rec.Code, f.asks())
+	}
+	if rec := do(t, h, "POST", "/api/universe/agents", `{"multiverse":"acme","universe":"1"}`, actionHeaders); rec.Code != http.StatusBadRequest {
+		t.Errorf("without an agent: %d", rec.Code)
+	}
+	if rec := do(t, h, "POST", "/api/universe/agents", body, map[string]string{"Content-Type": "application/json"}); rec.Code != http.StatusForbidden {
+		t.Errorf("without the CSRF header: %d", rec.Code)
+	}
+	_, ro := serve(t, &fake{}, Options{ReadOnly: true})
+	if rec := do(t, ro, "POST", "/api/universe/agents", body, actionHeaders); rec.Code != http.StatusForbidden {
+		t.Errorf("read-only: %d", rec.Code)
+	}
+}
+
+func TestSettingsChooseTheBridge(t *testing.T) {
+	f := &fake{settings: settingsView{Bridges: []string{"multiversectl-herdr"}}}
+	_, h := serve(t, f, Options{})
+	rec := do(t, h, "POST", "/api/settings", `{"agentBridge":"multiversectl-herdr"}`, actionHeaders)
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"agentBridge":"multiversectl-herdr"`) {
+		t.Fatalf("set: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(t, h, "GET", "/api/settings", "", nil); !strings.Contains(rec.Body.String(), `"multiversectl-herdr"`) {
+		t.Errorf("read: %s", rec.Body)
 	}
 }

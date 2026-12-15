@@ -1,0 +1,101 @@
+package herdr
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"strings"
+)
+
+// Agent is one entry of `multiversectl-herdr agents`: the contract with
+// multiversectl's agent bridge (see app.AgentBridge in multiversectl), which
+// this package does not import.
+type Agent struct {
+	ID      string `json:"id"`
+	Name    string `json:"name,omitempty"`
+	Tool    string `json:"tool,omitempty"`
+	State   string `json:"state,omitempty"`
+	Dir     string `json:"dir"`
+	Focused bool   `json:"focused,omitempty"`
+}
+
+// Agents lists the coding agents herdr has recognised in its panes — Claude
+// Code, Codex, OpenCode and the rest — with the directory each runs in, so
+// multiversectl can tell which universe each is working in.
+func (p Plugin) Agents(_ context.Context) ([]Agent, error) {
+	c, err := Dial(p.Socket)
+	if err != nil {
+		return nil, err
+	}
+	defer c.Close()
+	raw, err := c.Call("agent.list", nil)
+	if err != nil {
+		return nil, err
+	}
+	out := []Agent{}
+	// agent_status is what only an agent's record carries.
+	for _, rec := range Records(raw, "agent_status") {
+		tool := str(rec, "display_agent", "agent")
+		id := ID(rec, "pane_id")
+		if tool == "" || id == "" {
+			continue // a pane herdr watches, with no agent in it
+		}
+		focused, _ := rec["focused"].(bool)
+		out = append(out, Agent{ID: id, Name: str(rec, "name"), Tool: tool, State: status(rec["agent_status"]), Dir: Cwd(rec), Focused: focused})
+	}
+	return out, nil
+}
+
+// Prompt submits text read from in to the agent in the pane, as though it had
+// been typed and sent. herdr refuses it when the agent is blocked on a question.
+func (p Plugin) Prompt(_ context.Context, id string, in io.Reader) error {
+	text, err := io.ReadAll(in)
+	if err != nil {
+		return err
+	}
+	msg := strings.TrimSpace(string(text))
+	if msg == "" {
+		return fmt.Errorf("nothing to send: the prompt is read from standard input")
+	}
+	c, err := Dial(p.Socket)
+	if err != nil {
+		return err
+	}
+	defer c.Close()
+	_, err = c.Call("agent.prompt", map[string]any{"target": id, "text": msg})
+	return err
+}
+
+// WriteAgents prints the agents as the JSON list the bridge contract wants.
+func (p Plugin) WriteAgents(ctx context.Context) error {
+	list, err := p.Agents(ctx)
+	if err != nil {
+		return err
+	}
+	return json.NewEncoder(p.Out).Encode(list)
+}
+
+func str(rec map[string]any, keys ...string) string {
+	for _, k := range keys {
+		if s, ok := rec[k].(string); ok && s != "" {
+			return s
+		}
+	}
+	return ""
+}
+
+// status reads agent_status whether herdr sends it as a word or an object.
+func status(v any) string {
+	switch t := v.(type) {
+	case string:
+		return t
+	case map[string]any:
+		for _, k := range []string{"status", "state", "kind"} {
+			if s, ok := t[k].(string); ok {
+				return s
+			}
+		}
+	}
+	return ""
+}

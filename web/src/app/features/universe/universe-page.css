@@ -44,8 +44,22 @@
   .wide .summary { display: none }
   .wide .peek-row { display: flex }
 }
-/* Less space between the sections and the code, which needs it more. */
-.layout.wide { gap: 24px }
+/* Reading code: no section column, and one line of header. */
+.layout.wide, .layout.wide.collapsed { grid-template-columns: minmax(0, 1fr); gap: 0 }
+.layout.wide .content { grid-column: 1 }
+.slim { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; margin: -6px 0 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line-soft) }
+.crumbs.inline { display: inline-flex; gap: 6px; margin: 0; font-size: .86rem }
+.slim .name { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 1.35rem; font-weight: 600; letter-spacing: -.02em; line-height: 1.2; font-variant-numeric: tabular-nums }
+.slim .name.live { box-shadow: inset 3px 0 0 var(--accent); padding-left: 9px }
+.slim .ring { font-size: .8em }
+.gist { min-width: 0; max-width: 40ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .88rem }
+.grow { flex: 1 }
+.sections { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel) }
+.sections a { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: calc(var(--r-md) - 2px); color: var(--muted); text-decoration: none; font: 500 .82rem var(--sans) }
+.sections a:hover { color: var(--text); background: var(--sunk) }
+.sections a.active { color: var(--text); background: var(--accent-soft) } .sections a.active mv-icon { color: var(--accent) }
+@media (max-width: 1280px) { .sections .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap } }
+.slim .actions { gap: 6px }
 /* The strip scrolls on a narrow screen: a fade, not a scrollbar, says there is more past an edge. */
 @property --fade-start { syntax: "<length>"; inherits: false; initial-value: 0px }
 @property --fade-end { syntax: "<length>"; inherits: false; initial-value: 0px }

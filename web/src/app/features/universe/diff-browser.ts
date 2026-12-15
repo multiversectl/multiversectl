@@ -185,7 +185,34 @@ export class DiffBrowser {
   private again = false;
   private dragFrom: { x: number; w: number } | null = null;
 
+  /**
+   * The tree and the file keep one size, the rest of the window, and scroll
+   * inside it: a short file does not shrink the view, nor a long one push the
+   * tree away. Only where there is room for it; otherwise the page scrolls.
+   */
+  protected readonly fill = signal(false);
+
+  private measureFill(): void {
+    const el = this.host.nativeElement;
+    const top = el.getBoundingClientRect().top + window.scrollY;
+    const room = window.innerHeight - top - 14;
+    const fits = window.innerHeight >= 560 && el.clientWidth >= 760 && room >= 360;
+    this.fill.set(fits);
+    el.style.setProperty('--fill', `${Math.floor(room)}px`);
+  }
+
   constructor() {
+    afterNextRender(() => {
+      const measure = () => this.measureFill();
+      measure();
+      // What is above it changes height (the tabs wrap, a header folds): look again.
+      const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+      const above = this.host.nativeElement.closest('mv-universe-page') ?? this.host.nativeElement.parentElement;
+      if (ro && above) ro.observe(above);
+      if (ro) ro.observe(this.host.nativeElement);
+      window.addEventListener('resize', measure);
+      this.destroyRef.onDestroy(() => { ro?.disconnect(); window.removeEventListener('resize', measure); });
+    });
     // Another change is a fresh start.
     effect(() => {
       this.repo(); this.scope();
@@ -299,7 +326,7 @@ export class DiffBrowser {
     afterNextRender(() => {
       const pane = this.host.nativeElement.querySelector<HTMLElement>('.pane');
       pane?.querySelector<HTMLElement>('.code')?.scrollTo({ left: 0 });
-      if (this.expanded()) pane?.scrollTo({ top: 0 });
+      if (this.expanded() || this.fill()) pane?.scrollTo({ top: 0 });
       const bar = pane?.querySelector<HTMLElement>('.filebar');
       // Only when the bar is stuck, which is when the diff's top is out of sight.
       if (pane && bar && pane.getBoundingClientRect().top < parseFloat(getComputedStyle(bar).top)) pane.scrollIntoView({ block: 'start', behavior: 'auto' });

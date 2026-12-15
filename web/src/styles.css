@@ -140,7 +140,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 /* Code is read wide: on the code tab the page takes the whole window rather
    than the column every other page keeps to. (An id, to outweigh the shell's
    own encapsulated rule for main.) */
-#main:has(mv-code-tab) { max-width: none; }
+#main:has(mv-code-tab) { max-width: none; padding-bottom: 12px; }
 
 
 

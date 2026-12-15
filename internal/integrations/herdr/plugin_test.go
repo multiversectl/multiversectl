@@ -284,3 +284,36 @@ func TestFindSaysWhichMultiverseWhenANameIsInTwo(t *testing.T) {
 		t.Errorf("find -m globex = %+v, %v", u, err)
 	}
 }
+
+// agents lists only the panes with an agent in them, with where each runs;
+// prompt sends standard input to one.
+func TestAgentsAndPrompt(t *testing.T) {
+	f := &fakeHerdr{results: map[string]any{
+		"agent.list": map[string]any{"agents": []any{
+			map[string]any{"pane_id": "w1:p1", "agent": "claude", "display_agent": "Claude Code", "agent_status": "idle", "foreground_cwd": "/m/acme/universes/3/api", "focused": true, "workspace_id": "w1", "tab_id": "w1:t1", "terminal_id": "x", "revision": 1},
+			map[string]any{"pane_id": "w1:p2", "agent": nil, "agent_status": "unknown", "cwd": "/tmp"},
+		}},
+		"agent.prompt": map[string]any{},
+	}}
+	var out bytes.Buffer
+	p := Plugin{Socket: f.serve(t), Out: &out}
+	if err := p.WriteAgents(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	var got []Agent
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil || len(got) != 1 {
+		t.Fatalf("agents: %s %v", out.String(), err)
+	}
+	if a := got[0]; a.ID != "w1:p1" || a.Tool != "Claude Code" || a.State != "idle" || a.Dir != "/m/acme/universes/3/api" || !a.Focused {
+		t.Errorf("agent: %+v", a)
+	}
+	if err := p.Prompt(context.Background(), "w1:p1", strings.NewReader("  look at c1\n")); err != nil {
+		t.Fatal(err)
+	}
+	if c := f.calls("agent.prompt"); len(c) != 1 || c[0]["target"] != "w1:p1" || c[0]["text"] != "look at c1" {
+		t.Errorf("agent.prompt = %v", c)
+	}
+	if err := p.Prompt(context.Background(), "w1:p1", strings.NewReader(" ")); err == nil {
+		t.Error("an empty prompt was sent")
+	}
+}

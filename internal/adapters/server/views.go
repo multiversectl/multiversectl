@@ -593,3 +593,38 @@ type saveRequest struct {
 	Text       string `json:"text"`
 	SHA256     string `json:"sha256"`
 }
+
+// agentView is one coding agent the bridge sees working in a universe.
+type agentView struct {
+	ID      string `json:"id"`
+	Name    string `json:"name,omitempty"`
+	Tool    string `json:"tool,omitempty"`
+	State   string `json:"state,omitempty"`
+	Dir     string `json:"dir"`
+	Focused bool   `json:"focused,omitempty"`
+}
+
+// agentsView is a universe's agents, and the bridge that found them ("" for
+// none, when the page offers to choose one).
+type agentsView struct {
+	Bridge string      `json:"bridge"`
+	Agents []agentView `json:"agents"`
+	Error  string      `json:"error,omitempty"`
+}
+
+// promptRequest sends a message to one of a universe's agents: the text, or,
+// with Comments, the comments named (all those waiting when the list is empty).
+type promptRequest struct {
+	Multiverse string   `json:"multiverse"`
+	Universe   string   `json:"universe"`
+	ID         string   `json:"id"`
+	Text       string   `json:"text,omitempty"`
+	Comments   []string `json:"comments,omitempty"`
+	Waiting    bool     `json:"waiting,omitempty"`
+}
+
+// settingsView is the machine's settings the page can change.
+type settingsView struct {
+	AgentBridge string   `json:"agentBridge"`
+	Bridges     []string `json:"bridges"`
+}

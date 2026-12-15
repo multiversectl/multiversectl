@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { Api } from '../../core/api.service';
@@ -12,6 +12,9 @@ import { Icon } from '../../shared/ui/icon';
 import { PrChip } from '../../shared/ui/pr-chip';
 import { PrIcon } from '../../shared/ui/pr-icon';
 import { Skeleton } from '../../shared/ui/skeleton';
+import { CodeAgents } from './code-agents';
+import { AgentPanel } from './agent-panel';
+import { Drawer } from '../../shared/ui/drawer';
 import { CodeComments } from './code-comments';
 import { DiffBrowser } from './diff-browser';
 import { UniverseStore } from './universe.store';
@@ -44,9 +47,9 @@ const firstScope = (r: CodeRow): Scope => ((r.change && !r.landed) || !r.uncommi
  */
 @Component({
   selector: 'mv-code-tab',
-  imports: [Badge, CopyButton, ErrorBox, Icon, Skeleton, DiffBrowser, PrChip, PrIcon],
+  imports: [Badge, CopyButton, ErrorBox, Icon, Skeleton, DiffBrowser, PrChip, PrIcon, Drawer, AgentPanel],
   // One set of comments for the tabs, the tree and the code to share.
-  providers: [CodeComments],
+  providers: [CodeComments, CodeAgents],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './code-tab.html',
   styleUrl: './code-tab.css',
@@ -60,9 +63,9 @@ export class CodeTab {
   private readonly ops = inject(Ops);
   protected readonly store = inject(UniverseStore);
   protected readonly comments = inject(CodeComments);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  /** The bar that stays at the top; its height is what the diff's own sticky bar sits under. */
-  private readonly stick = viewChild<ElementRef<HTMLElement>>('stick');
+  /** The side panel with the agents working in the universe. */
+  protected readonly agentsOpen = signal(false);
+  protected readonly agents = inject(CodeAgents);
 
   protected readonly rows = signal<CodeRow[] | null>(null);
   protected readonly fetched = signal<string | undefined>(undefined);
@@ -244,20 +247,6 @@ export class CodeTab {
         // own duplicate read answered, saying the wrong thing for seconds.
         if (fromStore.size) this.loaded.set(true);
       });
-    });
-    // Whatever sticks under the sticky bar needs to know how tall it is, and
-    // that changes: the tabs wrap, a repository has more facts than another.
-    afterNextRender(() => {
-      const el = this.stick()?.nativeElement;
-      if (!el || typeof ResizeObserver === 'undefined') return;
-      const measure = () => {
-        const stuck = getComputedStyle(el).position === 'sticky';
-        this.host.nativeElement.style.setProperty('--stick', stuck ? `${Math.ceil(el.getBoundingClientRect().height)}px` : '0px');
-      };
-      const ro = new ResizeObserver(measure);
-      ro.observe(el);
-      measure();
-      this.destroyRef.onDestroy(() => ro.disconnect());
     });
     const timer = setInterval(() => { if (!document.hidden) void this.load(Date.now() - this.lastFetch > FETCH_EVERY_MS); }, EVERY_MS);
     this.destroyRef.onDestroy(() => clearInterval(timer));

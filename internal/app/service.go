@@ -40,6 +40,8 @@ type Deps struct {
 	// Locks keeps this process out of the way of another one working on the
 	// same multiverse. Nil runs without them, which is how the tests run.
 	Locks Locks
+	// Agents reaches the agents running on the machine; nil when nothing is wired.
+	Agents AgentBridge
 	// Verbosity is how much of what is being done to say: 1 the steps, 3 the
 	// detail behind them. The commands run are the adapters' to say, from 2.
 	Verbosity int

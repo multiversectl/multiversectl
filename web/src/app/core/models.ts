@@ -130,3 +130,27 @@ export interface Op {
   state: 'running' | 'done' | 'failed'; error?: string; started: string; ended?: string; lines: OpLine[];
 }
 export interface Hello { version: string; commit?: string; date?: string; readOnly?: boolean; ops: Op[] }
+
+/** A coding agent the agent bridge sees working in a universe. */
+export interface AgentView {
+  id: string;
+  name?: string;
+  tool?: string;
+  state?: string;
+  dir: string;
+  focused?: boolean;
+}
+
+export interface AgentsView {
+  /** The bridge program, '' when none is chosen. */
+  bridge: string;
+  agents: AgentView[];
+  /** Why the bridge could not list them, when it could not. */
+  error?: string;
+}
+
+export interface SettingsView {
+  agentBridge: string;
+  /** The bridge programs installed on the machine. */
+  bridges: string[];
+}

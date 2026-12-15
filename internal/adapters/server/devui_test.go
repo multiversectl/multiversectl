@@ -45,6 +45,23 @@ func (d demo) SaveFile(ctx context.Context, r saveRequest) (fileContentView, err
 	return d.File(ctx, "", "", "", r.File)
 }
 
+// Agents are two pretend agents in universe 3, so the page's agent menu can
+// be tried; a message to them is only logged.
+func (d demo) Agents(_ context.Context, _, universe string) (agentsView, error) {
+	if universe != "3" {
+		return agentsView{Bridge: "multiversectl-herdr", Agents: []agentView{}}, nil
+	}
+	return agentsView{Bridge: "multiversectl-herdr", Agents: []agentView{
+		{ID: "w2:p1", Tool: "claude", Name: "tax column", State: "idle", Dir: "/demo/universes/3/api", Focused: true},
+		{ID: "w2:p3", Tool: "codex", State: "working", Dir: "/demo/universes/3/ui"},
+	}}, nil
+}
+
+func (d demo) PromptAgent(_ context.Context, r promptRequest) error {
+	fmt.Printf("prompt %s %s: waiting=%v comments=%v %q\n", r.Universe, r.ID, r.Waiting, r.Comments, r.Text)
+	return nil
+}
+
 func (d demo) FleetStats(_ context.Context, _ string) (fleetStatsView, error) {
 	t := float64(time.Now().UnixMilli()) / 1000
 	row := func(u, app, service string, base, swing, mem float64, seed float64) fleetStatRow {

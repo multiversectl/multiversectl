@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -82,6 +83,10 @@ type Backend interface {
 	// and answers with the comments as they stand.
 	Comments(ctx context.Context, multiverse, universe string) ([]commentView, error)
 	Comment(ctx context.Context, r commentRequest) ([]commentView, error)
+	Agents(ctx context.Context, multiverse, universe string) (agentsView, error)
+	PromptAgent(ctx context.Context, r promptRequest) error
+	Settings() settingsView
+	SetSettings(v settingsView) (settingsView, error)
 	Logs(ctx context.Context, multiverse, universe, appKey, service string, tail int, follow bool, w io.Writer) error
 	// FleetStats reads every running container of one multiverse, or of all.
 	FleetStats(ctx context.Context, multiverse string) (fleetStatsView, error)
@@ -529,6 +534,72 @@ func (s Services) Comment(ctx context.Context, r commentRequest) ([]commentView,
 		return nil, err
 	}
 	return s.Comments(ctx, r.Multiverse, r.Universe)
+}
+
+func (s Services) Agents(ctx context.Context, multiverse, universe string) (agentsView, error) {
+	v := agentsView{Agents: []agentView{}}
+	svc, err := s.service(multiverse)
+	if err != nil {
+		return v, err
+	}
+	v.Bridge, _ = svc.AgentBridgeOf()
+	if v.Bridge == "" {
+		return v, nil
+	}
+	list, err := svc.UniverseAgents(ctx, universe)
+	if err != nil {
+		// The bridge could not answer (its terminal manager is not running): say
+		// so on the page rather than failing it.
+		v.Error = err.Error()
+		return v, nil
+	}
+	for _, a := range list {
+		v.Agents = append(v.Agents, agentView(a))
+	}
+	return v, nil
+}
+
+func (s Services) PromptAgent(ctx context.Context, r promptRequest) error {
+	svc, err := s.service(r.Multiverse)
+	if err != nil {
+		return err
+	}
+	text := r.Text
+	if r.Waiting || len(r.Comments) > 0 {
+		var cs []domain.Comment
+		if r.Waiting {
+			cs, err = svc.WaitingComments(r.Universe)
+		} else {
+			cs, err = svc.Comments(r.Universe, app.CommentFilter{})
+			cs = slices.DeleteFunc(cs, func(c domain.Comment) bool { return !slices.Contains(r.Comments, c.ID) })
+		}
+		if err != nil {
+			return err
+		}
+		if len(cs) == 0 {
+			return domain.Invalid("no comment is waiting for an answer")
+		}
+		text = app.CommentsPrompt(r.Universe, cs)
+		if t := strings.TrimSpace(r.Text); t != "" {
+			text = t + "\n\n" + text
+		}
+	}
+	return svc.PromptAgent(ctx, r.Universe, r.ID, text)
+}
+
+func (s Services) Settings() settingsView {
+	cur, cands := s.Machine.AgentBridgeOf()
+	if c, err := s.Machine.Config.Load(); err == nil {
+		cur = c.AgentBridge // as chosen, even when it is not installed (any more)
+	}
+	return settingsView{AgentBridge: cur, Bridges: append([]string{}, cands...)}
+}
+
+func (s Services) SetSettings(v settingsView) (settingsView, error) {
+	if err := s.Machine.SetAgentBridge(v.AgentBridge); err != nil {
+		return settingsView{}, err
+	}
+	return s.Settings(), nil
 }
 
 // diffOf leaves out a change of nothing, so a page can ask whether there is one.

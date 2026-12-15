@@ -146,3 +146,16 @@ func ParseWhere(s string) (path string, start, end int, err error) {
 	}
 	return path, start, end, nil
 }
+
+// Waiting says the asker spoke last on an open comment: nobody has answered,
+// or the asker came back after an answer. That is a comment an agent owes a
+// reply to; one where the agent asked something back waits on the person.
+func Waiting(c Comment) bool {
+	if c.Resolved || c.Removed {
+		return false
+	}
+	if n := len(c.Replies); n > 0 {
+		return c.Replies[n-1].By == c.By
+	}
+	return true
+}

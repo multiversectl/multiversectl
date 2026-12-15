@@ -47,6 +47,11 @@ const STROKED: Record<string, string> = {
   clock: 'M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2zM8 4.8V8l2.2 1.4',
   arrowDown: 'M8 3v9M4 8.5l4 4 4-4',
   arrowUp: 'M8 13V4M4 7.5l4-4 4 4',
+  sliders: 'M2.5 4.5h6M11.5 4.5h2M2.5 11.5h2M7.5 11.5h6M10 3v3M6 10v3',
+  agent: 'M4 5.5h8a1.5 1.5 0 0 1 1.5 1.5v4.5A1.5 1.5 0 0 1 12 13H4a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 4 5.5zM8 5.5V3M8 2.5v.01M6 9v.5M10 9v.5',
+  send: 'M2.5 8l11-5.5-3.5 11-2.5-4.5zM7.5 9l6-6.5',
+  panel: 'M2 2.5h12v11H2zM10 2.5v11',
+  textSize: 'M2 13l3.5-9 3.5 9M3.3 10h4.4M10 13l2-5 2 5M10.8 11.2h2.4',
 };
 
 /** One mark, at the size of the text around it. */

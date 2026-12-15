@@ -54,7 +54,7 @@ func (r runner) commentsCmd() *cobra.Command {
 			return nil
 		})(cmd, args)
 	}
-	cmd.AddCommand(r.commentsAddCmd(), r.commentsReplyCmd(), r.commentsResolveCmd(), r.commentsRmCmd())
+	cmd.AddCommand(r.commentsAddCmd(), r.commentsReplyCmd(), r.commentsResolveCmd(), r.commentsRmCmd(), r.commentsWaitingCmd())
 	return cmd
 }
 

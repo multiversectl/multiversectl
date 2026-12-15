@@ -6,6 +6,7 @@ package wire
 import (
 	"context"
 	"fmt"
+	"github.com/multiversectl/multiversectl/internal/adapters/agentbridge"
 	"io"
 	"os"
 	"path/filepath"
@@ -99,6 +100,16 @@ func (m Machine) Deps(out app.Output, root string, cfg app.ConfigStore) app.Deps
 		Updates:   updates,
 		Hosts:     []app.RepoHost{githost.New(), gitlabhost.New()},
 		Locks:     lockfile.New(),
+		Agents: agentbridge.New(func() string {
+			if cfg == nil {
+				return ""
+			}
+			c, err := cfg.Load()
+			if err != nil {
+				return ""
+			}
+			return c.AgentBridge
+		}),
 		Out:       out,
 		Progress:  m.Progress(),
 		Verbosity: m.Verbose,

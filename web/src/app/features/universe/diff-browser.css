@@ -60,25 +60,29 @@
 .commentlist { display: flex; flex-direction: column; gap: 2px; max-width: 980px }
 .commentlist code { font-family: var(--mono); font-size: .9em }
 
-/* Expanded: a repo toolbar on top, the tree and the file filling the rest. */
+/* Expanded, or filling the rest of the window: the tree and the file keep one
+   size and scroll inside it, the file's bar at the top of its own scroll. */
 .layout.expanded { position: fixed; inset: 0; z-index: 60; height: 100vh; height: 100dvh; margin: 0; padding: 12px;
   display: flex; flex-direction: column; gap: 10px; background: var(--bg); overflow: hidden; --stick: 0px }
-.layout.expanded .body { flex: 1; min-height: 0; align-items: stretch }
-.layout.expanded .tree { position: relative; top: auto; max-height: none; height: 100%; overflow: auto; border-right: 1px solid var(--line) }
+.layout.fill { height: var(--fill); display: flex; flex-direction: column; overflow: hidden; --stick: 0px }
+.layout.fill .views { margin-bottom: 8px }
+:is(.expanded, .fill) .body { flex: 1; min-height: 0; align-items: stretch }
+:is(.expanded, .fill) .tree { position: relative; top: auto; max-height: none; height: 100%; overflow: auto; border-right: 1px solid var(--line) }
 /* The file filter stays put while the list under it scrolls. */
-.layout.expanded .tree input { position: sticky; top: 0; z-index: 2 }
-.layout.expanded .pane { height: 100%; overflow: auto }
-.layout.expanded .filebar { top: 0 }
+:is(.expanded, .fill) .tree input { position: sticky; top: 0; z-index: 2 }
+:is(.expanded, .fill) .pane { height: 100%; overflow: auto }
+:is(.expanded, .fill) .filebar { top: 0 }
 .repobar { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; flex: none }
 .rtab { font: 500 .88rem var(--sans); color: var(--muted); background: none; border: 1px solid transparent; border-radius: var(--r-md); padding: 5px 11px; cursor: pointer }
 .rtab:hover { color: var(--text); background: var(--sunk) } .rtab.on { color: var(--text); background: var(--accent-soft) }
 .emptybody { padding: 28px 4px; color: var(--muted) }
 .emptybody p { margin: 0 0 6px }
 .loadbody { display: flex; flex-direction: column; gap: 10px; padding: 4px 0 }
-.layout.expanded .emptybody { flex: 1; min-height: 0; display: grid; place-items: center; align-content: center }
-.layout.expanded .loadbody { flex: 1; min-height: 0 }
-.layout.expanded .commits, .layout.expanded .commentlist { flex: 1; min-height: 0; overflow: auto; max-width: none }
-.layout.expanded .views { flex: none }
+:is(.expanded, .fill) .emptybody { flex: 1; min-height: 0; display: grid; place-items: center; align-content: center }
+:is(.expanded, .fill) .loadbody { flex: 1; min-height: 0 }
+:is(.expanded, .fill) .commits, :is(.expanded, .fill) .commentlist { flex: 1; min-height: 0; overflow: auto }
+.expanded .commentlist { max-width: none }
+:is(.expanded, .fill) .views { flex: none }
 
 .commits { list-style: none; margin: 0; padding: 0 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg) }
 .commits li + li { border-top: 1px solid var(--line) }

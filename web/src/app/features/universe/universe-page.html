@@ -1,9 +1,53 @@
-<nav class="crumbs" aria-label="Where this is">
-  <a routerLink="/fleet">Universes</a><span aria-hidden="true">/</span>
-  <a [routerLink]="['/multiverse', multiverse()]">{{ multiverse() }}</a>
-</nav>
-
 @if (u(); as u) {
+  <ng-template #acts>
+    @if (!events.readOnly()) {
+    <div class="actions">
+      @if (canStart()) {
+        <button type="button" class="btn primary" [class.small]="wide()" [disabled]="busy()" [attr.title]="busyHint()" (click)="act('up')"><mv-icon name="play" /> Start</button>
+      }
+      @if (u.running) {
+        <button type="button" class="btn" [class.small]="wide()" [disabled]="busy()" [attr.title]="busyHint()" (click)="act('down')"><mv-icon name="stop" /> Stop</button>
+      }
+      @if (u.behind) {
+        <button type="button" class="btn" [class.small]="wide()" [disabled]="busy()" [attr.title]="busyHint() || 'Bring in the commits its branches lack'" (click)="act('sync')"><mv-icon name="arrowDown" /> Update code</button>
+      }
+      <mv-remove-universe-popover [multiverse]="multiverse()" [universe]="u.name" [disabled]="busy()" [hint]="busyHint()" />
+    </div>
+  }
+  </ng-template>
+
+  @if (wide()) {
+    <!-- Reading code: what the universe is, its sections and its actions on one line, so the code starts near the top. -->
+    <header class="slim">
+      <nav class="crumbs inline" aria-label="Where this is">
+        <a routerLink="/fleet">Universes</a><span aria-hidden="true">/</span>
+        <a [routerLink]="['/multiverse', multiverse()]">{{ multiverse() }}</a><span aria-hidden="true">/</span>
+      </nav>
+      <h1 class="name" [class.live]="u.running"><mv-ring class="ring" [colours]="store.ring()" [dim]="!u.running" />{{ u.name }}</h1>
+      <mv-badge [tone]="u.running ? 'ok' : 'mute'">
+        @if (u.running) { <span class="dot ok"></span> {{ u.running }}@if (store.expected()) {/{{ store.expected() }}} running }
+        @else { Stopped }
+      </mv-badge>
+      @if (u.behind) { <mv-badge tone="warn" hint="Its code lacks commits of the branches it follows, as of the last fetch.">{{ u.behind }} behind</mv-badge> }
+      @if (u.note) { <span class="gist muted" [title]="u.note">{{ u.note }}</span> }
+      <span class="grow"></span>
+      <nav class="sections" aria-label="This universe">
+        <a [routerLink]="base()" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page" title="Overview"><mv-icon name="overview" /><span class="label">Overview</span></a>
+        <a [routerLink]="[...base(), 'containers']" routerLinkActive="active" ariaCurrentWhenActive="page" title="Containers and logs"><mv-icon name="terminal" /><span class="label">Containers</span></a>
+        <a [routerLink]="[...base(), 'code']" routerLinkActive="active" ariaCurrentWhenActive="page" title="Code"><mv-icon name="branch" /><span class="label">Code</span></a>
+        <a [routerLink]="[...base(), 'config']" routerLinkActive="active" ariaCurrentWhenActive="page" title="Configuration"><mv-icon name="doc" /><span class="label">Config</span></a>
+        <a [routerLink]="[...base(), 'settings']" routerLinkActive="active" ariaCurrentWhenActive="page" title="Settings"><mv-icon name="system" /><span class="label">Settings</span></a>
+      </nav>
+      <button type="button" class="btn small" (click)="summaryOpen.set(true)" aria-haspopup="dialog" title="Links, pull requests, repositories and activity of this universe">
+        <mv-icon name="panel" /> Summary
+      </button>
+      <ng-container *ngTemplateOutlet="acts" />
+    </header>
+  } @else {
+  <nav class="crumbs" aria-label="Where this is">
+    <a routerLink="/fleet">Universes</a><span aria-hidden="true">/</span>
+    <a [routerLink]="['/multiverse', multiverse()]">{{ multiverse() }}</a>
+  </nav>
   <header class="head">
     <div class="who">
       <h1 class="numeral" [class.word]="!isNumber(u.name)" [class.live]="u.running"><mv-ring class="ring" [colours]="store.ring()" [dim]="!u.running" />{{ u.name }}</h1>
@@ -28,23 +72,12 @@
       @if (u.note) { <p class="note">{{ u.note }}</p> }
     </div>
 
-    @if (!events.readOnly()) {
-      <div class="actions">
-        @if (canStart()) {
-          <button type="button" class="btn primary" [disabled]="busy()" [attr.title]="busyHint()" (click)="act('up')"><mv-icon name="play" /> Start</button>
-        }
-        @if (u.running) {
-          <button type="button" class="btn" [disabled]="busy()" [attr.title]="busyHint()" (click)="act('down')"><mv-icon name="stop" /> Stop</button>
-        }
-        @if (u.behind) {
-          <button type="button" class="btn" [disabled]="busy()" [attr.title]="busyHint() || 'Bring in the commits its branches lack'" (click)="act('sync')"><mv-icon name="arrowDown" /> Update code</button>
-        }
-        <mv-remove-universe-popover [multiverse]="multiverse()" [universe]="u.name" [disabled]="busy()" [hint]="busyHint()" />
-      </div>
-    }
+    <ng-container *ngTemplateOutlet="acts" />
   </header>
+  }
 
   <div class="layout" [class.collapsed]="navCollapsed()" [class.wide]="wide()">
+    @if (!wide()) {
     <nav class="side" aria-label="This universe">
       <button type="button" class="collapse" (click)="toggleNav()" [attr.aria-expanded]="!navCollapsed()"
               [attr.aria-label]="navCollapsed() ? 'Expand the navigation' : 'Collapse the navigation'" [attr.title]="navCollapsed() ? 'Expand the navigation' : 'Collapse the navigation'">
@@ -56,8 +89,10 @@
       <a #a4 [routerLink]="[...base(), 'config']" routerLinkActive="active" (isActiveChange)="reveal($event, a4)" ariaCurrentWhenActive="page" title="Configuration"><mv-icon name="doc" /> <span class="label">Configuration</span></a>
       <a #a5 [routerLink]="[...base(), 'settings']" routerLinkActive="active" (isActiveChange)="reveal($event, a5)" ariaCurrentWhenActive="page" title="Settings"><mv-icon name="system" /> <span class="label">Settings</span></a>
     </nav>
+    }
     <div class="content">
       <!-- Where the summary has no column of its own: a card with the least that is wanted, and the panel behind it. -->
+      @if (!wide()) {
       <div class="peek-row">
         <button type="button" class="peek" (click)="summaryOpen.set(true)" aria-haspopup="dialog" title="Open the summary of this universe">
           <span class="k">Summary</span>
@@ -67,6 +102,7 @@
           <mv-icon name="chevronLeft" />
         </button>
       </div>
+      }
       <router-outlet />
     </div>
     <mv-universe-aside class="summary" />
@@ -76,6 +112,10 @@
     <mv-drawer title="Summary" (closed)="summaryOpen.set(false)"><mv-universe-aside /></mv-drawer>
   }
 } @else if (!store.loaded()) {
+  <nav class="crumbs" aria-label="Where this is">
+    <a routerLink="/fleet">Universes</a><span aria-hidden="true">/</span>
+    <a [routerLink]="['/multiverse', multiverse()]">{{ multiverse() }}</a>
+  </nav>
   <header class="head"><div class="who"><mv-skeleton width="9rem" height="2.6rem" /><mv-skeleton width="16rem" height="1rem" /></div></header>
   <mv-skeleton height="8rem" />
 } @else {

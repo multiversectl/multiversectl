@@ -1,4 +1,4 @@
-<div class="layout" [class.expanded]="expanded()">
+<div class="layout" [class.expanded]="expanded()" [class.fill]="fill() && !expanded()">
   @if (expanded() && repos().length) {
     <div class="repobar" role="tablist" aria-label="Repository">
       @for (rp of repos(); track rp) {

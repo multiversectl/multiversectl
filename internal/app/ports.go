@@ -564,6 +564,11 @@ type Config struct {
 	// Ignored is the paths of catalog nodes this machine leaves out (see
 	// domain.Node.Ignored), as they are written in the tree: "backend/billing".
 	Ignored []string `yaml:"ignored,omitempty"`
+
+	// AgentBridge is the program that reaches the coding agents running on
+	// this machine (see AgentBridge), "" for none. Only a program named
+	// multiversectl-* is taken: it is run by the web view on request.
+	AgentBridge string `yaml:"agentBridge,omitempty"`
 }
 
 // ConfigStore persists Config for the current user.
@@ -878,4 +883,34 @@ func (e *Busy) Error() string {
 		return e.What + " is busy: another multiversectl is working on it"
 	}
 	return e.What + " is busy: " + e.Holder + " is working on it"
+}
+
+// AgentBridge reaches the coding agents running in terminals on this machine —
+// Claude Code, Codex, OpenCode, whatever the terminal manager behind the bridge
+// recognises — so a person can send one a message from the web view. The core
+// knows only this contract; the bridge (multiversectl-herdr, for one) is a
+// program of its own: `<bridge> agents` prints the agents as a JSON array of
+// Agent, and `<bridge> prompt <id>` submits standard input to one as a prompt.
+type AgentBridge interface {
+	// Program is the bridge configured, "" when there is none.
+	Program() string
+	Agents(ctx context.Context) ([]Agent, error)
+	Prompt(ctx context.Context, id, text string) error
+	// Candidates are the programs on PATH that could be the bridge.
+	Candidates() []string
+}
+
+// Agent is one coding agent the bridge can see.
+type Agent struct {
+	// ID is the bridge's own handle for it, passed back to Prompt.
+	ID string `json:"id"`
+	// Name is what the person called it, if anything; Tool what it is
+	// ("claude", "codex"); State whether it is working, idle or blocked.
+	Name  string `json:"name,omitempty"`
+	Tool  string `json:"tool,omitempty"`
+	State string `json:"state,omitempty"`
+	// Dir is where it runs, which is how a universe finds its own agents.
+	Dir string `json:"dir"`
+	// Focused is the one the person is looking at.
+	Focused bool `json:"focused,omitempty"`
 }

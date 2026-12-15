@@ -28,6 +28,8 @@ usage:
   multiversectl-herdr pick      list the universes and open the one chosen (the plugin's popup)
   multiversectl-herdr sync      label every pane and workspace ($mv_universe, $mv_multiverse, $mv_state, $mv_up)
   multiversectl-herdr popup [--no-wait]   the focused pane's universe, then multiversectl status, until enter
+  multiversectl-herdr agents    the coding agents in herdr's panes, as JSON (multiversectl's agent bridge)
+  multiversectl-herdr prompt <pane>   send standard input to the agent in a pane as a prompt
   multiversectl-herdr debug     write what herdr passes the plugin to debug.json in its state directory
   multiversectl-herdr version
 
@@ -72,6 +74,14 @@ func main() {
 		err = p.Sync(ctx)
 	case "popup":
 		err = p.Popup(ctx, !*noWait)
+	case "agents":
+		err = p.WriteAgents(ctx)
+	case "prompt":
+		if cmd.NArg() != 1 {
+			fmt.Fprintln(os.Stderr, "multiversectl-herdr prompt: name the pane, and give the text on standard input")
+			os.Exit(2)
+		}
+		err = p.Prompt(ctx, cmd.Arg(0), os.Stdin)
 	case "debug":
 		err = p.Debug()
 	case "version":
