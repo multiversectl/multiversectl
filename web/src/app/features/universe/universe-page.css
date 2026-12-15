@@ -6,7 +6,9 @@
 /* The side panel: which universe, its state and actions, then its sections. It
    stays in view, and scrolls itself if the window is short. */
 .side { grid-column: 1; position: sticky; top: calc(var(--top) + 8px); max-height: calc(100dvh - var(--top) - 16px); overflow-y: auto;
-  overscroll-behavior: contain; scrollbar-width: thin; display: flex; flex-direction: column; gap: 14px; margin-top: -6px }
+  overscroll-behavior: contain; scrollbar-width: thin; display: flex; flex-direction: column; gap: 14px;
+  /* A card of the page's own, not a second app menu: the app's column is the frame, this is the universe. */
+  padding: 12px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: 0 1px 2px rgb(0 0 0 / .12) }
 .ident { display: flex; flex-direction: column; gap: 8px; padding-bottom: 14px; border-bottom: 1px solid var(--line-soft) }
 .crumbs { margin: 0; font-size: .8rem; flex-wrap: wrap; min-width: 0 }
 .title { display: flex; align-items: center; gap: 6px; min-width: 0 }
@@ -16,7 +18,7 @@
 .name .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .name .ring { font-size: .55em; flex: none }
 .name.word .ring { font-size: .8em }
-.name.live { box-shadow: inset 3px 0 0 var(--accent); padding-left: 10px; margin-left: -13px }
+.name.live { box-shadow: inset 3px 0 0 var(--accent); padding-left: 9px; margin-left: -10px }
 .facts { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0 }
 .chip { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; font: 500 .78rem var(--mono); padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px;
   background: var(--panel); color: var(--text) }
@@ -40,6 +42,7 @@
 /* Collapsed to a rail: the number, the state's dot, the actions as icons. The
    words stay for a screen reader and show as tooltips. */
 .collapsed .crumbs, .collapsed .note, .collapsed .pr, .collapsed .meta, .collapsed .chip, .collapsed .counts, .collapsed .facts mv-badge:not(:first-child) { display: none }
+.collapsed .side { padding-inline: 4px }
 .collapsed .title { flex-direction: column-reverse; gap: 8px }
 .collapsed .name { font-size: 1.15rem; justify-content: center; flex-direction: column; gap: 4px; padding: 0; margin: 0; box-shadow: none }
 .collapsed .name .ring { font-size: .9em }
@@ -66,7 +69,7 @@
 @media (max-width: 860px) {
   .layout, .layout.collapsed { grid-template-columns: minmax(0, 1fr); gap: 14px }
   .side, .content { grid-column: 1; grid-row: auto }
-  .side { position: static; max-height: none; overflow: visible; margin: 0; gap: 10px }
+  .side { position: static; max-height: none; overflow: visible; margin: 0; gap: 10px; padding: 10px }
   .collapse { display: none }
   /* One compact block: name and state on a line, then the actions. */
   .ident { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding-bottom: 10px }

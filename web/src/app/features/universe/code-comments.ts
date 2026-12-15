@@ -13,8 +13,34 @@ export interface CommentPlace {
   start?: number;
   end?: number;
   side?: 'old' | 'new';
+  /** The text the comment is about: the lines, or the part of them selected. */
   quote?: string;
+  /** The whole lines, when the quote is only part of them: what a suggestion starts from. */
+  lines?: string;
 }
+
+/** A comment's text, cut into what was said and the changes suggested in it. */
+export type Part = { kind: 'text'; text: string } | { kind: 'suggestion'; code: string };
+
+const SUGGESTION = /```suggestion[^\n]*\n([\s\S]*?)\n?```/g;
+
+/** The ```suggestion blocks of a comment, GitHub's way of proposing new lines for the ones commented on. */
+export function partsOf(text: string): Part[] {
+  const out: Part[] = [];
+  let at = 0;
+  for (const m of text.matchAll(SUGGESTION)) {
+    const before = text.slice(at, m.index).trim();
+    if (before) out.push({ kind: 'text', text: before });
+    out.push({ kind: 'suggestion', code: m[1] });
+    at = m.index + m[0].length;
+  }
+  const rest = text.slice(at).trim();
+  if (rest || !out.length) out.push({ kind: 'text', text: rest });
+  return out;
+}
+
+/** What a file is as the server gives it, for applying a suggestion. */
+interface FileNow { text: string; sha256?: string; binary?: boolean; truncated?: boolean }
 
 // Agents answer from a shell, which the page hears nothing of, so the comments
 // are read again while the code is on screen. Often enough that a reply shows
@@ -89,8 +115,38 @@ export class CodeComments {
     }
   }
 
+  /** Says which file a suggestion was applied to, so the diff showing it reads it again. */
+  readonly fileChanged = signal<{ repo: string; path: string; n: number } | null>(null);
+
+  /**
+   * Writes a suggestion over the lines its comment is on, in the file as it is
+   * now, then answers and resolves the comment. Refused when those lines are no
+   * longer what was commented on: the agent, or someone, changed them since.
+   */
+  async apply(c: CommentView, code: string): Promise<void> {
+    if (!c.start || c.side === 'old') throw new Error('Only a comment on lines of the file as it is now can have its suggestion applied.');
+    const q = { ...this.store.query(), repo: c.repo, file: c.path };
+    const now = await this.api.get<FileNow>('universe/file', q);
+    if (now.binary || now.truncated) throw new Error(`${c.path} cannot be edited here.`);
+    const eol = now.text.includes('\r\n') ? '\r\n' : '\n';
+    const lines = now.text.split(/\r?\n/);
+    const end = c.end || c.start;
+    if (end > lines.length) throw new Error(`${c.path} is shorter now than when this was commented on: apply it by hand.`);
+    const was = lines.slice(c.start - 1, end).join('\n');
+    // A quote of whole lines must still be those lines; a quote of a part of them must still be in them.
+    if (c.quote && !was.includes(c.quote)) {
+      throw new Error(`Lines ${c.start}–${end} of ${c.path} changed since the comment: apply it by hand.`);
+    }
+    lines.splice(c.start - 1, end - c.start + 1, ...code.split('\n'));
+    await this.api.post('universe/file', { ...q, text: lines.join(eol), sha256: now.sha256 ?? '' });
+    await this.write({ action: 'reply', id: c.id, text: 'Applied the suggestion.', by: PAGE_AUTHOR });
+    await this.write({ action: 'resolve', id: c.id, by: PAGE_AUTHOR });
+    this.fileChanged.set({ repo: c.repo, path: c.path, n: (this.fileChanged()?.n ?? 0) + 1 });
+  }
+
   add(place: CommentPlace, text: string): Promise<void> {
-    return this.write({ action: 'add', ...place, text, by: PAGE_AUTHOR });
+    const { lines: _whole, ...where } = place;
+    return this.write({ action: 'add', ...where, text, by: PAGE_AUTHOR });
   }
   reply(id: string, text: string): Promise<void> { return this.write({ action: 'reply', id, text, by: PAGE_AUTHOR }); }
   resolve(id: string): Promise<void> { return this.write({ action: 'resolve', id, by: PAGE_AUTHOR }); }

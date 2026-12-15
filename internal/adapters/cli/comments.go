@@ -25,7 +25,9 @@ func (r runner) commentsCmd() *cobra.Command {
 			"something. Only the open ones are listed unless --all. Do what a comment asks,\n" +
 			"then answer it with `reply` (--resolve to settle it at the same time); resolve\n" +
 			"without a reply only when there is nothing to say. Lines are counted in the file\n" +
-			"as it was when the comment was made, and the quoted text says which they were.",
+			"as it was when the comment was made, and the quoted text says which they were\n" +
+			"(or the part of them the comment is about). A ```suggestion block in a comment\n" +
+			"is new text proposed for the lines, as on GitHub.",
 		Example: "  multiversectl universe comments 3\n" +
 			"  multiversectl universe comments 3 --repo api --json\n" +
 			"  multiversectl universe comments add 3 api internal/auth.go:40-52 \"check the expiry here\"\n" +

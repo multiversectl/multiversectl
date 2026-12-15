@@ -10,10 +10,24 @@
   <p class="muted">Kept in this browser.</p>
 
   <div class="field">
+    <label for="ui-size">Everything</label>
+    <div class="control">
+      <button type="button" class="btn small icon" (click)="prefs.setUiScale(prefs.uiScale() - scale.step)" [disabled]="prefs.uiScale() <= scale.min" aria-label="Smaller text everywhere" aria-controls="ui-size">A−</button>
+      <input id="ui-size" type="range" [min]="scale.min" [max]="scale.max" [step]="scale.step" [value]="prefs.uiScale()" (input)="uiSize($event)" [attr.aria-valuetext]="pct(prefs.uiScale())" aria-describedby="ui-size-v" />
+      <button type="button" class="btn small icon" (click)="prefs.setUiScale(prefs.uiScale() + scale.step)" [disabled]="prefs.uiScale() >= scale.max" aria-label="Larger text everywhere" aria-controls="ui-size">A+</button>
+      <output id="ui-size-v" for="ui-size" class="mono">{{ pct(prefs.uiScale()) }}</output>
+      @if (prefs.uiScale() !== scale.initial) {
+        <button type="button" class="btn small ghost" (click)="prefs.setUiScale(scale.initial)">Reset</button>
+      }
+    </div>
+  </div>
+  <p class="muted hint">Every text on every page, the code included. The browser's own zoom (<kbd>Ctrl</kbd> + <kbd>+</kbd>) does the same for everything else too.</p>
+
+  <div class="field">
     <label for="code-size">Code</label>
     <div class="control">
       <button type="button" class="btn small icon" (click)="prefs.setCodeSize(prefs.codeSize() - 1)" [disabled]="prefs.codeSize() <= sizes.min" aria-label="Smaller code text" aria-controls="code-size">A−</button>
-      <input id="code-size" type="range" [min]="sizes.min" [max]="sizes.max" step="1" [value]="prefs.codeSize()" (input)="size($event)" [attr.aria-valuetext]="prefs.codeSize() + ' pixels'" aria-describedby="code-size-v" />
+      <input id="code-size" type="range" [min]="sizes.min" [max]="sizes.max" step="1" [value]="prefs.codeSize()" (input)="size($event)" [attr.aria-valuetext]="prefs.codeSize() + ' pixels at 100%'" aria-describedby="code-size-v" />
       <button type="button" class="btn small icon" (click)="prefs.setCodeSize(prefs.codeSize() + 1)" [disabled]="prefs.codeSize() >= sizes.max" aria-label="Larger code text" aria-controls="code-size">A+</button>
       <output id="code-size-v" for="code-size" class="mono">{{ prefs.codeSize() }} px</output>
       @if (prefs.codeSize() !== sizes.initial) {
@@ -24,15 +38,7 @@
   <pre class="preview" tabindex="0" aria-label="How code reads at this size"><span class="n">12</span><span class="k">def</span> total(<span class="v">self</span>) -&gt; Decimal:
 <span class="n">13</span>    <span class="c"># the tax column is kept per line</span>
 <span class="n">14</span>    <span class="k">return</span> <span class="v">self</span>.subtotal + <span class="v">self</span>.tax</pre>
-
-  <div class="field">
-    <span class="lbl" id="ui-size">Interface</span>
-    <div class="seg" role="group" aria-labelledby="ui-size">
-      @for (s of scales; track s.value) {
-        <button type="button" [attr.aria-pressed]="prefs.uiScale() === s.value" (click)="prefs.uiScale.set(s.value)">{{ s.label }}</button>
-      }
-    </div>
-  </div>
+  <p class="muted hint">The code beside the rest: in diffs, files, the editor and logs. It grows with <em>Everything</em> too.</p>
 </section>
 
 <section class="card" aria-labelledby="agents-h">

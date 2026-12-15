@@ -110,3 +110,15 @@ func TestValidBridge(t *testing.T) {
 		}
 	}
 }
+
+// A suggestion in a comment is explained to the agent, and only then.
+func TestCommentsPromptExplainsASuggestion(t *testing.T) {
+	plain := domain.Comment{ID: "c1", Repo: "api", Path: "a.go", Start: 3, End: 3, Text: "why?"}
+	sugg := domain.Comment{ID: "c2", Repo: "api", Path: "a.go", Start: 3, End: 3, Quote: "x := 1", Text: "```suggestion\nx := 2\n```"}
+	if strings.Contains(CommentsPrompt("3", []domain.Comment{plain}), "suggestion block") {
+		t.Error("explained a suggestion nobody made")
+	}
+	if msg := CommentsPrompt("3", []domain.Comment{plain, sugg}); !strings.Contains(msg, "suggestion block is the text proposed") || !strings.Contains(msg, "x := 2") {
+		t.Errorf("prompt:\n%s", msg)
+	}
+}

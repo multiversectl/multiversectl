@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, input, model, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, model, signal, untracked } from '@angular/core';
 import { CommentView } from '../../core/models';
 import { CommentPlace } from './code-comments';
 import { CommentComposer, CommentThread } from './comment-thread';
@@ -11,7 +11,9 @@ export type Layout = 'unified' | 'split';
 type Side = 'old' | 'new';
 /** Which line of which text a line of the view is, for a comment on it. */
 interface Anchor { side: Side; n: number }
-interface Selection { side: Side; start: number; end: number }
+interface Selection { side: Side; start: number; end: number; excerpt?: string }
+/** Text selected in the code, offered as the subject of a comment. */
+interface Offer { side: Side; start: number; end: number; text: string; x: number; y: number }
 /** A row of the side-by-side view: the old line on the left, the new on the right, or one line across both. */
 interface Pair { left?: Line; right?: Line; full?: Line; li: number; ri: number; fi: number }
 
@@ -33,8 +35,9 @@ const commentKey = (c: CommentView) => `${c.side === 'old' ? 'old' : 'new'}:${c.
  * for a comment, a shift-click stretches the pick to a range — on one side,
  * since a range across the old and new text is not a place in either file.
  *
- * Only the gutter is a control. The code is left alone for selecting and
- * copying, which is what most people do with it.
+ * Hovering a line shows a "+" in its number's place; pressing it and dragging
+ * over more lines takes them all in, as a review does. Selecting text in the
+ * code offers a comment on just that text. Selecting and copying work as ever.
  */
 @Component({
   selector: 'mv-code-lines',
@@ -57,6 +60,11 @@ export class CodeLines {
 
 
   protected readonly sel = signal<Selection | null>(null);
+  /** The comment offered on text selected in the code, with where to show the button. */
+  protected readonly offer = signal<Offer | null>(null);
+  /** Where a drag over the line numbers began, while one is going on. */
+  private drag: { side: Side; from: number; moved: boolean; was: Selection | null } | null = null;
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   /** Two number columns for a diff, one for a file. */
   protected readonly twoNumbers = computed(() => this.lines().some((l) => l.kind !== 'ctx' || l.old !== undefined));
   protected readonly split = computed(() => this.layout() === 'split' && this.twoNumbers());
@@ -122,7 +130,29 @@ export class CodeLines {
 
   constructor() {
     // Another file is another place: what was picked in the last one is not in this one.
-    effect(() => { this.path(); this.repo(); untracked(() => this.sel.set(null)); });
+    effect(() => { this.path(); this.repo(); untracked(() => { this.sel.set(null); this.offer.set(null); }); });
+    const up = () => this.endDrag();
+    const selection = () => { if (window.getSelection()?.isCollapsed) this.offer.set(null); };
+    document.addEventListener('pointerup', up);
+    document.addEventListener('selectionchange', selection);
+    inject(DestroyRef).onDestroy(() => { document.removeEventListener('pointerup', up); document.removeEventListener('selectionchange', selection); });
+  }
+
+  /** The code of each line by its place, for the lines a thread is on. */
+  private readonly codeAt = computed(() => {
+    const m = new Map<string, string>();
+    this.lines().forEach((l) => { const a = anchorOf(l); if (a) m.set(keyOf(a), l.code); });
+    return m;
+  });
+  protected linesOf(c: CommentView): string[] | null {
+    if (!c.start) return null;
+    const side = c.side === 'old' ? 'old' : 'new', out: string[] = [];
+    for (let n = c.start; n <= (c.end || c.start); n++) {
+      const code = this.codeAt().get(`${side}:${n}`);
+      if (code === undefined) return null;
+      out.push(code);
+    }
+    return out;
   }
 
   protected threadsAt(i: number): CommentView[] {
@@ -151,35 +181,89 @@ export class CodeLines {
   protected readonly place = computed<CommentPlace | null>(() => {
     const s = this.sel();
     if (!s) return null;
-    const quote = this.lines()
+    const lines = this.lines()
       .filter((l) => { const a = anchorOf(l); return a && a.side === s.side && a.n >= s.start && a.n <= s.end; })
       .map((l) => l.code).join('\n');
-    return { repo: this.repo(), path: this.path(), start: s.start, end: s.end, side: s.side, quote };
+    return { repo: this.repo(), path: this.path(), start: s.start, end: s.end, side: s.side, quote: s.excerpt || lines, lines };
   });
   protected readonly filePlace = computed<CommentPlace>(() => ({ repo: this.repo(), path: this.path() }));
 
-  /** A click on a line number picks it; with shift, stretches the pick to it. */
-  protected pick(e: MouseEvent, i: number): void {
-    if (!this.canComment()) return;
+  /**
+   * Pressing a line's number (or the "+" over it) picks the line; dragging
+   * over more numbers stretches the pick, on the same side; with shift it
+   * stretches from the pick already made. Pressing the one line picked again
+   * puts it down.
+   */
+  protected press(e: PointerEvent, i: number): void {
+    if (!this.canComment() || e.button !== 0) return;
     const a = this.anchors()[i];
     if (!a) return;
     e.preventDefault();
+    window.getSelection()?.removeAllRanges();
+    this.offer.set(null);
     const s = this.sel();
     if (e.shiftKey && s && s.side === a.side) {
-      const from = a.n < s.start ? a.n : s.start;
-      const to = a.n < s.start ? s.end : a.n;
-      this.sel.set({ side: a.side, start: from, end: to });
-    } else if (s && s.side === a.side && s.start === a.n && s.end === a.n) {
-      this.sel.set(null);   // the same line again: put it down
-    } else {
-      this.sel.set({ side: a.side, start: a.n, end: a.n });
+      this.sel.set({ side: a.side, start: Math.min(s.start, a.n), end: Math.max(s.end, a.n) });
+      return;
     }
-    // Text the shift-click would have selected is not what was meant.
+    this.drag = { side: a.side, from: a.n, moved: false, was: s };
+    this.sel.set({ side: a.side, start: a.n, end: a.n });
+  }
+
+  /** While dragging, a line the pointer comes over joins the pick. */
+  protected over(i: number): void {
+    const d = this.drag, a = this.anchors()[i];
+    if (!d || !a || a.side !== d.side) return;
+    d.moved = d.moved || a.n !== d.from;
+    this.sel.set({ side: d.side, start: Math.min(d.from, a.n), end: Math.max(d.from, a.n) });
+  }
+
+  private endDrag(): void {
+    const d = this.drag;
+    if (!d) return;
+    this.drag = null;
+    const w = d.was;
+    // A press without a drag on the one line already picked: put it down.
+    if (!d.moved && w && w.side === d.side && w.start === d.from && w.end === d.from && !w.excerpt) this.sel.set(null);
+  }
+
+  /** Text selected inside the code: offer a comment on it, by the end of the selection. */
+  protected selected$(): void {
+    if (!this.canComment() || this.drag) return;
+    const s = window.getSelection();
+    const text = s?.toString() ?? '';
+    if (!s || s.isCollapsed || !text.trim() || s.rangeCount === 0) { this.offer.set(null); return; }
+    const row = (n: Node | null) => (n instanceof Element ? n : n?.parentElement)?.closest<HTMLElement>('[data-i]');
+    const a0 = row(s.anchorNode), b0 = row(s.focusNode);
+    const root = this.host.nativeElement;
+    if (!a0 || !b0 || !root.contains(a0) || !root.contains(b0)) { this.offer.set(null); return; }
+    const a = this.anchors()[Number(a0.dataset['i'])], b = this.anchors()[Number(b0.dataset['i'])];
+    if (!a || !b || a.side !== b.side) { this.offer.set(null); return; }
+    const box = s.getRangeAt(0).getBoundingClientRect();
+    const code = root.querySelector<HTMLElement>('.code')!;
+    const at = code.getBoundingClientRect();
+    this.offer.set({
+      side: a.side, start: Math.min(a.n, b.n), end: Math.max(a.n, b.n), text: text.replace(/\n$/, ''),
+      x: box.right - at.left + code.scrollLeft, y: box.bottom - at.top + code.scrollTop + 4,
+    });
+  }
+
+  protected takeOffer(): void {
+    const o = this.offer();
+    if (!o) return;
+    this.sel.set({ side: o.side, start: o.start, end: o.end, excerpt: o.text });
+    this.offer.set(null);
     window.getSelection()?.removeAllRanges();
   }
 
+  /** Which number of a line is its handle: the old one for a removed line, else the new. */
+  protected hot(i: number, which: Side): boolean {
+    const a = this.anchors()[i];
+    return this.canComment() && !!a && a.side === which;
+  }
+
   protected numTitle(i: number): string | null {
-    return this.canComment() && this.anchors()[i] ? 'Comment on this line · shift-click for a range' : null;
+    return this.canComment() && this.anchors()[i] ? 'Comment on this line · drag, or shift-click, for a range' : null;
   }
 
   protected closeComposer(): void { this.sel.set(null); }

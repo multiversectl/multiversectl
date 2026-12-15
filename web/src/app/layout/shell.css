@@ -6,7 +6,7 @@
 
 /* The column on the left: name at the head, sections, then the connection and the page's own controls at the foot. */
 .side { position: sticky; top: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; gap: 8px; padding: 12px 10px 10px;
-  border-right: 1px solid var(--line); overflow-y: auto; overflow-x: hidden; scrollbar-width: thin }
+  background: var(--sunk); border-right: 1px solid var(--line); overflow-y: auto; overflow-x: hidden; scrollbar-width: thin }
 .top { display: flex; align-items: center; gap: 8px; padding: 2px 4px 8px; min-height: 36px }
 .brand { display: flex; align-items: center; gap: 9px; min-width: 0; color: var(--text); text-decoration: none; font-weight: 600; letter-spacing: -.01em; border-radius: var(--r-md); padding: 2px 4px }
 .brand svg { flex: none }

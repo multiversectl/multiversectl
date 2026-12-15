@@ -129,7 +129,7 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--accent); width
 @keyframes shimmer { to { background-position: -200% 0; } }
 .banner { padding: 10px 14px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--sunk); }
 .banner.warn { background: var(--warn-bg); border-color: var(--warn); } .banner.info { background: var(--info-bg); border-color: var(--info); }
-.log { margin: 0; padding: 12px 14px; background: var(--sunk); border: 1px solid var(--line); border-radius: var(--r-md); overflow: auto; font: 400 .85rem/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.log { margin: 0; padding: 12px 14px; background: var(--sunk); border: 1px solid var(--line); border-radius: var(--r-md); overflow: auto; font: 400 calc(var(--code-size, .875rem) * .95)/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .log .l.err { color: var(--bad); } .log .l.warn { color: var(--warn); } .log .l.ok { color: var(--ok); } .log .l.info { color: var(--info); }
 
 /* ── tables ─────────────────────────────────────────────────────────────── */

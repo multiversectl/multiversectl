@@ -96,8 +96,20 @@ func CommentsPrompt(universe string, cs []domain.Comment) string {
 		}
 		b.WriteString("  " + strings.ReplaceAll(lastWord(c), "\n", "\n  ") + "\n")
 	}
+	if suggests(cs) {
+		b.WriteString("\nA ```suggestion block is the text proposed to replace the lines quoted (the whole lines, even when only part of them is quoted).\n")
+	}
 	fmt.Fprintf(&b, "\nDo what each asks, then answer it: `multiversectl universe comments reply %s <id> --by <your name> --resolve \"<what you did>\"` (leave out --resolve to ask a question back). `multiversectl universe comments %s` lists them all.", universe, universe)
 	return b.String()
+}
+
+func suggests(cs []domain.Comment) bool {
+	for _, c := range cs {
+		if strings.Contains(c.Text, "```suggestion") {
+			return true
+		}
+	}
+	return false
 }
 
 // lastWord is the comment, or the last reply when the asker spoke again.

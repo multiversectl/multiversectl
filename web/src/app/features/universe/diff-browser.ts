@@ -213,6 +213,19 @@ export class DiffBrowser {
       window.addEventListener('resize', measure);
       this.destroyRef.onDestroy(() => { ro?.disconnect(); window.removeEventListener('resize', measure); });
     });
+    // A suggestion applied from a comment rewrote a file: read it again, as after a save.
+    effect(() => {
+      const ch = this.comments.fileChanged();
+      if (!ch) return;
+      untracked(() => {
+        if (ch.repo !== this.repo()) return;
+        this.patches.update((p) => { const n = { ...p }; delete n[ch.path]; return n; });
+        if (this.shown() === ch.path) { void this.fetchPatch(ch.path); void this.ensureContent(true); }
+        else this.contents.update((c) => { const n = { ...c }; delete n[ch.path]; return n; });
+        void this.load();
+        this.saved.emit();
+      });
+    });
     // Another change is a fresh start.
     effect(() => {
       this.repo(); this.scope();
