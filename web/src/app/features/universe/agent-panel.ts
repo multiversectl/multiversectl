@@ -19,11 +19,6 @@ import { UniverseStore } from './universe.store';
   imports: [Icon, Badge, RouterLink, AgoPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (agents.bridged() === false) {
-      <p>No agent bridge is chosen, so the page cannot reach the agents in your terminals.</p>
-      <p class="muted">Choose one in <a routerLink="/settings">Settings</a>: <code>multiversectl-herdr</code> reaches the agents running in herdr (Claude Code, Codex, OpenCode, …).</p>
-      <p class="muted">Without one, an agent sees the comments when it runs <code>multiversectl universe comments waiting</code>, which a stop hook can do for it each time it finishes: Settings has the hook for Claude Code.</p>
-    } @else {
       <div class="head">
         <h3>Working in {{ store.name() }}</h3>
         <button type="button" class="btn small ghost icon" (click)="agents.read()" [disabled]="agents.loading()" [attr.aria-busy]="agents.loading()" title="Look again" aria-label="Look again"><mv-icon name="refresh" /></button>
@@ -44,13 +39,14 @@ import { UniverseStore } from './universe.store';
                 } @else {
                   <span class="guess" title="Running in this universe's folders; it has not said it works here">by folder</span>
                 }
+                <span class="src" [title]="source(a)">{{ a.via?.includes('bridge') ? 'herdr' : 'session' }}</span>
                 <span class="mono" [title]="a.dir">{{ where(a) }}</span>
               </span>
             </label>
           }
         </div>
       } @else if (agents.view() && !agents.loading()) {
-        <p class="muted">No agent is running in this universe's folders. Start one in a terminal there, then look again.</p>
+        <p class="muted">No agent is working in this universe. Start Claude Code or Codex in one of its folders, then look again; with <a routerLink="/settings">herdr connected</a>, any agent herdr recognises shows too.</p>
       }
       @if (agents.agents().length && !anyBound()) {
         <p class="muted small">To be sure which agent is which, an agent can say where it works: <code>multiversectl agents bind</code> from its session (the skill tells it to).</p>
@@ -59,10 +55,10 @@ import { UniverseStore } from './universe.store';
       @if (chosen(); as a) {
         @if (!events.readOnly()) {
           <div class="head screen-head">
-            <h3>Its terminal</h3>
+            <h3>{{ screenFrom() === 'terminal' ? 'Its terminal' : 'Conversation' }}</h3>
             <button type="button" class="btn small ghost icon" (click)="readScreen()" [disabled]="screenLoading()" [attr.aria-busy]="screenLoading()" title="Read it again" aria-label="Read the terminal again"><mv-icon name="refresh" /></button>
           </div>
-          <pre #screenEl class="screen" tabindex="0" aria-label="The agent's terminal, lately" aria-live="off" (scroll)="scrolled()">{{ screen() || (screenLoading() ? 'Reading…' : screenError() || 'Nothing on its screen yet.') }}</pre>
+          <pre #screenEl class="screen" tabindex="0" [attr.aria-label]="screenFrom() === 'terminal' ? 'The agent’s terminal, lately' : 'The conversation, lately'" aria-live="off" (scroll)="scrolled()">{{ screen() || (screenLoading() ? 'Reading…' : screenError() || 'Nothing on its screen yet.') }}</pre>
           @if (a.state === 'working') { <p class="muted small">Read again every few seconds while it works.</p> }
         }
       }
@@ -72,6 +68,9 @@ import { UniverseStore } from './universe.store';
         <textarea id="agent-msg" rows="4" [value]="text()" (input)="text.set($any($event.target).value)" (keydown)="keys($event)"
                   placeholder="Ask, or add to the comments below. Ctrl+Enter sends." [disabled]="events.readOnly()"></textarea>
         @if (a.state === 'blocked') { <p class="warn small">It is waiting on a question in its terminal: answer that first.</p> }
+        @if (a.delivery === 'stop') {
+          <p class="muted small">Claude Code takes nothing from outside mid-session, so this waits until it next finishes a turn, when its stop hook hands it over (<a routerLink="/settings">Settings</a> has the hook). With herdr connected it is typed in at once.</p>
+        }
         <div class="row">
           <button type="button" class="btn small primary" (click)="send(false)" [disabled]="!text().trim() || sending() || events.readOnly()"><mv-icon name="send" /> Send</button>
           <button type="button" class="btn small" (click)="send(true)" [disabled]="!comments.waiting().length || sending() || events.readOnly()"
@@ -81,7 +80,7 @@ import { UniverseStore } from './universe.store';
         </div>
         @if (result(); as r) { <p class="result" [class.bad]="r.bad" role="status">{{ r.text }}</p> }
       }
-    }`,
+    `,
   styles: `
     :host { display: block }
     .head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .5rem }
@@ -103,6 +102,7 @@ import { UniverseStore } from './universe.store';
     .where .mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
     .bound { display: inline-flex; align-items: center; gap: .2rem; color: var(--ok); font-weight: 500; flex: none }
     .guess { flex: none; font-style: italic }
+    .src { flex: none; padding: 0 .3rem; border: 1px solid var(--line); border-radius: var(--r-sm, .25rem); font-size: .7rem }
     .screen-head { margin-top: .25rem }
     .screen { margin: 0 0 .75rem; padding: .625rem .75rem; max-block-size: 45vh; overflow: auto; background: var(--sunk); color: var(--text);
       border: 1px solid var(--line); border-radius: var(--r-md); font: calc(var(--code-size, .875rem) * .9)/1.45 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere }
@@ -131,6 +131,7 @@ export class AgentPanel {
   protected readonly screen = signal('');
   protected readonly screenError = signal('');
   protected readonly screenLoading = signal(false);
+  protected readonly screenFrom = signal<'conversation' | 'terminal'>('conversation');
   private readonly screenEl = viewChild<ElementRef<HTMLPreElement>>('screenEl');
   /** Whether the reader is at the end of the screen, where new text keeps them. */
   private atEnd = true;
@@ -156,9 +157,10 @@ export class AgentPanel {
     if (!a || this.events.readOnly() || this.screenLoading()) return;
     this.screenLoading.set(true);
     try {
-      const text = (await this.agents.screen(a.id)).replace(/\s+$/, '');
+      const r = await this.agents.screen(a.id);
       if (this.chosen()?.id !== a.id) return;
-      this.screen.set(text);
+      this.screen.set(r.text.replace(/\s+$/, ''));
+      this.screenFrom.set(r.from);
       this.screenError.set('');
       if (this.atEnd) queueMicrotask(() => requestAnimationFrame(() => { const el = this.screenEl()?.nativeElement; if (el) el.scrollTop = el.scrollHeight; }));
     } catch (e) {
@@ -171,6 +173,13 @@ export class AgentPanel {
   protected scrolled(): void {
     const el = this.screenEl()?.nativeElement;
     if (el) this.atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+  }
+
+  protected source(a: AgentView): string {
+    const v = a.via ?? [];
+    if (v.includes('direct') && v.includes('bridge')) return `Its ${a.tool} session, in a herdr pane: messages are typed in at once`;
+    if (v.includes('bridge')) return 'Seen by herdr in its pane';
+    return `Its own ${a.tool} session on this machine`;
   }
 
   protected where(a: AgentView): string {
@@ -192,9 +201,10 @@ export class AgentPanel {
     if (!waiting && !this.text().trim()) return;
     this.sending.set(true);
     try {
-      await this.agents.send(a.id, this.text().trim(), waiting);
-      const n = this.comments.waiting().length;
-      this.result.set({ bad: false, text: waiting ? `Sent ${n} comment${n === 1 ? '' : 's'} to ${a.tool || 'the agent'}.` : `Sent to ${a.tool || 'the agent'}.` });
+      const r = await this.agents.send(a.id, this.text().trim(), waiting);
+      const n = this.comments.waiting().length, who = a.tool || 'the agent';
+      const what = waiting ? `${n} comment${n === 1 ? '' : 's'}` : 'the message';
+      this.result.set({ bad: false, text: r.queued ? `Queued ${what}: ${who} gets it when it next stops.` : waiting ? `Sent ${what} to ${who}.` : `Sent to ${who}.` });
       this.text.set('');
       this.atEnd = true;
       setTimeout(() => void this.readScreen(), 1500);

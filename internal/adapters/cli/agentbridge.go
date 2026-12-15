@@ -11,6 +11,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/multiversectl/multiversectl/internal/app"
+	"github.com/multiversectl/multiversectl/internal/domain"
 )
 
 // commentsWaitingCmd is what an agent, or a hook it runs when it stops, asks:
@@ -28,7 +29,8 @@ func (r runner) commentsWaitingCmd() *cobra.Command {
 			"is in when none is named. It prints nothing and exits 0 when nothing waits, so\n" +
 			"it fits a hook an agent runs whenever it stops:\n\n" +
 			"  --hook claude   prints Claude Code's Stop-hook answer: it keeps the agent going\n" +
-			"                  with the comments as its next instruction (once per stop, so it\n" +
+			"                  with the messages sent to its session from the web view and the\n" +
+			"                  comments as its next instruction (comments once per stop, so it\n" +
 			"                  never loops). See `multiversectl agents hook`.",
 		Example: "  multiversectl universe comments waiting\n" +
 			"  multiversectl universe comments waiting 3 --json\n" +
@@ -40,37 +42,52 @@ func (r runner) commentsWaitingCmd() *cobra.Command {
 		if hook != "" && hook != "claude" {
 			return fmt.Errorf("--hook must be claude, not %q", hook)
 		}
-		if hook != "" && stopHookActive(os.Stdin) {
-			return nil // this stop already came from our answer: let the agent rest
+		var in hookInput
+		if hook != "" {
+			in = readHookInput(os.Stdin)
 		}
 		quiet := hook != ""
 		return r.withService(func(_ context.Context, s *app.Service) error {
+			// Messages sent to this very session from the web view come first:
+			// taken once, so handing them over even on a stop our answer caused
+			// cannot loop.
+			var msgs []app.Message
+			if hook == "claude" && in.Session != "" {
+				msgs, _ = s.TakeMessages("claude:" + in.Session)
+			}
+			if in.Active && len(msgs) == 0 {
+				return nil // this stop already came from our answer: let the agent rest
+			}
 			name := ""
 			if len(args) == 1 {
 				name = args[0]
 			} else if wd, err := os.Getwd(); err == nil {
 				name = s.UniverseAt(wd)
 			}
-			if name == "" {
-				if quiet {
-					return nil // an agent working outside any universe
+			var list []domain.Comment
+			if name != "" && !in.Active {
+				var err error
+				if list, err = s.WaitingComments(name); err != nil && !quiet {
+					return err
 				}
-				return fmt.Errorf("the current directory is in no universe of this multiverse: name one")
 			}
-			list, err := s.WaitingComments(name)
-			if err != nil {
-				if quiet {
-					return nil // a hook must never stop the agent from stopping
-				}
-				return err
+			if name == "" && !quiet {
+				return fmt.Errorf("the current directory is in no universe of this multiverse: name one")
 			}
 			if wantsJSON(cmd) {
 				return writeCompactJSON(cmd.OutOrStdout(), map[string]any{"universe": name, "comments": list})
 			}
-			if len(list) == 0 {
+			var parts []string
+			if len(msgs) > 0 {
+				parts = append(parts, app.MessagesPrompt(msgs))
+			}
+			if len(list) > 0 {
+				parts = append(parts, app.CommentsPrompt(name, list))
+			}
+			if len(parts) == 0 {
 				return nil
 			}
-			msg := app.CommentsPrompt(name, list)
+			msg := strings.Join(parts, "\n\n")
 			if hook == "claude" {
 				return json.NewEncoder(cmd.OutOrStdout()).Encode(map[string]string{"decision": "block", "reason": msg})
 			}
@@ -81,23 +98,25 @@ func (r runner) commentsWaitingCmd() *cobra.Command {
 	return cmd
 }
 
-// stopHookActive reads Claude Code's Stop-hook input: true when the agent is
-// already continuing because a stop hook told it to.
-func stopHookActive(in io.Reader) bool {
+// hookInput is what Claude Code passes a Stop hook on standard input: whether
+// the agent is already going on because a stop hook said so, and its session.
+type hookInput struct {
+	Active  bool   `json:"stop_hook_active"`
+	Session string `json:"session_id"`
+}
+
+func readHookInput(in io.Reader) hookInput {
+	var v hookInput
 	if f, ok := in.(*os.File); ok {
 		if info, err := f.Stat(); err != nil || info.Mode()&os.ModeCharDevice != 0 {
-			return false // a terminal: no hook input
+			return v // a terminal: no hook input
 		}
 	}
 	data, err := io.ReadAll(io.LimitReader(in, 1<<20))
-	if err != nil {
-		return false
+	if err == nil {
+		_ = json.Unmarshal(data, &v)
 	}
-	var v struct {
-		Active bool `json:"stop_hook_active"`
-	}
-	_ = json.Unmarshal(data, &v)
-	return v.Active
+	return v
 }
 
 // bridgeCmd chooses the program that reaches the agents running in terminals.
@@ -162,12 +181,12 @@ func (r runner) bindCmd() *cobra.Command {
 		Use:               "bind [universe]",
 		ValidArgsFunction: r.completeUniverse,
 		Short:             "Say, from an agent's own session, which universe it works in",
-		Long: "Run by a coding agent from its own terminal: the agent bridge tells which agent\n" +
-			"it is, and the universe (the one the current directory is in, when none is named)\n" +
-			"records it. The web view then lists it there as bound — certain, where an agent\n" +
-			"found only by its folder is a guess — and messages sent from the page reach it.\n" +
-			"An agent is bound to one universe at a time. Needs an agent bridge\n" +
-			"(`multiversectl agents bridge`).",
+		Long: "Run by a coding agent from its own session. Claude Code and Codex tell the commands\n" +
+			"they run which session they are; elsewhere the agent bridge (herdr) tells by the\n" +
+			"pane. The universe (the current directory's, when none is named) records it, and\n" +
+			"the web view lists it there as bound — certain, where an agent found only by its\n" +
+			"folder is a guess — shows its conversation and sends it messages. An agent is\n" +
+			"bound to one universe at a time.",
 		Example: "  multiversectl agents bind\n" +
 			"  multiversectl agents bind 3 --as \"tax column\"\n" +
 			"  multiversectl agents bind --off",
@@ -214,7 +233,7 @@ func (r runner) bindCmd() *cobra.Command {
 func (r runner) hookCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "hook",
-		Short: "How to make an agent pick up comments left for it, whenever it stops",
+		Short: "How to make an agent pick up messages and comments left for it, whenever it stops",
 		Long: "An agent reads the comments on its universe when it is told to. A stop hook tells\n" +
 			"it: each time it finishes a turn, the hook asks for the comments waiting in the\n" +
 			"universe its folder is in, and when there are some, the agent carries on with them.\n" +

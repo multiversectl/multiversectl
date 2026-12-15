@@ -290,7 +290,7 @@ func TestFindSaysWhichMultiverseWhenANameIsInTwo(t *testing.T) {
 func TestAgentsAndPrompt(t *testing.T) {
 	f := &fakeHerdr{results: map[string]any{
 		"agent.list": map[string]any{"agents": []any{
-			map[string]any{"pane_id": "w1:p1", "agent": "claude", "display_agent": "Claude Code", "agent_status": "idle", "foreground_cwd": "/m/acme/universes/3/api", "focused": true, "workspace_id": "w1", "tab_id": "w1:t1", "terminal_id": "x", "revision": 1},
+			map[string]any{"pane_id": "w1:p1", "agent": "claude", "display_agent": "Claude Code", "agent_status": "idle", "foreground_cwd": "/m/acme/universes/3/api", "focused": true, "agent_session": map[string]any{"agent": "claude", "kind": "id", "source": "hook", "value": "s1"}, "workspace_id": "w1", "tab_id": "w1:t1", "terminal_id": "x", "revision": 1},
 			map[string]any{"pane_id": "w1:p2", "agent": nil, "agent_status": "unknown", "cwd": "/tmp"},
 		}},
 		"agent.prompt": map[string]any{},
@@ -304,7 +304,7 @@ func TestAgentsAndPrompt(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &got); err != nil || len(got) != 1 {
 		t.Fatalf("agents: %s %v", out.String(), err)
 	}
-	if a := got[0]; a.ID != "w1:p1" || a.Tool != "Claude Code" || a.State != "idle" || a.Dir != "/m/acme/universes/3/api" || !a.Focused {
+	if a := got[0]; a.ID != "w1:p1" || a.Tool != "Claude Code" || a.State != "idle" || a.Dir != "/m/acme/universes/3/api" || !a.Focused || a.Session != "s1" {
 		t.Errorf("agent: %+v", a)
 	}
 	if err := p.Prompt(context.Background(), "w1:p1", strings.NewReader("  look at c1\n")); err != nil {

@@ -59,13 +59,13 @@ func TestOnlyAUniversesOwnAgentsAreReached(t *testing.T) {
 	if strings.Join(ids, ",") != "in,root" {
 		t.Fatalf("agents of universe 3: %v", ids)
 	}
-	if err := s.PromptAgent(context.Background(), "3", "out", "hello"); !errors.Is(err, domain.ErrNotFound) {
+	if _, err := s.PromptAgent(context.Background(), "3", "out", "hello"); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("an agent elsewhere: %v", err)
 	}
-	if err := s.PromptAgent(context.Background(), "3", "in", "  "); !errors.Is(err, domain.ErrInvalid) {
+	if _, err := s.PromptAgent(context.Background(), "3", "in", "  "); !errors.Is(err, domain.ErrInvalid) {
 		t.Errorf("an empty message: %v", err)
 	}
-	if err := s.PromptAgent(context.Background(), "3", "in", "hello"); err != nil || len(b.sent) != 1 || b.sent[0] != "in: hello" {
+	if q, err := s.PromptAgent(context.Background(), "3", "in", "hello"); err != nil || q || len(b.sent) != 1 || b.sent[0] != "in: hello" {
 		t.Errorf("sent %v, %v", b.sent, err)
 	}
 	if s.UniverseAt(dir) != "3" || s.UniverseAt(filepath.Join(dir, "deep")) != "3" || s.UniverseAt(s.Multiverse) != "" {
@@ -180,10 +180,10 @@ func TestABoundAgentIsTheUniversesWhereverItRuns(t *testing.T) {
 	if len(got) != 2 || got[0].ID != "far" || got[0].Bound == nil || got[1].ID != "in" || got[1].Bound != nil {
 		t.Fatalf("agents of universe 3: %+v", got)
 	}
-	if text, err := s.AgentScreen(ctx, "3", "far", 0); err != nil || text != "screen of far" {
-		t.Errorf("screen: %q %v", text, err)
+	if text, from, err := s.AgentScreen(ctx, "3", "far", 0); err != nil || text != "screen of far" || from != "terminal" {
+		t.Errorf("screen: %q %q %v", text, from, err)
 	}
-	if _, err := s.AgentScreen(ctx, "3", "out", 0); !errors.Is(err, domain.ErrNotFound) {
+	if _, _, err := s.AgentScreen(ctx, "3", "out", 0); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("the screen of an agent elsewhere: %v", err)
 	}
 	if err := s.UnbindAgent(ctx); err != nil || len(store.b["3"]) != 0 {
@@ -192,5 +192,109 @@ func TestABoundAgentIsTheUniversesWhereverItRuns(t *testing.T) {
 	b.self = "nobody"
 	if _, err := s.BindAgent(ctx, "3", ""); err == nil {
 		t.Error("bound an agent the bridge could not name")
+	}
+}
+
+// fakeSessions is the direct source: Claude Code and Codex sessions.
+type fakeSessions struct {
+	agents []Agent
+	self   Agent
+	sent   []string
+}
+
+func (f *fakeSessions) Agents(context.Context) ([]Agent, error) { return f.agents, nil }
+func (f *fakeSessions) Self(context.Context) (Agent, bool)      { return f.self, f.self.ID != "" }
+func (f *fakeSessions) Read(_ context.Context, id string, _ int) (string, error) {
+	return "transcript of " + id, nil
+}
+func (f *fakeSessions) Prompt(_ context.Context, id, text string) (bool, error) {
+	if !strings.HasPrefix(id, "codex:") {
+		return false, nil
+	}
+	f.sent = append(f.sent, id+": "+text)
+	return true, nil
+}
+
+// inboxStore keeps messages in memory beside the bindings.
+type inboxStore struct {
+	*bindingStore
+	msgs map[string][]Message
+}
+
+func (s *inboxStore) QueueMessage(id string, m Message) error {
+	s.msgs[id+"/"+m.Agent] = append(s.msgs[id+"/"+m.Agent], m)
+	return nil
+}
+func (s *inboxStore) TakeMessages(id, agent string) ([]Message, error) {
+	m := s.msgs[id+"/"+agent]
+	delete(s.msgs, id+"/"+agent)
+	return m, nil
+}
+
+// Without a terminal manager the agents are found from their tools' own
+// sessions: their conversation is read from the transcript, Codex takes a
+// message at once, and Claude Code's waits for its stop hook. With one, the
+// pane holding the same session is the same agent, and messages go through it.
+func TestAgentsDirectlyAndThroughTheBridge(t *testing.T) {
+	s, cs, dir := codeUniverse(t)
+	store := &inboxStore{bindingStore: &bindingStore{commentStore: cs, b: map[string][]Binding{}}, msgs: map[string][]Message{}}
+	s.Store = store
+	direct := &fakeSessions{agents: []Agent{
+		{ID: "claude:s1", Session: "s1", Tool: "claude", Dir: dir, State: "idle"},
+		{ID: "codex:t1", Session: "t1", Tool: "codex", Dir: dir},
+		{ID: "claude:far", Session: "far", Tool: "claude", Dir: "/elsewhere"},
+	}}
+	s.Sessions = direct
+	ctx := context.Background()
+
+	got, err := s.UniverseAgents(ctx, "3")
+	if err != nil || len(got) != 2 || got[0].ID != "claude:s1" || got[0].Via[0] != "direct" {
+		t.Fatalf("direct agents: %+v %v", got, err)
+	}
+	if text, from, err := s.AgentScreen(ctx, "3", "claude:s1", 0); err != nil || text != "transcript of claude:s1" || from != "conversation" {
+		t.Errorf("read: %q %q %v", text, from, err)
+	}
+	if q, err := s.PromptAgent(ctx, "3", "codex:t1", "go on"); err != nil || q || len(direct.sent) != 1 {
+		t.Errorf("codex: queued=%v %v %v", q, direct.sent, err)
+	}
+	if q, err := s.PromptAgent(ctx, "3", "claude:s1", "look at c1"); err != nil || !q {
+		t.Errorf("claude without a bridge: queued=%v %v", q, err)
+	}
+	if ms, err := s.TakeMessages("claude:s1"); err != nil || len(ms) != 1 || ms[0].Text != "look at c1" {
+		t.Errorf("taken: %+v %v", ms, err)
+	}
+	if ms, _ := s.TakeMessages("claude:s1"); len(ms) != 0 {
+		t.Errorf("taken twice: %+v", ms)
+	}
+	if !strings.Contains(MessagesPrompt([]Message{{Text: "look at c1"}}), "look at c1") {
+		t.Error("the message is not in what the agent is told")
+	}
+
+	b := &fakeBridge{agents: []Agent{
+		{ID: "w1:p1", Tool: "Claude Code", Dir: dir, State: "working", Session: "s1", Focused: true},
+		{ID: "w1:p2", Tool: "opencode", Dir: dir},
+	}}
+	s.Agents = b
+	got, err = s.UniverseAgents(ctx, "3")
+	if err != nil || len(got) != 3 {
+		t.Fatalf("both: %+v %v", got, err)
+	}
+	if a := got[0]; a.ID != "claude:s1" || a.Pane != "w1:p1" || a.State != "working" || !a.Focused || len(a.Via) != 2 {
+		t.Errorf("one agent seen by both: %+v", a)
+	}
+	if a := got[2]; a.ID != "w1:p2" || a.Pane != "w1:p2" || a.Via[0] != "bridge" {
+		t.Errorf("seen by the bridge only: %+v", a)
+	}
+	if q, err := s.PromptAgent(ctx, "3", "claude:s1", "now"); err != nil || q || len(b.sent) != 1 || b.sent[0] != "w1:p1: now" {
+		t.Errorf("through the pane: queued=%v %v %v", q, b.sent, err)
+	}
+	if text, from, _ := s.AgentScreen(ctx, "3", "w1:p2", 0); text != "screen of w1:p2" || from != "terminal" {
+		t.Errorf("a bridge-only agent's screen: %q %q", text, from)
+	}
+
+	// The environment names the agent before the bridge does.
+	direct.self = direct.agents[0]
+	if a, err := s.BindAgent(ctx, "3", "tax"); err != nil || a.ID != "claude:s1" {
+		t.Errorf("bound %+v %v", a, err)
 	}
 }

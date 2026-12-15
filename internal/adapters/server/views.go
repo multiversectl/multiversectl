@@ -607,6 +607,11 @@ type agentView struct {
 	Bound   bool   `json:"bound,omitempty"`
 	As      string `json:"as,omitempty"`
 	BoundAt string `json:"boundAt,omitempty"`
+	// Via is who sees it: "direct" (its tool's own sessions), "bridge", or
+	// both; Delivery when a message reaches it: "now", or "stop" (at its next
+	// stop, through its stop hook).
+	Via      []string `json:"via,omitempty"`
+	Delivery string   `json:"delivery,omitempty"`
 }
 
 // agentsView is a universe's agents, and the bridge that found them ("" for

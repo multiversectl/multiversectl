@@ -401,16 +401,21 @@ func (s *Store) SaveComment(id string, c domain.Comment) error {
 // id made safe for a file name.
 const agentsDir = "agents"
 
-func (s *Store) bindingPath(id, agent string) string {
+// agentFile is an agent's id made safe for a file name; the hash keeps two ids
+// that read alike once made safe ("w1:p1", "w1_p1") apart.
+func agentFile(agent string) string {
 	safe := strings.Map(func(r rune) rune {
 		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r == '_' {
 			return r
 		}
 		return '_'
 	}, agent)
-	// The hash keeps two ids that read alike once made safe ("w1:p1", "w1_p1") apart.
 	sum := sha256.Sum256([]byte(agent))
-	return filepath.Join(s.ownPath(id), agentsDir, fmt.Sprintf("%s-%x.json", safe, sum[:4]))
+	return fmt.Sprintf("%s-%x", safe, sum[:4])
+}
+
+func (s *Store) bindingPath(id, agent string) string {
+	return filepath.Join(s.ownPath(id), agentsDir, agentFile(agent)+".json")
 }
 
 // Bindings are the agents that said they work in the universe.
@@ -458,4 +463,51 @@ func (s *Store) DeleteBinding(id, agent string) error {
 		return nil
 	}
 	return err
+}
+
+// The inbox: messages for an agent that cannot be reached at once, a file each
+// under .multiverse/inbox/<agent>, taken (read and removed) by its stop hook.
+const inboxDir = "inbox"
+
+func (s *Store) QueueMessage(id string, m app.Message) error {
+	data, err := json.Marshal(m)
+	if err != nil {
+		return err
+	}
+	dir := filepath.Join(s.ownPath(id), inboxDir, agentFile(m.Agent))
+	if err := s.makeOwnDir(id, filepath.Dir(dir)); err != nil {
+		return err
+	}
+	if err := os.Mkdir(dir, 0o755); err != nil && !errors.Is(err, fs.ErrExist) {
+		return err
+	}
+	return writeAtomic(filepath.Join(dir, fmt.Sprintf("%020d.json", m.At.UnixNano())), data)
+}
+
+func (s *Store) TakeMessages(id, agent string) ([]app.Message, error) {
+	dir := filepath.Join(s.ownPath(id), inboxDir, agentFile(agent))
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var out []app.Message
+	for _, e := range entries { // in time order: the names are the times
+		path := filepath.Join(dir, e.Name())
+		data, err := os.ReadFile(path)
+		if err != nil {
+			continue
+		}
+		// Whoever removes it takes it: two hooks at once never both deliver it.
+		if os.Remove(path) != nil {
+			continue
+		}
+		var m app.Message
+		if json.Unmarshal(data, &m) == nil && m.Text != "" {
+			out = append(out, m)
+		}
+	}
+	return out, nil
 }

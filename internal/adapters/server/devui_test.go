@@ -52,14 +52,14 @@ func (d demo) Agents(_ context.Context, _, universe string) (agentsView, error) 
 		return agentsView{Bridge: "multiversectl-herdr", Agents: []agentView{}}, nil
 	}
 	return agentsView{Bridge: "multiversectl-herdr", Agents: []agentView{
-		{ID: "w2:p1", Tool: "claude", Name: "tax column", State: "idle", Dir: "/demo/universes/3/api", Focused: true, Bound: true, As: "keeping the tax column", BoundAt: time.Now().Add(-40 * time.Minute).UTC().Format(time.RFC3339)},
-		{ID: "w2:p3", Tool: "codex", State: "working", Dir: "/demo/universes/3/ui"},
+		{ID: "claude:8f3c2a1e", Tool: "claude", Name: "tax column", State: "idle", Dir: "/demo/universes/3/api", Bound: true, As: "keeping the tax column", BoundAt: time.Now().Add(-40 * time.Minute).UTC().Format(time.RFC3339), Via: []string{"direct"}, Delivery: "stop"},
+		{ID: "codex:01a2b3c4", Tool: "codex", State: "working", Dir: "/demo/universes/3/ui", Focused: true, Via: []string{"direct", "bridge"}, Delivery: "now"},
 	}}, nil
 }
 
-func (d demo) AgentScreen(_ context.Context, _, _, id string, _ int) (string, error) {
-	if id == "w2:p3" {
-		return "› Make the invoice list show the tax column\n\n• Reading ui/src/invoices/list.tsx\n• Editing ui/src/invoices/list.tsx (+18 -4)\n\n  Working (1m 12s • esc to interrupt)\n", nil
+func (d demo) AgentScreen(_ context.Context, _, _, id string, _ int) (string, string, error) {
+	if id == "codex:01a2b3c4" {
+		return "› Make the invoice list show the tax column\n\n• Reading ui/src/invoices/list.tsx\n• Editing ui/src/invoices/list.tsx (+18 -4)\n\n  Working (1m 12s • esc to interrupt)\n", "terminal", nil
 	}
 	return `> Add a tax column to invoices, kept apart from the net amount.
 
@@ -82,12 +82,12 @@ func (d demo) AgentScreen(_ context.Context, _, _, id string, _ int) (string, er
 
   Bash(multiversectl universe comments reply 3 c1 --by claude "…")
   ⎿  replied to c1
-`, nil
+`, "conversation", nil
 }
 
-func (d demo) PromptAgent(_ context.Context, r promptRequest) error {
+func (d demo) PromptAgent(_ context.Context, r promptRequest) (bool, error) {
 	fmt.Printf("prompt %s %s: waiting=%v comments=%v %q\n", r.Universe, r.ID, r.Waiting, r.Comments, r.Text)
-	return nil
+	return strings.HasPrefix(r.ID, "claude:"), nil
 }
 
 func (d demo) FleetStats(_ context.Context, _ string) (fleetStatsView, error) {

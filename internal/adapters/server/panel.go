@@ -369,11 +369,12 @@ func (s *Server) agents(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "multiverse, universe and the agent's id are required")
 		return
 	}
-	if err := s.b.PromptAgent(ctx, req); err != nil {
+	queued, err := s.b.PromptAgent(ctx, req)
+	if err != nil {
 		failErr(w, err)
 		return
 	}
-	reply(w, map[string]any{"sent": true})
+	reply(w, map[string]any{"sent": true, "queued": queued})
 }
 
 // agentScreen is what one of a universe's agents shows in its terminal lately:
@@ -393,12 +394,12 @@ func (s *Server) agentScreen(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	lines, _ := strconv.Atoi(q.Get("lines"))
-	text, err := s.b.AgentScreen(ctx, q.Get("multiverse"), q.Get("universe"), q.Get("id"), lines)
+	text, from, err := s.b.AgentScreen(ctx, q.Get("multiverse"), q.Get("universe"), q.Get("id"), lines)
 	if err != nil {
 		failErr(w, err)
 		return
 	}
-	reply(w, map[string]any{"text": text})
+	reply(w, map[string]any{"text": text, "from": from})
 }
 
 // settings reads (GET) or changes (POST) the machine's settings.

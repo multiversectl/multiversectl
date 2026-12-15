@@ -84,9 +84,11 @@ type Backend interface {
 	Comments(ctx context.Context, multiverse, universe string) ([]commentView, error)
 	Comment(ctx context.Context, r commentRequest) ([]commentView, error)
 	Agents(ctx context.Context, multiverse, universe string) (agentsView, error)
-	PromptAgent(ctx context.Context, r promptRequest) error
-	// AgentScreen is the recent text of one of a universe's agents' terminal.
-	AgentScreen(ctx context.Context, multiverse, universe, id string, lines int) (string, error)
+	// PromptAgent says queued when the message waits for the agent's stop hook.
+	PromptAgent(ctx context.Context, r promptRequest) (queued bool, err error)
+	// AgentScreen is one of a universe's agents' conversation lately: from its
+	// transcript ("conversation") or its terminal ("terminal").
+	AgentScreen(ctx context.Context, multiverse, universe, id string, lines int) (text, from string, err error)
 	Settings() settingsView
 	SetSettings(v settingsView) (settingsView, error)
 	Logs(ctx context.Context, multiverse, universe, appKey, service string, tail int, follow bool, w io.Writer) error
@@ -545,18 +547,14 @@ func (s Services) Agents(ctx context.Context, multiverse, universe string) (agen
 		return v, err
 	}
 	v.Bridge, _ = svc.AgentBridgeOf()
-	if v.Bridge == "" {
-		return v, nil
-	}
 	list, err := svc.UniverseAgents(ctx, universe)
 	if err != nil {
-		// The bridge could not answer (its terminal manager is not running): say
-		// so on the page rather than failing it.
+		// A source could not answer (the terminal manager is not running): say
+		// so on the page, beside what the other found, rather than failing it.
 		v.Error = err.Error()
-		return v, nil
 	}
 	for _, a := range list {
-		av := agentView{ID: a.ID, Name: a.Name, Tool: a.Tool, State: a.State, Dir: a.Dir, Focused: a.Focused}
+		av := agentView{ID: a.ID, Name: a.Name, Tool: a.Tool, State: a.State, Dir: a.Dir, Focused: a.Focused, Via: a.Via, Delivery: delivery(a)}
 		if a.Bound != nil {
 			av.Bound, av.As, av.BoundAt = true, a.Bound.As, a.Bound.At.Format(time.RFC3339)
 		}
@@ -565,18 +563,28 @@ func (s Services) Agents(ctx context.Context, multiverse, universe string) (agen
 	return v, nil
 }
 
-func (s Services) AgentScreen(ctx context.Context, multiverse, universe, id string, lines int) (string, error) {
+// delivery says when a message reaches the agent: "now" through the bridge or
+// a tool that takes one in (Codex), "stop" when it waits for the agent's stop
+// hook (Claude Code on its own).
+func delivery(a app.Agent) string {
+	if a.Pane != "" || strings.HasPrefix(a.ID, "codex:") {
+		return "now"
+	}
+	return "stop"
+}
+
+func (s Services) AgentScreen(ctx context.Context, multiverse, universe, id string, lines int) (string, string, error) {
 	svc, err := s.service(multiverse)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	return svc.AgentScreen(ctx, universe, id, lines)
 }
 
-func (s Services) PromptAgent(ctx context.Context, r promptRequest) error {
+func (s Services) PromptAgent(ctx context.Context, r promptRequest) (bool, error) {
 	svc, err := s.service(r.Multiverse)
 	if err != nil {
-		return err
+		return false, err
 	}
 	text := r.Text
 	if r.Waiting || len(r.Comments) > 0 {
@@ -588,10 +596,10 @@ func (s Services) PromptAgent(ctx context.Context, r promptRequest) error {
 			cs = slices.DeleteFunc(cs, func(c domain.Comment) bool { return !slices.Contains(r.Comments, c.ID) })
 		}
 		if err != nil {
-			return err
+			return false, err
 		}
 		if len(cs) == 0 {
-			return domain.Invalid("no comment is waiting for an answer")
+			return false, domain.Invalid("no comment is waiting for an answer")
 		}
 		text = app.CommentsPrompt(r.Universe, cs)
 		if t := strings.TrimSpace(r.Text); t != "" {

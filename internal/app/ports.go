@@ -919,9 +919,51 @@ type Agent struct {
 	Dir string `json:"dir"`
 	// Focused is the one the person is looking at.
 	Focused bool `json:"focused,omitempty"`
+	// Session is the tool's own id for the conversation (Claude Code's
+	// session, Codex's thread), when known: how one agent seen by both the
+	// bridge and AgentSessions is known to be one.
+	Session string `json:"session,omitempty"`
+	// Pane is the bridge's id for an agent AgentSessions found too: messages
+	// go through the bridge, which types them in at once.
+	Pane string `json:"pane,omitempty"`
+	// Via says who sees it: "bridge", "direct", or both.
+	Via []string `json:"via,omitempty"`
 	// Bound is set when the agent said it works in the universe (see
 	// BindAgent); the bridge never sets it.
 	Bound *Binding `json:"bound,omitempty"`
+}
+
+// AgentSessions reaches the coding agents directly, through what each tool
+// keeps on the machine — Claude Code's and Codex's sessions and transcripts —
+// with no terminal manager in between. Its ids are "<tool>:<session>".
+type AgentSessions interface {
+	// Agents are the sessions running now.
+	Agents(ctx context.Context) ([]Agent, error)
+	// Self is the agent this process was started by, read from the
+	// environment the tool gives the commands it runs; false when none.
+	Self(ctx context.Context) (Agent, bool)
+	// Read is the conversation, as text, its last lines lines.
+	Read(ctx context.Context, id string, lines int) (string, error)
+	// Prompt hands the agent a message now when its tool allows it, and says
+	// false when the tool offers no way in: the message must wait for the
+	// agent to look (see AgentInbox).
+	Prompt(ctx context.Context, id, text string) (bool, error)
+}
+
+// AgentInbox holds the messages for agents that cannot be reached at once, a
+// file each under the universe, until the agent takes them (its stop hook
+// does). The state store is one.
+type AgentInbox interface {
+	QueueMessage(universe string, m Message) error
+	// TakeMessages returns the agent's messages in the universe and removes them.
+	TakeMessages(universe, agent string) ([]Message, error)
+}
+
+// Message is a message waiting for an agent.
+type Message struct {
+	Agent string    `json:"agent"`
+	Text  string    `json:"text"`
+	At    time.Time `json:"at"`
 }
 
 // Binding is an agent's word that it works in a universe: certain where its

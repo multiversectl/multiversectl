@@ -19,6 +19,10 @@ type Agent struct {
 	State   string `json:"state,omitempty"`
 	Dir     string `json:"dir"`
 	Focused bool   `json:"focused,omitempty"`
+	// Session is the agent's own id for its conversation (Claude Code's
+	// session, Codex's thread), as herdr learned it: how multiversectl knows
+	// the pane holds the session it reads directly.
+	Session string `json:"session,omitempty"`
 }
 
 // Agents lists the coding agents herdr has recognised in its panes — Claude
@@ -43,7 +47,7 @@ func (p Plugin) Agents(_ context.Context) ([]Agent, error) {
 			continue // a pane herdr watches, with no agent in it
 		}
 		focused, _ := rec["focused"].(bool)
-		out = append(out, Agent{ID: id, Name: str(rec, "name"), Tool: tool, State: status(rec["agent_status"]), Dir: Cwd(rec), Focused: focused})
+		out = append(out, Agent{ID: id, Name: str(rec, "name"), Tool: tool, State: status(rec["agent_status"]), Dir: Cwd(rec), Focused: focused, Session: session(rec)})
 	}
 	return out, nil
 }
@@ -84,7 +88,7 @@ func (p Plugin) Self(_ context.Context) (Agent, error) {
 	if raw, err := c.Call("agent.get", map[string]any{"target": pane}); err == nil {
 		if recs := Records(raw, "agent_status"); len(recs) > 0 {
 			rec := recs[0]
-			a.Name, a.Tool, a.State, a.Dir = str(rec, "name"), str(rec, "display_agent", "agent"), status(rec["agent_status"]), Cwd(rec)
+			a.Name, a.Tool, a.State, a.Dir, a.Session = str(rec, "name"), str(rec, "display_agent", "agent"), status(rec["agent_status"]), Cwd(rec), session(rec)
 		}
 	}
 	if a.Dir == "" {
@@ -132,6 +136,15 @@ func (p Plugin) WriteAgents(ctx context.Context) error {
 		return err
 	}
 	return json.NewEncoder(p.Out).Encode(list)
+}
+
+// session is the agent's session id herdr reports, when it is an id.
+func session(rec map[string]any) string {
+	if s, ok := rec["agent_session"].(map[string]any); ok && s["kind"] == "id" {
+		v, _ := s["value"].(string)
+		return v
+	}
+	return ""
 }
 
 func str(rec map[string]any, keys ...string) string {

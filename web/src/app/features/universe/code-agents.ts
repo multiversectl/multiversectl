@@ -4,7 +4,8 @@ import { AgentsView } from '../../core/models';
 import { UniverseStore } from './universe.store';
 
 /**
- * The coding agents working in a universe, as the agent bridge sees them, and
+ * The coding agents working in a universe — found from Claude Code's and Codex's
+ * own sessions, and through the agent bridge (herdr) when there is one — and
  * the way to send one a message. Read when the code tab opens and whenever the
  * agents panel does: asking means asking a terminal manager, so not on a timer.
  */
@@ -42,13 +43,12 @@ export class CodeAgents {
   }
 
   /** The recent text of an agent's terminal: its side of the conversation. */
-  async screen(id: string, lines = 400): Promise<string> {
-    const r = await this.api.get<{ text: string }>('universe/agents/screen', { ...this.store.query(), id, lines: String(lines) });
-    return r.text;
+  screen(id: string, lines = 400): Promise<{ text: string; from: 'conversation' | 'terminal' }> {
+    return this.api.get('universe/agents/screen', { ...this.store.query(), id, lines: String(lines) });
   }
 
   /** Sends text, or the comments waiting (with the text before them, if any). */
-  send(id: string, text: string, waiting = false): Promise<unknown> {
+  send(id: string, text: string, waiting = false): Promise<{ sent: boolean; queued?: boolean }> {
     return this.api.post('universe/agents', { ...this.store.query(), id, text, waiting });
   }
 }

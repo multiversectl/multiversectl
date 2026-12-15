@@ -42,6 +42,8 @@ type Deps struct {
 	Locks Locks
 	// Agents reaches the agents running on the machine; nil when nothing is wired.
 	Agents AgentBridge
+	// Sessions reaches Claude Code and Codex directly; nil when nothing is wired.
+	Sessions AgentSessions
 	// Verbosity is how much of what is being done to say: 1 the steps, 3 the
 	// detail behind them. The commands run are the adapters' to say, from 2.
 	Verbosity int

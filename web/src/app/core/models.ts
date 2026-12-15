@@ -144,6 +144,10 @@ export interface AgentView {
   /** What it said it is doing here. */
   as?: string;
   boundAt?: string;
+  /** Who sees it: 'direct' (its own tool's sessions on this machine), 'bridge' (herdr), or both. */
+  via?: string[];
+  /** When a message reaches it: 'now', or 'stop' (Claude Code without herdr: at its next stop, through its hook). */
+  delivery?: 'now' | 'stop';
 }
 
 export interface AgentsView {

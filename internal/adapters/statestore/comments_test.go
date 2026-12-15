@@ -73,3 +73,27 @@ func TestBindingsAreKeptPerAgent(t *testing.T) {
 		t.Errorf("after delete: %+v", bs)
 	}
 }
+
+// A message waits in the universe, in the order sent, until it is taken once.
+func TestMessagesWaitUntilTaken(t *testing.T) {
+	s := saved(t, t.TempDir(), "3")
+	at := time.Date(2026, 12, 16, 9, 0, 0, 0, time.UTC)
+	for i, text := range []string{"first", "second"} {
+		if err := s.QueueMessage("3", app.Message{Agent: "claude:s1", Text: text, At: at.Add(time.Duration(i) * time.Second)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.QueueMessage("3", app.Message{Agent: "codex:t1", Text: "other", At: at}); err != nil {
+		t.Fatal(err)
+	}
+	ms, err := s.TakeMessages("3", "claude:s1")
+	if err != nil || len(ms) != 2 || ms[0].Text != "first" || ms[1].Text != "second" {
+		t.Fatalf("taken %+v %v", ms, err)
+	}
+	if ms, _ := s.TakeMessages("3", "claude:s1"); len(ms) != 0 {
+		t.Errorf("taken twice: %+v", ms)
+	}
+	if ms, _ := s.TakeMessages("3", "codex:t1"); len(ms) != 1 {
+		t.Errorf("another agent's: %+v", ms)
+	}
+}

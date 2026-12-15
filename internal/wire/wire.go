@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"github.com/multiversectl/multiversectl/internal/adapters/agentbridge"
+	"github.com/multiversectl/multiversectl/internal/adapters/agentlocal"
 	"io"
 	"os"
 	"path/filepath"
@@ -100,6 +101,7 @@ func (m Machine) Deps(out app.Output, root string, cfg app.ConfigStore) app.Deps
 		Updates:   updates,
 		Hosts:     []app.RepoHost{githost.New(), gitlabhost.New()},
 		Locks:     lockfile.New(),
+		Sessions:  agentlocal.New(),
 		Agents: agentbridge.New(func() string {
 			if cfg == nil {
 				return ""
