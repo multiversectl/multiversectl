@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -22,7 +23,7 @@ func (r runner) commentsCmd() *cobra.Command {
 		Short:             "Comments on a universe's code: read them, reply, resolve",
 		Long: "The comments left on the code of a universe, most often by the user reading the\n" +
 			"change in the web view: each is about a file, or some lines of one, and asks for\n" +
-			"something. Only the open ones are listed unless --all. Do what a comment asks,\n" +
+			"something; a general one is about no file, a task for the universe. Only the open ones are listed unless --all. Do what a comment asks,\n" +
 			"then answer it with `reply` (--resolve to settle it at the same time); resolve\n" +
 			"without a reply only when there is nothing to say. Lines are counted in the file\n" +
 			"as it was when the comment was made, and the quoted text says which they were\n" +
@@ -31,6 +32,7 @@ func (r runner) commentsCmd() *cobra.Command {
 		Example: "  multiversectl universe comments 3\n" +
 			"  multiversectl universe comments 3 --repo api --json\n" +
 			"  multiversectl universe comments add 3 api internal/auth.go:40-52 \"check the expiry here\"\n" +
+			"  multiversectl universe comments add 3 \"add a CHANGELOG entry for this\"\n" +
 			"  multiversectl universe comments reply 3 c2 --by claude --resolve \"done: expiry checked in Verify\"\n" +
 			"  multiversectl universe comments resolve 3 c2\n" +
 			"  multiversectl universe comments resolve 3 c2 --reopen",
@@ -63,29 +65,41 @@ func (r runner) commentsCmd() *cobra.Command {
 func (r runner) commentsAddCmd() *cobra.Command {
 	var by string
 	cmd := &cobra.Command{
-		Use:               "add <universe> <repo> <path[:line[-line]]> <text>",
+		Use:               "add <universe> [<repo> <path[:line[-line]]>] <text>",
 		ValidArgsFunction: r.completeUniverse,
-		Short:             "Comment on a file of a universe, or on some of its lines",
+		Short:             "Comment on a file of a universe, some of its lines, or the universe as a whole",
 		Example: "  multiversectl universe comments add 3 api README.md \"say how to run it\"\n" +
-			"  multiversectl universe comments add 3 api internal/auth.go:40-52 --by claude \"is this still used?\"",
-		Args: cobra.MinimumNArgs(4),
+			"  multiversectl universe comments add 3 api internal/auth.go:40-52 --by claude \"is this still used?\"\n" +
+			"  multiversectl universe comments add 3 \"bump the version and write the release notes\"",
+		Args: func(_ *cobra.Command, args []string) error {
+			if len(args) == 2 || len(args) >= 4 {
+				return nil
+			}
+			return fmt.Errorf("give a universe and a text, or a universe, a repository, a path and a text")
+		},
 	}
 	cmd.Flags().StringVar(&by, "by", "", "who is saying it")
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
 		return r.withService(func(ctx context.Context, s *app.Service) error {
-			p, start, end, err := domain.ParseWhere(args[2])
+			in := app.NewComment{By: by}
+			rest := args[1:]
+			if len(args) >= 4 {
+				p, start, end, err := domain.ParseWhere(args[2])
+				if err != nil {
+					return err
+				}
+				in.Repo, in.Path, in.Start, in.End, rest = args[1], p, start, end, args[3:]
+			}
+			text, err := noteText(cmd, rest)
 			if err != nil {
 				return err
 			}
-			text, err := noteText(cmd, args[3:])
+			in.Text = text
+			c, err := s.AddComment(ctx, args[0], in)
 			if err != nil {
 				return err
 			}
-			c, err := s.AddComment(ctx, args[0], app.NewComment{Repo: args[1], Path: p, Start: start, End: end, Text: text, By: by})
-			if err != nil {
-				return err
-			}
-			r.out.OK("universe %s: %s on %s %s", args[0], c.ID, c.Repo, c.Where())
+			r.out.OK("universe %s: %s on %s", args[0], c.ID, c.Place())
 			return nil
 		})(cmd, args)
 	}
@@ -182,7 +196,7 @@ func commentLines(list []domain.Comment) string {
 		if c.Resolved {
 			state = "resolved"
 		}
-		head := c.ID + "  " + c.Repo + "/" + c.Where() + "  " + state + "  " + c.At.Local().Format("2006-01-02 15:04")
+		head := c.ID + "  " + c.Place() + "  " + state + "  " + c.At.Local().Format("2006-01-02 15:04")
 		if c.By != "" {
 			head += "  " + c.By
 		}

@@ -23,6 +23,9 @@ import (
 // Backend is what the server reads. It is read-only by construction: there is
 // no method here that changes a catalog, a multiverse or a universe.
 type Backend interface {
+	// CheckoutDir is the folder a universe's repository is checked out in: where
+	// a language server for its files runs.
+	CheckoutDir(ctx context.Context, multiverse, universe, repo string) (string, error)
 	Status(ctx context.Context, fetch bool) (app.StatusReport, error)
 	// Catalog is the tree; observe is told, while it is read, which repository
 	// is being fetched and how that went. It may be nil.
@@ -554,9 +557,13 @@ func (s Services) Agents(ctx context.Context, multiverse, universe string) (agen
 		v.Error = err.Error()
 	}
 	for _, a := range list {
-		av := agentView{ID: a.ID, Name: a.Name, Tool: a.Tool, State: a.State, Dir: a.Dir, Focused: a.Focused, Via: a.Via, Delivery: delivery(a)}
+		av := agentView{ID: a.ID, Name: a.Name, Tool: a.Tool, State: a.State, Dir: a.Dir, Focused: a.Focused, Via: a.Via, Delivery: map[bool]string{true: "now", false: "stop"}[svc.Reachable(a)]}
 		if a.Bound != nil {
 			av.Bound, av.As, av.BoundAt = true, a.Bound.As, a.Bound.At.Format(time.RFC3339)
+		}
+		ms, _ := svc.QueuedMessages(universe, a.ID)
+		for _, m := range ms {
+			av.Queued = append(av.Queued, queuedView{ID: m.ID, Text: m.Text, At: m.At.Format(time.RFC3339)})
 		}
 		v.Agents = append(v.Agents, av)
 	}
@@ -566,12 +573,6 @@ func (s Services) Agents(ctx context.Context, multiverse, universe string) (agen
 // delivery says when a message reaches the agent: "now" through the bridge or
 // a tool that takes one in (Codex), "stop" when it waits for the agent's stop
 // hook (Claude Code on its own).
-func delivery(a app.Agent) string {
-	if a.Pane != "" || strings.HasPrefix(a.ID, "codex:") {
-		return "now"
-	}
-	return "stop"
-}
 
 func (s Services) AgentScreen(ctx context.Context, multiverse, universe, id string, limit int) (app.Screen, error) {
 	svc, err := s.service(multiverse)
@@ -585,6 +586,16 @@ func (s Services) PromptAgent(ctx context.Context, r promptRequest) (bool, error
 	svc, err := s.service(r.Multiverse)
 	if err != nil {
 		return false, err
+	}
+	switch r.Action {
+	case "unqueue":
+		return false, svc.UnqueueMessage(r.Universe, r.ID, r.Message)
+	case "flush":
+		_, err := svc.FlushMessages(ctx, r.Universe, r.ID)
+		return false, err
+	case "":
+	default:
+		return false, domain.Invalid("unknown action %q: unqueue or flush", r.Action)
 	}
 	text := r.Text
 	if r.Waiting || len(r.Comments) > 0 {
@@ -1264,4 +1275,12 @@ func (s Services) Branches(ctx context.Context, multiverse string) ([]branchView
 		out[i] = branchView{Name: b.Name, Repos: b.Repos}
 	}
 	return out, nil
+}
+
+func (s Services) CheckoutDir(_ context.Context, multiverse, universe, repo string) (string, error) {
+	svc, err := s.service(multiverse)
+	if err != nil {
+		return "", err
+	}
+	return svc.CheckoutDir(universe, repo)
 }

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/multiversectl/multiversectl/internal/app"
 	"github.com/multiversectl/multiversectl/internal/domain"
@@ -367,6 +368,10 @@ func (s *Server) agents(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.Multiverse == "" || req.Universe == "" || req.ID == "" {
 		fail(w, http.StatusBadRequest, "multiverse, universe and the agent's id are required")
+		return
+	}
+	if req.Action == "" && strings.TrimSpace(req.Text) == "" && !req.Waiting && len(req.Comments) == 0 {
+		fail(w, http.StatusBadRequest, "a message for an agent is required")
 		return
 	}
 	queued, err := s.b.PromptAgent(ctx, req)

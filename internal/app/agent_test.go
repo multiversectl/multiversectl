@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -222,7 +223,18 @@ type inboxStore struct {
 }
 
 func (s *inboxStore) QueueMessage(id string, m Message) error {
+	if m.ID == "" {
+		m.ID = fmt.Sprint(len(s.msgs[id+"/"+m.Agent]) + 1)
+	}
 	s.msgs[id+"/"+m.Agent] = append(s.msgs[id+"/"+m.Agent], m)
+	return nil
+}
+func (s *inboxStore) Messages(id, agent string) ([]Message, error) {
+	return s.msgs[id+"/"+agent], nil
+}
+func (s *inboxStore) DropMessage(id, agent, msg string) error {
+	k := id + "/" + agent
+	s.msgs[k] = slices.DeleteFunc(s.msgs[k], func(m Message) bool { return m.ID == msg })
 	return nil
 }
 func (s *inboxStore) TakeMessages(id, agent string) ([]Message, error) {
@@ -285,8 +297,25 @@ func TestAgentsDirectlyAndThroughTheBridge(t *testing.T) {
 	if a := got[2]; a.ID != "w1:p2" || a.Pane != "w1:p2" || a.Via[0] != "bridge" {
 		t.Errorf("seen by the bridge only: %+v", a)
 	}
-	if q, err := s.PromptAgent(ctx, "3", "claude:s1", "now"); err != nil || q || len(b.sent) != 1 || b.sent[0] != "w1:p1: now" {
-		t.Errorf("through the pane: queued=%v %v %v", q, b.sent, err)
+	// Working, it gets nothing mid-turn: messages wait, and go together.
+	for _, text := range []string{"first", "second", "third"} {
+		if q, err := s.PromptAgent(ctx, "3", "claude:s1", text); err != nil || !q || len(b.sent) != 0 {
+			t.Fatalf("a working agent: queued=%v %v %v", q, b.sent, err)
+		}
+	}
+	if queued, _ := s.QueuedMessages("3", "claude:s1"); len(queued) != 3 || queued[1].Text != "second" {
+		t.Fatalf("queued: %+v", queued)
+	}
+	if err := s.UnqueueMessage("3", "claude:s1", "2"); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := s.FlushMessages(ctx, "3", "claude:s1"); err != nil || n != 2 || len(b.sent) != 1 ||
+		!strings.Contains(b.sent[0], "2 messages") || !strings.Contains(b.sent[0], "\n- first\n- third") {
+		t.Errorf("flushed: %d %v %v", n, b.sent, err)
+	}
+	b.agents[0].State = "idle"
+	if q, err := s.PromptAgent(ctx, "3", "claude:s1", "now"); err != nil || q || len(b.sent) != 2 || b.sent[1] != "w1:p1: now" {
+		t.Errorf("through the pane, idle: queued=%v %v %v", q, b.sent, err)
 	}
 	if sc, _ := s.AgentScreen(ctx, "3", "w1:p2", 0); sc.Text != "screen of w1:p2" || sc.From != "terminal" {
 		t.Errorf("a bridge-only agent's screen: %+v", sc)

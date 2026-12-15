@@ -104,10 +104,24 @@ func TestACommentNeedsARepositoryOfTheUniverseAndAFileInIt(t *testing.T) {
 		{Repo: "api", Path: "auth.go", Text: "  "},
 		{Repo: "api", Path: "auth.go", Start: 4, End: 2, Text: "x"},
 		{Repo: "api", Path: "auth.go", Side: "left", Text: "x"},
+		{Start: 3, Text: "lines, but of no file"},
+		{Repo: "api", Text: "a repository, but no file"},
 	} {
 		if _, err := s.AddComment(ctx, "3", in); err == nil {
 			t.Errorf("%+v was taken", in)
 		}
+	}
+}
+
+// A comment on no file is a task for the universe: the agent is told it as such.
+func TestAGeneralCommentIsAboutTheUniverse(t *testing.T) {
+	s, _, _ := codeUniverse(t)
+	c, err := s.AddComment(context.Background(), "3", NewComment{Text: "write the release notes", By: "user"})
+	if err != nil || !c.General() || c.Place() != "the universe" {
+		t.Fatalf("general: %+v %v", c, err)
+	}
+	if p := CommentsPrompt("3", []domain.Comment{c}); !strings.Contains(p, c.ID+" on the universe:\n  write the release notes") {
+		t.Errorf("prompt: %s", p)
 	}
 }
 

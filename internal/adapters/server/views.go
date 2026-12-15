@@ -612,6 +612,15 @@ type agentView struct {
 	// stop, through its stop hook).
 	Via      []string `json:"via,omitempty"`
 	Delivery string   `json:"delivery,omitempty"`
+	// Queued are the messages waiting for it, oldest first.
+	Queued []queuedView `json:"queued,omitempty"`
+}
+
+// queuedView is a message waiting for an agent.
+type queuedView struct {
+	ID   string `json:"id"`
+	Text string `json:"text"`
+	At   string `json:"at"`
 }
 
 // agentsView is a universe's agents, and the bridge that found them ("" for
@@ -624,7 +633,11 @@ type agentsView struct {
 
 // promptRequest sends a message to one of a universe's agents: the text, or,
 // with Comments, the comments named (all those waiting when the list is empty).
+// Action "unqueue" takes back the queued message Message; "flush" sends the
+// agent what is queued for it now.
 type promptRequest struct {
+	Action     string   `json:"action,omitempty"`
+	Message    string   `json:"message,omitempty"`
 	Multiverse string   `json:"multiverse"`
 	Universe   string   `json:"universe"`
 	ID         string   `json:"id"`

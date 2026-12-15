@@ -16,6 +16,12 @@ export const TEXT_SIZES = { min: 12, max: 24, initial: 16 } as const;
 export class Prefs {
   readonly codeSize = signal(this.read('code-size', CODE_SIZES.initial, CODE_SIZES.min, CODE_SIZES.max));
   readonly textSize = signal(this.read('text-size', TEXT_SIZES.initial, TEXT_SIZES.min, TEXT_SIZES.max));
+  /**
+   * Whether the editor asks this machine for a language server (completion,
+   * hover, diagnostics, definitions). Off until turned on: one runs the
+   * project's tooling in the checkout.
+   */
+  readonly languageServers = signal(this.read('language-servers', 0, 0, 1) === 1);
 
   constructor() {
     effect(() => {
@@ -36,6 +42,11 @@ export class Prefs {
       this.write('text-size', px, TEXT_SIZES.initial);
     });
     try { localStorage.removeItem('ui-scale'); } catch { /* private mode */ }
+  }
+
+  setLanguageServers(on: boolean): void {
+    this.languageServers.set(on);
+    this.write('language-servers', on ? 1 : 0, 0);
   }
 
   setTextSize(px: number): void {

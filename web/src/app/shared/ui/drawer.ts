@@ -26,9 +26,10 @@ const LIGHT_DISMISS = typeof HTMLDialogElement !== 'undefined' && 'closedBy' in 
       background: var(--panel); color: var(--text); animation: slide .18s ease-out }
     dialog::backdrop { background: rgb(8 12 16 / .5); overflow: hidden; overscroll-behavior: contain }
     dialog:modal { overscroll-behavior: contain }
+    dialog[open] { display: flex; flex-direction: column; overflow: hidden }
     header { display: flex; align-items: center; justify-content: space-between; padding: .875rem 1.125rem; border-bottom: 1px solid var(--line-soft); position: sticky; top: 0; background: var(--panel); z-index: 1 }
     h2 { margin: 0; font-size: 1.05rem }
-    .body { padding: 1.125rem }
+    .body { flex: 1; min-block-size: 0; overflow: auto; padding: 1.125rem; display: flex; flex-direction: column }
     @keyframes slide { from { transform: translateX(1.5rem); opacity: 0 } }
     @media (prefers-reduced-motion: reduce) { dialog { animation: none } }`,
 })

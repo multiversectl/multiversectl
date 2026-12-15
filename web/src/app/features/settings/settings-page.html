@@ -41,6 +41,15 @@
   <p class="muted hint">The code beside the rest: in diffs, files, the editor and logs. Set against the size above, so it keeps its share as that changes.</p>
 </section>
 
+<section class="card" aria-labelledby="editor-h">
+  <h2 id="editor-h"><mv-icon name="edit" /> Editor</h2>
+  <label class="check">
+    <input type="checkbox" [checked]="prefs.languageServers()" (change)="prefs.setLanguageServers($any($event.target).checked)" />
+    <span><b>Language servers</b><br />
+      <span class="muted">Completion, hover, diagnostics and go-to-definition while editing a file, from the language's server run in the universe's checkout: gopls, typescript-language-server, pyright, rust-analyzer, clangd and others, when installed on this machine. A language server runs the project's tooling, so it is off until turned on here; this browser keeps the choice.</span></span>
+  </label>
+</section>
+
 <section class="card" aria-labelledby="agents-h">
   <h2 id="agents-h"><mv-icon name="agent" /> Agents</h2>
   <p>

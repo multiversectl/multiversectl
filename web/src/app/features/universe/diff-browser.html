@@ -49,12 +49,21 @@
     }
   } @else if (view() === 'comments') {
     <div class="commentlist">
+      @if (!readOnly()) {
+        @if (composeGeneral()) {
+          <mv-comment-composer [place]="generalPlace" (closed)="composeGeneral.set(false)" />
+        } @else {
+          <button type="button" class="newcomment" (click)="composeGeneral.set(true)" title="A comment on no file: something for the agent to do, like a prompt it picks up with the other comments">
+            <mv-icon name="comment" /> <span>New comment for the universe</span><span class="muted">a task or a prompt, on no file in particular</span>
+          </button>
+        }
+      }
       @for (c of repoComments(); track c.id) {
-        <mv-comment-thread [comment]="c" [showWhere]="true" [showQuote]="true" [jumpable]="true" (jump)="jumpTo(c)" />
+        <mv-comment-thread [comment]="c" [showWhere]="true" [showQuote]="true" [jumpable]="!!c.path" (jump)="jumpTo(c)" />
       } @empty {
         <div class="emptybody">
           <p class="muted">No comments on {{ repo() }} yet.</p>
-          <p class="muted small">Click a line number in a diff or a file to comment on it, shift-click for a range, or use “Comment on file”. Whoever works in this universe reads them with <code>multiversectl universe comments</code>, and their replies show up here.</p>
+          <p class="muted small">Click a line number in a diff or a file to comment on it, shift-click for a range, or use “Comment on file”; a comment for the universe asks for something no file is about. Whoever works in this universe reads them with <code>multiversectl universe comments</code>, and their replies show up here.</p>
         </div>
       }
     </div>
@@ -155,7 +164,7 @@
 
           @if (editing()) {
             @if (draft() !== null) {
-              <mv-code-editor [value]="draft()!" (valueChange)="draft.set($event)" [path]="f.path" (save)="save()" />
+              <mv-code-editor [value]="draft()!" (valueChange)="draft.set($event)" [path]="f.path" [repo]="repo()" (save)="save()" />
             } @else if (contentError(); as e) {
               <mv-error [message]="e" />
             } @else {

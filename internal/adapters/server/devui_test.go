@@ -8,7 +8,11 @@ import (
 	"io"
 	"math"
 	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -51,10 +55,31 @@ func (d demo) Agents(_ context.Context, _, universe string) (agentsView, error) 
 	if universe != "3" {
 		return agentsView{Bridge: "multiversectl-herdr", Agents: []agentView{}}, nil
 	}
-	return agentsView{Bridge: "multiversectl-herdr", Agents: []agentView{
+	demoMu.Lock()
+	defer demoMu.Unlock()
+	list := []agentView{
 		{ID: "claude:8f3c2a1e", Tool: "claude", Name: "tax column", State: "idle", Dir: "/demo/universes/3/api", Bound: true, As: "keeping the tax column", BoundAt: time.Now().Add(-40 * time.Minute).UTC().Format(time.RFC3339), Via: []string{"direct"}, Delivery: "stop"},
 		{ID: "codex:01a2b3c4", Tool: "codex", State: "working", Dir: "/demo/universes/3/ui", Focused: true, Via: []string{"direct", "bridge"}, Delivery: "now"},
-	}}, nil
+		{ID: "w2:p3", Tool: "opencode", State: "idle", Dir: "/demo/universes/3/billing", Via: []string{"bridge"}, Delivery: "now"},
+	}
+	for i := range list {
+		list[i].Queued = demoQueue[list[i].ID]
+	}
+	return agentsView{Bridge: "multiversectl-herdr", Agents: list}, nil
+}
+
+// The demo's queue: what a message to a busy agent, or to Claude Code, waits in.
+var (
+	demoMu    sync.Mutex
+	demoQueue = map[string][]queuedView{"claude:8f3c2a1e": {
+		{ID: "1", Text: "Also round the tax to the cent, half up.", At: time.Now().Add(-3 * time.Minute).UTC().Format(time.RFC3339)},
+		{ID: "2", Text: "And add the column to the CSV export.", At: time.Now().Add(-time.Minute).UTC().Format(time.RFC3339)},
+	}}
+)
+
+// CheckoutDir is this repository, so a language server has real code to read.
+func (d demo) CheckoutDir(context.Context, string, string, string) (string, error) {
+	return filepath.Abs("../../..")
 }
 
 func (d demo) AgentScreen(_ context.Context, _, _, id string, _ int) (app.Screen, error) {
@@ -80,8 +105,27 @@ func (d demo) AgentScreen(_ context.Context, _, _, id string, _ int) (app.Screen
 }
 
 func (d demo) PromptAgent(_ context.Context, r promptRequest) (bool, error) {
-	fmt.Printf("prompt %s %s: waiting=%v comments=%v %q\n", r.Universe, r.ID, r.Waiting, r.Comments, r.Text)
-	return strings.HasPrefix(r.ID, "claude:"), nil
+	fmt.Printf("prompt %s %s %s: waiting=%v comments=%v %q\n", r.Universe, r.ID, r.Action, r.Waiting, r.Comments, r.Text)
+	demoMu.Lock()
+	defer demoMu.Unlock()
+	q := demoQueue[r.ID]
+	switch r.Action {
+	case "unqueue":
+		demoQueue[r.ID] = slices.DeleteFunc(q, func(m queuedView) bool { return m.ID == r.Message })
+		return false, nil
+	case "flush":
+		delete(demoQueue, r.ID)
+		return false, nil
+	}
+	if r.ID == "w2:p3" && len(q) == 0 {
+		return false, nil
+	}
+	text := r.Text
+	if r.Waiting {
+		text = strings.TrimSpace(text + "\n\n(the comments waiting)")
+	}
+	demoQueue[r.ID] = append(q, queuedView{ID: strconv.FormatInt(time.Now().UnixNano(), 10), Text: text, At: time.Now().UTC().Format(time.RFC3339)})
+	return true, nil
 }
 
 func (d demo) FleetStats(_ context.Context, _ string) (fleetStatsView, error) {

@@ -265,11 +265,31 @@ func (s *Service) universeAgent(ctx context.Context, name, id string) (Agent, er
 	return Agent{}, fmt.Errorf("no agent %s is working in universe %s: %w", id, name, domain.ErrNotFound)
 }
 
+// Reachable says whether a message can be handed to the agent now: through
+// the bridge's pane, or Codex's own queue. Claude Code alone takes nothing
+// from outside mid-session.
+func (s *Service) Reachable(a Agent) bool {
+	return (a.Pane != "" && s.Agents != nil && s.Agents.Program() != "") ||
+		(s.Sessions != nil && slices.Contains(a.Via, "direct") && strings.HasPrefix(a.ID, "codex:"))
+}
+
+// deliver hands the agent text now.
+func (s *Service) deliver(ctx context.Context, a Agent, text string) error {
+	if a.Pane != "" && s.Agents != nil && s.Agents.Program() != "" {
+		return s.Agents.Prompt(ctx, a.Pane, text)
+	}
+	if _, err := s.Sessions.Prompt(ctx, a.ID, text); err != nil {
+		return err
+	}
+	return nil
+}
+
 // PromptAgent sends text to one of a universe's agents, and only to one of
-// them: a page cannot reach an agent working anywhere else. Through the bridge
-// it is typed in at once; directly, the tool takes it at once when it can
-// (Codex queues it in its session) and otherwise it waits in the universe for
-// the agent's stop hook (Claude Code): queued says so.
+// them: a page cannot reach an agent working anywhere else. An idle agent that
+// can be reached gets it at once; otherwise — it is working, or it is Claude
+// Code with nothing in between — the message waits in the universe's queue,
+// and queued says so. What waits goes as one message, the next time the agent
+// can take it (see FlushMessages and the stop hook).
 func (s *Service) PromptAgent(ctx context.Context, name, id, text string) (queued bool, err error) {
 	text = strings.TrimSpace(text)
 	if text == "" {
@@ -279,24 +299,70 @@ func (s *Service) PromptAgent(ctx context.Context, name, id, text string) (queue
 	if err != nil {
 		return false, err
 	}
-	if a.Pane != "" && s.Agents != nil && s.Agents.Program() != "" {
-		return false, s.Agents.Prompt(ctx, a.Pane, text)
+	waiting, _ := s.QueuedMessages(name, a.ID)
+	if s.Reachable(a) && a.State != "working" && len(waiting) == 0 {
+		return false, s.deliver(ctx, a, text)
 	}
-	if s.Sessions != nil && slices.Contains(a.Via, "direct") {
-		done, err := s.Sessions.Prompt(ctx, a.ID, text)
-		if err != nil || done {
-			return false, err
-		}
-	}
-	inbox, ok := s.Store.(AgentInbox)
-	if !ok {
-		return false, fmt.Errorf("agent %s cannot be reached from here", id)
-	}
-	st, err := s.Resolve(name)
+	inbox, st, err := s.inbox(name)
 	if err != nil {
 		return false, err
 	}
 	return true, inbox.QueueMessage(st.ID, Message{Agent: a.ID, Text: text, At: time.Now().UTC()})
+}
+
+func (s *Service) inbox(name string) (AgentInbox, domain.UniverseState, error) {
+	inbox, ok := s.Store.(AgentInbox)
+	if !ok {
+		return nil, domain.UniverseState{}, errors.New("this store keeps no messages")
+	}
+	st, err := s.Resolve(name)
+	return inbox, st, err
+}
+
+// QueuedMessages are the messages waiting for one of a universe's agents.
+func (s *Service) QueuedMessages(name, agent string) ([]Message, error) {
+	inbox, st, err := s.inbox(name)
+	if err != nil {
+		return nil, err
+	}
+	return inbox.Messages(st.ID, agent)
+}
+
+// UnqueueMessage takes a message back before the agent gets it.
+func (s *Service) UnqueueMessage(name, agent, msg string) error {
+	inbox, st, err := s.inbox(name)
+	if err != nil {
+		return err
+	}
+	return inbox.DropMessage(st.ID, agent, msg)
+}
+
+// FlushMessages hands an agent what waits for it, as one message, when it can
+// be reached; sent is how many went. Taken before they are sent, they are put
+// back if sending fails.
+func (s *Service) FlushMessages(ctx context.Context, name, id string) (sent int, err error) {
+	a, err := s.universeAgent(ctx, name, id)
+	if err != nil {
+		return 0, err
+	}
+	if !s.Reachable(a) {
+		return 0, domain.Invalid("%s takes messages only when it stops, through its stop hook", a.Tool)
+	}
+	inbox, st, err := s.inbox(name)
+	if err != nil {
+		return 0, err
+	}
+	ms, err := inbox.TakeMessages(st.ID, a.ID)
+	if err != nil || len(ms) == 0 {
+		return 0, err
+	}
+	if err := s.deliver(ctx, a, MessagesPrompt(ms)); err != nil {
+		for _, m := range ms {
+			_ = inbox.QueueMessage(st.ID, m)
+		}
+		return 0, err
+	}
+	return len(ms), nil
 }
 
 // TakeMessages are the messages left for an agent in any universe, taken: its
@@ -321,16 +387,16 @@ func (s *Service) TakeMessages(agent string) ([]Message, error) {
 	return out, nil
 }
 
-// MessagesPrompt is what an agent is told of the messages left for it.
+// MessagesPrompt is what an agent is told of the messages left for it: one as
+// it was written, several as a list, in the order they were sent.
 func MessagesPrompt(ms []Message) string {
-	var b strings.Builder
 	if len(ms) == 1 {
-		b.WriteString("The user sent you a message from the multiversectl web view:\n")
-	} else {
-		fmt.Fprintf(&b, "The user sent you %d messages from the multiversectl web view:\n", len(ms))
+		return "The user sent you a message from the multiversectl web view:\n\n" + strings.TrimSpace(ms[0].Text)
 	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "The user sent you %d messages from the multiversectl web view:\n", len(ms))
 	for _, m := range ms {
-		b.WriteString("\n" + m.Text + "\n")
+		b.WriteString("\n- " + strings.ReplaceAll(strings.TrimSpace(m.Text), "\n", "\n  "))
 	}
 	return b.String()
 }
@@ -345,7 +411,7 @@ func CommentsPrompt(universe string, cs []domain.Comment) string {
 		fmt.Fprintf(&b, "The user left %d comments on the code of universe %s, waiting for you:\n", len(cs), universe)
 	}
 	for _, c := range cs {
-		fmt.Fprintf(&b, "\n%s on %s/%s:\n", c.ID, c.Repo, c.Where())
+		fmt.Fprintf(&b, "\n%s on %s:\n", c.ID, c.Place())
 		if c.Quote != "" {
 			for _, l := range strings.Split(c.Quote, "\n") {
 				b.WriteString("  | " + l + "\n")

@@ -971,12 +971,18 @@ type Turn struct {
 // does). The state store is one.
 type AgentInbox interface {
 	QueueMessage(universe string, m Message) error
+	// Messages are the agent's messages in the universe, oldest first, left there.
+	Messages(universe, agent string) ([]Message, error)
 	// TakeMessages returns the agent's messages in the universe and removes them.
 	TakeMessages(universe, agent string) ([]Message, error)
+	// DropMessage removes one, by its id; none there is no error.
+	DropMessage(universe, agent, id string) error
 }
 
 // Message is a message waiting for an agent.
 type Message struct {
+	// ID orders the messages: the time it was queued, in nanoseconds.
+	ID    string    `json:"id"`
 	Agent string    `json:"agent"`
 	Text  string    `json:"text"`
 	At    time.Time `json:"at"`

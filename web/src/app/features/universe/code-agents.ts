@@ -47,6 +47,16 @@ export class CodeAgents {
     return this.api.get('universe/agents/screen', { ...this.store.query(), id, lines: String(lines) });
   }
 
+  /** Takes back a queued message before the agent gets it. */
+  unqueue(id: string, message: string): Promise<unknown> {
+    return this.api.post('universe/agents', { ...this.store.query(), id, action: 'unqueue', message });
+  }
+
+  /** Hands the agent what is queued for it, as one message. */
+  flush(id: string): Promise<unknown> {
+    return this.api.post('universe/agents', { ...this.store.query(), id, action: 'flush' });
+  }
+
   /** Sends text, or the comments waiting (with the text before them, if any). */
   send(id: string, text: string, waiting = false): Promise<{ sent: boolean; queued?: boolean }> {
     return this.api.post('universe/agents', { ...this.store.query(), id, text, waiting });

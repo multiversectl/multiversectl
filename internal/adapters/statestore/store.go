@@ -469,23 +469,45 @@ func (s *Store) DeleteBinding(id, agent string) error {
 // under .multiverse/inbox/<agent>, taken (read and removed) by its stop hook.
 const inboxDir = "inbox"
 
+func (s *Store) inboxPath(id, agent string) string {
+	return filepath.Join(s.ownPath(id), inboxDir, agentFile(agent))
+}
+
 func (s *Store) QueueMessage(id string, m app.Message) error {
+	if m.ID == "" {
+		m.ID = fmt.Sprintf("%020d", m.At.UnixNano())
+	}
+	if strings.ContainsAny(m.ID, `/\.`) {
+		return fmt.Errorf("a message id cannot be %q", m.ID)
+	}
 	data, err := json.Marshal(m)
 	if err != nil {
 		return err
 	}
-	dir := filepath.Join(s.ownPath(id), inboxDir, agentFile(m.Agent))
+	dir := s.inboxPath(id, m.Agent)
 	if err := s.makeOwnDir(id, filepath.Dir(dir)); err != nil {
 		return err
 	}
 	if err := os.Mkdir(dir, 0o755); err != nil && !errors.Is(err, fs.ErrExist) {
 		return err
 	}
-	return writeAtomic(filepath.Join(dir, fmt.Sprintf("%020d.json", m.At.UnixNano())), data)
+	return writeAtomic(filepath.Join(dir, m.ID+".json"), data)
 }
 
+// Messages reads the agent's messages, in the order they were queued (the
+// names are the times).
+func (s *Store) Messages(id, agent string) ([]app.Message, error) {
+	return s.readMessages(id, agent, false)
+}
+
+// TakeMessages reads them and removes them: whoever removes a file takes it,
+// so two hooks at once never both deliver one.
 func (s *Store) TakeMessages(id, agent string) ([]app.Message, error) {
-	dir := filepath.Join(s.ownPath(id), inboxDir, agentFile(agent))
+	return s.readMessages(id, agent, true)
+}
+
+func (s *Store) readMessages(id, agent string, take bool) ([]app.Message, error) {
+	dir := s.inboxPath(id, agent)
 	entries, err := os.ReadDir(dir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
@@ -494,20 +516,31 @@ func (s *Store) TakeMessages(id, agent string) ([]app.Message, error) {
 		return nil, err
 	}
 	var out []app.Message
-	for _, e := range entries { // in time order: the names are the times
-		path := filepath.Join(dir, e.Name())
-		data, err := os.ReadFile(path)
-		if err != nil {
+	for _, e := range entries {
+		if !strings.HasSuffix(e.Name(), ".json") {
 			continue
 		}
-		// Whoever removes it takes it: two hooks at once never both deliver it.
-		if os.Remove(path) != nil {
+		path := filepath.Join(dir, e.Name())
+		data, err := os.ReadFile(path)
+		if err != nil || (take && os.Remove(path) != nil) {
 			continue
 		}
 		var m app.Message
 		if json.Unmarshal(data, &m) == nil && m.Text != "" {
+			m.ID = strings.TrimSuffix(e.Name(), ".json")
 			out = append(out, m)
 		}
 	}
 	return out, nil
+}
+
+func (s *Store) DropMessage(id, agent, msg string) error {
+	if msg == "" || strings.ContainsAny(msg, `/\.`) {
+		return fmt.Errorf("no message %q", msg)
+	}
+	err := os.Remove(filepath.Join(s.inboxPath(id, agent), msg+".json"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return err
 }

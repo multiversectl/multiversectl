@@ -58,7 +58,9 @@ func (s *Service) Comments(name string, f CommentFilter) ([]domain.Comment, erro
 	return out, nil
 }
 
-// AddComment leaves a comment on a file of one of the universe's repositories.
+// AddComment leaves a comment on a file of one of the universe's repositories,
+// or, with neither repository nor path, on the universe as a whole: something
+// for its agent to do that no line of the code is about.
 // Like a note it takes no lock: the id is the only thing two writers contend
 // for, and the store refuses to hand one out twice.
 func (s *Service) AddComment(ctx context.Context, name string, in NewComment) (domain.Comment, error) {
@@ -69,6 +71,12 @@ func (s *Service) AddComment(ctx context.Context, name string, in NewComment) (d
 	st, err := s.Resolve(name)
 	if err != nil {
 		return domain.Comment{}, err
+	}
+	if strings.TrimSpace(in.Repo) == "" && strings.TrimSpace(in.Path) == "" {
+		if in.Start != 0 || in.End != 0 || in.Side != "" {
+			return domain.Comment{}, domain.Invalid("lines belong to a file: name its repository and path")
+		}
+		return s.createComment(st, domain.Comment{By: strings.TrimSpace(in.By), Text: text})
 	}
 	dir := s.checkoutDir(st, in.Repo)
 	if dir == "" {
@@ -97,19 +105,22 @@ func (s *Service) AddComment(ctx context.Context, name string, in NewComment) (d
 	if len(quote) > domain.CommentQuoteLimit {
 		quote = quote[:domain.CommentQuoteLimit]
 	}
+	made := domain.Comment{By: strings.TrimSpace(in.By), Repo: in.Repo, Path: path, Start: in.Start, End: end, Side: side, Quote: quote, Text: text}
+	if in.Start == 0 {
+		made.End = 0
+	}
+	return s.createComment(st, made)
+}
+
+// createComment stores a comment under the next free id.
+func (s *Service) createComment(st domain.UniverseState, made domain.Comment) (domain.Comment, error) {
 	all, err := s.Store.Comments(st.ID)
 	if err != nil {
 		return domain.Comment{}, err
 	}
 	next := domain.HighestCommentNumber(all) + 1
 	for try := 0; try < noteTries; try++ {
-		made := domain.Comment{
-			ID: domain.CommentID(next + try), At: time.Now().UTC(), By: strings.TrimSpace(in.By),
-			Repo: in.Repo, Path: path, Start: in.Start, End: end, Side: side, Quote: quote, Text: text,
-		}
-		if in.Start == 0 {
-			made.End = 0
-		}
+		made.ID, made.At = domain.CommentID(next+try), time.Now().UTC()
 		switch err := s.Store.CreateComment(st.ID, made); {
 		case err == nil:
 			return made, nil
@@ -214,4 +225,16 @@ func (s *Service) checkoutDir(st domain.UniverseState, repo string) string {
 		}
 	}
 	return ""
+}
+
+// CheckoutDir is the folder a repository is checked out in, in a universe.
+func (s *Service) CheckoutDir(name, repo string) (string, error) {
+	st, err := s.Resolve(name)
+	if err != nil {
+		return "", err
+	}
+	if dir := s.checkoutDir(st, repo); dir != "" {
+		return dir, nil
+	}
+	return "", fmt.Errorf("repository %s is not checked out in universe %s: %w", repo, st.Name, domain.ErrNotFound)
 }

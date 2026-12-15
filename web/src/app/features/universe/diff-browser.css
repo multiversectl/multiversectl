@@ -107,3 +107,7 @@
 .commits details[open] .chev { transform: rotate(90deg) }
 .commits summary:hover .subject { text-decoration: underline }
 @media (prefers-reduced-motion: reduce) { .commits .chev { transition: none } }
+.newcomment { display: flex; align-items: center; gap: .5rem; margin: .375rem .625rem .5rem; padding: .6rem .75rem; border: 1px dashed var(--line); border-radius: var(--r-md);
+  background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer }
+.newcomment:hover { border-color: var(--accent); background: var(--accent-soft) }
+.newcomment .muted { font-size: .82rem }

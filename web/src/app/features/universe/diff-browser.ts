@@ -11,7 +11,7 @@ import { Skeleton } from '../../shared/ui/skeleton';
 import { CodeComments } from './code-comments';
 import { CodeEditor } from './code-editor';
 import { CodeLines, Layout, Line } from './code-lines';
-import { CommentThread } from './comment-thread';
+import { CommentComposer, CommentThread } from './comment-thread';
 import { FileViewer } from './file-view';
 import { highlightAll, highlightLine, languageOf } from './highlight';
 import { STATUS_MARK, fileTree, numberFile, numberPatch, splitHighlighted } from './patch';
@@ -49,7 +49,7 @@ const EDIT_LIMIT = 512 << 10;
  */
 @Component({
   selector: 'mv-diff-browser',
-  imports: [Icon, ErrorBox, Skeleton, CodeLines, CodeEditor, CommentThread, FileViewer, AgoPipe, CopyButton],
+  imports: [Icon, ErrorBox, Skeleton, CodeLines, CodeEditor, CommentThread, CommentComposer, FileViewer, AgoPipe, CopyButton],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './diff-browser.html',
   styleUrl: './diff-browser.css',
@@ -119,6 +119,9 @@ export class DiffBrowser {
   protected readonly dirty = computed(() => this.draft() !== null && this.draft() !== this.draftOf()?.text);
   /** The box for a comment on the whole file. */
   protected readonly composeFile = signal(false);
+  /** Whether a comment for the universe as a whole, on no file, is being written. */
+  protected readonly composeGeneral = signal(false);
+  protected readonly generalPlace = { repo: '', path: '' };
 
   protected readonly mark = STATUS_MARK;
   protected readonly hasCommits = computed(() => this.scope() === 'branch');
@@ -173,9 +176,9 @@ export class DiffBrowser {
     return f ? this.comments.of(this.repo(), f.path) : [];
   });
   protected readonly openByFile = computed(() => this.comments.openByFile(this.repo()));
-  /** The repository's comments, open first, for the Comments tab. */
+  /** The repository's comments and the general ones (on no file), open first, for the Comments tab. */
   protected readonly repoComments = computed(() => {
-    const list = this.comments.of(this.repo());
+    const list = [...this.comments.of(''), ...this.comments.of(this.repo())];
     return [...list.filter((c) => !c.resolved), ...list.filter((c) => c.resolved)];
   });
   protected readonly openCount = computed(() => this.repoComments().filter((c) => !c.resolved).length);

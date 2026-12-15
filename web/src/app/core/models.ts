@@ -148,6 +148,8 @@ export interface AgentView {
   via?: string[];
   /** When a message reaches it: 'now', or 'stop' (Claude Code without herdr: at its next stop, through its hook). */
   delivery?: 'now' | 'stop';
+  /** Messages waiting for it, oldest first: they go together when it can take them. */
+  queued?: { id: string; text: string; at: string }[];
 }
 
 /** One step of an agent's conversation, read from its transcript. */

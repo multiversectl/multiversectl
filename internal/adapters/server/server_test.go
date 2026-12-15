@@ -10,6 +10,7 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -167,6 +168,13 @@ func (f *fake) PromptAgent(_ context.Context, r promptRequest) (bool, error) {
 	}
 	f.ask("prompt:" + r.Universe + ":" + r.ID + ":" + what)
 	return strings.HasPrefix(r.ID, "claude:"), f.err
+}
+
+func (f *fake) CheckoutDir(_ context.Context, _, _, repo string) (string, error) {
+	if repo != "api" {
+		return "", fmt.Errorf("no %s: %w", repo, domain.ErrNotFound)
+	}
+	return os.TempDir(), nil
 }
 
 func (f *fake) AgentScreen(_ context.Context, multiverse, universe, id string, lines int) (app.Screen, error) {
