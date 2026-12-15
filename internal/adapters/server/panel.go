@@ -279,12 +279,17 @@ func (f *flushWriter) Write(p []byte) (int, error) {
 	return n, err
 }
 
+// jsonText is how many bytes of JSON a byte of text can take at most: a
+// control character is written \u0000. The limits on the text itself are kept
+// where it is used, after decoding.
+const jsonText = 6
+
 // saveFile is the editor's write: a POST, so the guard has refused it already
 // on a read-only server and without the CSRF header. A file that moved on
 // since the editor read it is a conflict, answered with what it is now.
 func (s *Server) saveFile(w http.ResponseWriter, r *http.Request) {
 	var req saveRequest
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, app.MaxFileBytes+maxReqBody)).Decode(&req); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, jsonText*app.MaxFileBytes+maxReqBody)).Decode(&req); err != nil {
 		fail(w, http.StatusBadRequest, "a file and its new text are required (at most "+strconv.Itoa(app.MaxFileBytes)+" bytes)")
 		return
 	}
@@ -315,7 +320,7 @@ func (s *Server) comments(w http.ResponseWriter, r *http.Request) {
 	var req commentRequest
 	write := r.Method == http.MethodPost
 	if write {
-		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, domain.NoteLimit+domain.CommentQuoteLimit+maxReqBody)).Decode(&req); err != nil {
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, jsonText*(domain.NoteLimit+domain.CommentQuoteLimit)+maxReqBody)).Decode(&req); err != nil {
 			fail(w, http.StatusBadRequest, "a comment to add or change is required, at most "+strconv.Itoa(domain.NoteLimit)+" characters")
 			return
 		}

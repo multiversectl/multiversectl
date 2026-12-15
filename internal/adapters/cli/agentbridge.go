@@ -47,7 +47,7 @@ func (r runner) commentsWaitingCmd() *cobra.Command {
 			in = readHookInput(os.Stdin)
 		}
 		quiet := hook != ""
-		return r.withService(func(_ context.Context, s *app.Service) error {
+		err := r.withService(func(_ context.Context, s *app.Service) error {
 			// Messages sent to this very session from the web view come first:
 			// taken once, so handing them over even on a stop our answer caused
 			// cannot loop.
@@ -94,6 +94,12 @@ func (r runner) commentsWaitingCmd() *cobra.Command {
 			fmt.Fprintln(cmd.OutOrStdout(), msg)
 			return nil
 		})(cmd, args)
+		if quiet && err != nil {
+			// A stop hook runs in every session, most of them in no multiverse:
+			// nothing waits for those, and an error after every turn helps no one.
+			return nil
+		}
+		return err
 	}
 	return cmd
 }
@@ -171,7 +177,6 @@ func (r runner) bridgeCmd() *cobra.Command {
 	return cmd
 }
 
-// hookCmd prints how to make an agent read its comments whenever it stops.
 // bindCmd is an agent saying which universe it works in, so the web view lists
 // it there for certain and a message from the page reaches the right session.
 func (r runner) bindCmd() *cobra.Command {
@@ -230,6 +235,7 @@ func (r runner) bindCmd() *cobra.Command {
 	return cmd
 }
 
+// hookCmd prints how to make an agent read its comments whenever it stops.
 func (r runner) hookCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "hook",

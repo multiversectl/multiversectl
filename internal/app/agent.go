@@ -337,6 +337,32 @@ func (s *Service) UnqueueMessage(name, agent, msg string) error {
 	return inbox.DropMessage(st.ID, agent, msg)
 }
 
+// DeliverWhenFree waits, looking every so often, until the agent stops working
+// and hands it what is queued; it gives up when the agent is gone, cannot be
+// reached, or ctx ends. Nothing queued is nothing to do.
+func (s *Service) DeliverWhenFree(ctx context.Context, name, id string, every time.Duration) error {
+	t := time.NewTicker(every)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-t.C:
+		}
+		a, err := s.universeAgent(ctx, name, id)
+		if err != nil {
+			return err
+		}
+		if !s.Reachable(a) {
+			return nil
+		}
+		if a.State != "working" {
+			_, err := s.FlushMessages(ctx, name, id)
+			return err
+		}
+	}
+}
+
 // FlushMessages hands an agent what waits for it, as one message, when it can
 // be reached; sent is how many went. Taken before they are sent, they are put
 // back if sending fails.

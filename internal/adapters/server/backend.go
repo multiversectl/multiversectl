@@ -20,8 +20,9 @@ import (
 	"github.com/multiversectl/multiversectl/internal/domain"
 )
 
-// Backend is what the server reads. It is read-only by construction: there is
-// no method here that changes a catalog, a multiverse or a universe.
+// Backend is what the server reads and the few things a page may do: run the
+// lifecycle's operations, save a file, comment, message an agent, change the
+// settings. A read-only server refuses every one of those before it gets here.
 type Backend interface {
 	// CheckoutDir is the folder a universe's repository is checked out in: where
 	// a language server for its files runs.
@@ -557,7 +558,10 @@ func (s Services) Agents(ctx context.Context, multiverse, universe string) (agen
 		v.Error = err.Error()
 	}
 	for _, a := range list {
-		av := agentView{ID: a.ID, Name: a.Name, Tool: a.Tool, State: a.State, Dir: a.Dir, Focused: a.Focused, Via: a.Via, Delivery: map[bool]string{true: "now", false: "stop"}[svc.Reachable(a)]}
+		av := agentView{ID: a.ID, Name: a.Name, Tool: a.Tool, State: a.State, Dir: a.Dir, Focused: a.Focused, Via: a.Via, Delivery: "stop"}
+		if svc.Reachable(a) {
+			av.Delivery = "now" // through the bridge, or Codex's own queue; else at its stop hook
+		}
 		if a.Bound != nil {
 			av.Bound, av.As, av.BoundAt = true, a.Bound.As, a.Bound.At.Format(time.RFC3339)
 		}
@@ -569,10 +573,6 @@ func (s Services) Agents(ctx context.Context, multiverse, universe string) (agen
 	}
 	return v, nil
 }
-
-// delivery says when a message reaches the agent: "now" through the bridge or
-// a tool that takes one in (Codex), "stop" when it waits for the agent's stop
-// hook (Claude Code on its own).
 
 func (s Services) AgentScreen(ctx context.Context, multiverse, universe, id string, limit int) (app.Screen, error) {
 	svc, err := s.service(multiverse)
@@ -617,7 +617,30 @@ func (s Services) PromptAgent(ctx context.Context, r promptRequest) (bool, error
 			text = t + "\n\n" + text
 		}
 	}
-	return svc.PromptAgent(ctx, r.Universe, r.ID, text)
+	queued, err := svc.PromptAgent(ctx, r.Universe, r.ID, text)
+	if queued && err == nil {
+		deliverLater(svc, r.Multiverse, r.Universe, r.ID)
+	}
+	return queued, err
+}
+
+// waitingToDeliver are the agents a goroutine is already waiting on.
+var waitingToDeliver sync.Map
+
+// deliverLater hands an agent what is queued for it once it stops working,
+// from the server, so a message sent from a page that is closed since still
+// arrives. One wait per agent; none for an agent only its stop hook reaches.
+func deliverLater(svc *app.Service, multiverse, universe, id string) {
+	key := multiverse + "\x00" + universe + "\x00" + id
+	if _, busy := waitingToDeliver.LoadOrStore(key, true); busy {
+		return
+	}
+	go func() {
+		defer waitingToDeliver.Delete(key)
+		ctx, cancel := context.WithTimeout(context.Background(), 12*time.Hour)
+		defer cancel()
+		_ = svc.DeliverWhenFree(ctx, universe, id, 5*time.Second)
+	}()
 }
 
 func (s Services) Settings() settingsView {
@@ -629,6 +652,11 @@ func (s Services) Settings() settingsView {
 }
 
 func (s Services) SetSettings(v settingsView) (settingsView, error) {
+	// From a page, only a program on the PATH: a path would let the web view
+	// start any file named multiversectl-<something>. The shell may name one.
+	if strings.ContainsAny(v.AgentBridge, `/\`) {
+		return settingsView{}, domain.Invalid("%q: choose the agent bridge by its name on the PATH, such as multiversectl-herdr", v.AgentBridge)
+	}
 	if err := s.Machine.SetAgentBridge(v.AgentBridge); err != nil {
 		return settingsView{}, err
 	}

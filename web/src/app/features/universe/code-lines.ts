@@ -181,10 +181,13 @@ export class CodeLines {
   protected readonly place = computed<CommentPlace | null>(() => {
     const s = this.sel();
     if (!s) return null;
-    const lines = this.lines()
-      .filter((l) => { const a = anchorOf(l); return a && a.side === s.side && a.n >= s.start && a.n <= s.end; })
-      .map((l) => l.code).join('\n');
-    return { repo: this.repo(), path: this.path(), start: s.start, end: s.end, side: s.side, quote: s.excerpt || lines, lines };
+    const shown = this.lines().filter((l) => { const a = anchorOf(l); return a && a.side === s.side && a.n >= s.start && a.n <= s.end; });
+    const where = { repo: this.repo(), path: this.path(), start: s.start, end: s.end, side: s.side };
+    // A range over a gap between hunks has lines nobody saw: no quote from the
+    // page then, and the server quotes the file, whole.
+    if (shown.length !== s.end - s.start + 1) return where;
+    const lines = shown.map((l) => l.code).join('\n');
+    return { ...where, quote: s.excerpt || lines, lines };
   });
   protected readonly filePlace = computed<CommentPlace>(() => ({ repo: this.repo(), path: this.path() }));
 

@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/multiversectl/multiversectl/internal/domain"
 )
@@ -313,8 +314,15 @@ func TestAgentsDirectlyAndThroughTheBridge(t *testing.T) {
 		!strings.Contains(b.sent[0], "2 messages") || !strings.Contains(b.sent[0], "\n- first\n- third") {
 		t.Errorf("flushed: %d %v %v", n, b.sent, err)
 	}
+	// Queued while it works, it is handed over when it stops, page or not.
+	if q, _ := s.PromptAgent(ctx, "3", "claude:s1", "fourth"); !q {
+		t.Fatal("not queued while working")
+	}
 	b.agents[0].State = "idle"
-	if q, err := s.PromptAgent(ctx, "3", "claude:s1", "now"); err != nil || q || len(b.sent) != 2 || b.sent[1] != "w1:p1: now" {
+	if err := s.DeliverWhenFree(ctx, "3", "claude:s1", time.Millisecond); err != nil || len(b.sent) != 2 || !strings.HasSuffix(b.sent[1], "fourth") {
+		t.Errorf("delivered when free: %v %v", b.sent, err)
+	}
+	if q, err := s.PromptAgent(ctx, "3", "claude:s1", "now"); err != nil || q || len(b.sent) != 3 || b.sent[2] != "w1:p1: now" {
 		t.Errorf("through the pane, idle: queued=%v %v %v", q, b.sent, err)
 	}
 	if sc, _ := s.AgentScreen(ctx, "3", "w1:p2", 0); sc.Text != "screen of w1:p2" || sc.From != "terminal" {

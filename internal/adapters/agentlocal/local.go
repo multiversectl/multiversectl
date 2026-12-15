@@ -125,7 +125,7 @@ func (l Local) Conversation(_ context.Context, id string, limit int) ([]app.Turn
 func (l Local) Prompt(ctx context.Context, id, text string) (bool, error) {
 	tool, sid, _ := strings.Cut(id, ":")
 	if tool == "codex" {
-		return true, l.Run(ctx, "codex", "queue", "--thread", sid, "--message", text)
+		return true, l.Run(ctx, "codex", "queue", "--thread", sid, "--message="+text)
 	}
 	return false, nil // Claude Code takes nothing from outside: its stop hook will
 }

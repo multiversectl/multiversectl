@@ -22,6 +22,9 @@ export interface CommentPlace {
 /** A comment's text, cut into what was said and the changes suggested in it. */
 export type Part = { kind: 'text'; text: string } | { kind: 'suggestion'; code: string };
 
+/** The longest quote the server keeps, in bytes (domain.CommentQuoteLimit). */
+const QUOTE_LIMIT = 4096;
+
 const SUGGESTION = /```suggestion[^\n]*\n([\s\S]*?)\n?```/g;
 
 /** The ```suggestion blocks of a comment, GitHub's way of proposing new lines for the ones commented on. */
@@ -128,8 +131,9 @@ export class CodeComments {
     const q = { ...this.store.query(), repo: c.repo, file: c.path };
     const now = await this.api.get<FileNow>('universe/file', q);
     if (now.binary || now.truncated) throw new Error(`${c.path} cannot be edited here.`);
-    const eol = now.text.includes('\r\n') ? '\r\n' : '\n';
-    const lines = now.text.split(/\r?\n/);
+    // Each line keeps its own ending: only the lines replaced change.
+    const parts = now.text.split(/(\r?\n)/);
+    const lines = parts.filter((_, i) => i % 2 === 0), ends = parts.filter((_, i) => i % 2 === 1);
     const end = c.end || c.start;
     if (end > lines.length) throw new Error(`${c.path} is shorter now than when this was commented on: apply it by hand.`);
     const was = lines.slice(c.start - 1, end).join('\n');
@@ -137,16 +141,22 @@ export class CodeComments {
     if (c.quote && !was.includes(c.quote)) {
       throw new Error(`Lines ${c.start}–${end} of ${c.path} changed since the comment: apply it by hand.`);
     }
-    lines.splice(c.start - 1, end - c.start + 1, ...code.split('\n'));
-    await this.api.post('universe/file', { ...q, text: lines.join(eol), sha256: now.sha256 ?? '' });
+    const eol = ends[c.start - 1] ?? ends.at(-1) ?? '\n';
+    const fresh = code.split('\n');
+    lines.splice(c.start - 1, end - c.start + 1, ...fresh);
+    ends.splice(c.start - 1, end - c.start + 1, ...fresh.map(() => eol));
+    // The last line's ending, when the replaced lines were the file's last, is what the file had.
+    const text = lines.map((l, i) => l + (i < lines.length - 1 ? (ends[i] ?? eol) : '')).join('');
+    await this.api.post('universe/file', { ...q, text, sha256: now.sha256 ?? '' });
     await this.write({ action: 'reply', id: c.id, text: 'Applied the suggestion.', by: PAGE_AUTHOR });
     await this.write({ action: 'resolve', id: c.id, by: PAGE_AUTHOR });
     this.fileChanged.set({ repo: c.repo, path: c.path, n: (this.fileChanged()?.n ?? 0) + 1 });
   }
 
   add(place: CommentPlace, text: string): Promise<void> {
-    const { lines: _whole, ...where } = place;
-    return this.write({ action: 'add', ...where, text, by: PAGE_AUTHOR });
+    const { lines: _whole, quote, ...where } = place;
+    // A quote longer than the server keeps is left to it: it quotes the file itself.
+    return this.write({ action: 'add', ...where, ...(quote && new TextEncoder().encode(quote).length <= QUOTE_LIMIT ? { quote } : {}), text, by: PAGE_AUTHOR });
   }
   reply(id: string, text: string): Promise<void> { return this.write({ action: 'reply', id, text, by: PAGE_AUTHOR }); }
   resolve(id: string): Promise<void> { return this.write({ action: 'resolve', id, by: PAGE_AUTHOR }); }

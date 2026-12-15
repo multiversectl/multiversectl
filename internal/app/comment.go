@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/multiversectl/multiversectl/internal/domain"
 )
@@ -103,7 +104,11 @@ func (s *Service) AddComment(ctx context.Context, name string, in NewComment) (d
 		quote = s.quoteLines(ctx, st.Name, in.Repo, path, in.Start, end)
 	}
 	if len(quote) > domain.CommentQuoteLimit {
-		quote = quote[:domain.CommentQuoteLimit]
+		cut := domain.CommentQuoteLimit
+		for cut > 0 && !utf8.RuneStart(quote[cut]) {
+			cut--
+		}
+		quote = quote[:cut]
 	}
 	made := domain.Comment{By: strings.TrimSpace(in.By), Repo: in.Repo, Path: path, Start: in.Start, End: end, Side: side, Quote: quote, Text: text}
 	if in.Start == 0 {
