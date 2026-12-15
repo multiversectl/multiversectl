@@ -1,0 +1,63 @@
+:host { display: block }
+/* The scroller is a size container, so a thread inside a line wider than the
+   pane can be as wide as the pane and no wider (see .thr). */
+.code { container-type: inline-size; overflow: auto; background: var(--sunk); font: .8rem/1.3rem var(--mono); padding: 4px 0 8px; outline: none; color: var(--text); tab-size: 4 }
+.code:focus-visible { box-shadow: inset 0 0 0 2px var(--accent) }
+
+/* Unified, and a file: a row is the numbers, the mark and the code. Not wrapped,
+   a row is as wide as its longest line and the numbers stay put at the left. */
+.ln { display: grid; grid-template-columns: var(--nw) minmax(0, 1fr); width: max-content; min-width: 100% }
+.two .ln { grid-template-columns: var(--nw) var(--nw) 1.6em minmax(0, 1fr) }
+.wrap .ln { width: auto }
+.tx { white-space: pre; padding-right: 14px }
+.wrap .tx { white-space: pre-wrap; overflow-wrap: anywhere }
+:not(.two) > .ln .tx { padding-left: 12px }
+.num { position: sticky; left: 0; z-index: 1; text-align: right; padding: 0 8px 0 6px; color: var(--faint); background: var(--sunk); user-select: none; font-size: .74rem; white-space: nowrap; overflow: hidden }
+.two .ln .num + .num { left: var(--nw) }
+.mk { user-select: none; text-align: center; color: var(--muted) }
+.can .num:not(:empty) { cursor: pointer }
+.can .num:not(:empty):hover { color: var(--accent-ink); background: var(--accent) }
+/* A line someone commented on carries a dot by its number. */
+.num.noted { box-shadow: inset 3px 0 0 var(--warn); color: var(--warn); font-weight: 600 }
+
+.ln.ins, .tx.ins, .mk.ins { background: var(--ok-bg) } .ln.ins .mk, .mk.ins { color: var(--ok) }
+.ln.rem, .tx.rem, .mk.rem { background: var(--bad-bg) } .ln.rem .mk, .mk.rem { color: var(--bad) }
+.ln.ins .num, .num.ins { background: color-mix(in srgb, var(--ok-bg) 70%, var(--sunk)) }
+.ln.rem .num, .num.rem { background: color-mix(in srgb, var(--bad-bg) 70%, var(--sunk)) }
+.ln.hunk, .pr.hunk { color: var(--info); background: var(--info-bg) }
+.ln.hunk .num, .ln.meta .num { background: inherit }
+.ln.meta, .pr.meta { color: var(--faint) }
+.ln.hunk .tx, .ln.meta .tx { grid-column: 1 / -1; padding-left: 12px }
+.ln.hunk .num, .ln.hunk .mk, .ln.meta .num, .ln.meta .mk { display: none }
+/* The lines picked for a comment. */
+.ln.sel, .ln.sel .num, .sel { background: color-mix(in srgb, var(--accent) 18%, var(--sunk)) !important }
+.ln.sel .num:first-child, .num.sel { box-shadow: inset 3px 0 0 var(--accent) }
+
+/* Side by side: the old text on the left, the new on the right, each wrapped. */
+.pr { display: grid; grid-template-columns: var(--nw) 1.4em minmax(0, 1fr) var(--nw) 1.4em minmax(0, 1fr) }
+.pr .num { position: static }
+.pr > :nth-child(4) { border-left: 1px solid var(--line) }
+.pr.full .tx { grid-column: 1 / -1; padding-left: 12px }
+.pr .gap { background: color-mix(in srgb, var(--line) 35%, var(--sunk)) }
+
+/* A thread sits under its lines, as wide as the pane whatever the lines are. */
+.thr { position: sticky; left: 0; width: 100cqw; max-width: 100cqw; box-sizing: border-box; padding: 0 0 0 calc(var(--nw) * 1); font-size: .9rem; white-space: normal }
+.two .thr { padding-left: calc(var(--nw) * 2) }
+.split .thr { padding-left: var(--nw) }
+.thr mv-comment-thread, .thr mv-comment-composer { max-width: 920px }
+.top { position: sticky; left: 0; width: 100cqw; box-sizing: border-box; padding: 4px 0 6px; border-bottom: 1px solid var(--line-soft); margin-bottom: 4px }
+
+/* highlight.js, in the panel's own palette, as everywhere else. */
+:host ::ng-deep .hljs-comment, :host ::ng-deep .hljs-quote { color: var(--faint); font-style: italic }
+:host ::ng-deep .hljs-keyword, :host ::ng-deep .hljs-selector-tag,
+:host ::ng-deep .hljs-literal, :host ::ng-deep .hljs-doctag { color: var(--s9, var(--info)) }
+:host ::ng-deep .hljs-string, :host ::ng-deep .hljs-regexp, :host ::ng-deep .hljs-addition { color: var(--ok) }
+:host ::ng-deep .hljs-number, :host ::ng-deep .hljs-symbol, :host ::ng-deep .hljs-bullet { color: var(--warn) }
+:host ::ng-deep .hljs-title, :host ::ng-deep .hljs-name,
+:host ::ng-deep .hljs-section, :host ::ng-deep .hljs-title.function_ { color: var(--accent) }
+:host ::ng-deep .hljs-attr, :host ::ng-deep .hljs-attribute,
+:host ::ng-deep .hljs-variable, :host ::ng-deep .hljs-template-variable { color: var(--info) }
+:host ::ng-deep .hljs-type, :host ::ng-deep .hljs-built_in, :host ::ng-deep .hljs-class .hljs-title { color: var(--s7, var(--accent)) }
+:host ::ng-deep .hljs-meta, :host ::ng-deep .hljs-meta .hljs-keyword { color: var(--muted) }
+:host ::ng-deep .hljs-deletion { color: var(--bad) }
+:host ::ng-deep .hljs-emphasis { font-style: italic } :host ::ng-deep .hljs-strong { font-weight: 600 }

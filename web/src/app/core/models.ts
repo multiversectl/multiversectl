@@ -35,7 +35,18 @@ export interface CommitView { sha: string; author?: string; at?: string; subject
 export interface DiffFilesView { base?: string; files: FileView[]; commits?: CommitView[] }
 export interface PatchView { path: string; patch: string; truncated?: boolean }
 /** A checkout file's current content, for the viewer's raw and rendered modes. Text is empty when binary. */
-export interface FileContentView { path: string; text: string; binary?: boolean; truncated?: boolean; bytes: number }
+export interface FileContentView { path: string; text: string; binary?: boolean; truncated?: boolean; bytes: number; sha256?: string }
+/** One answer under a comment. */
+export interface ReplyView { at: string; by?: string; text: string }
+/**
+ * A comment on a universe's code: on lines start..end of a file (counted in the
+ * new text, or the old one when side is "old"), or on the file when start is absent.
+ */
+export interface CommentView {
+  id: string; at: string; by?: string; repo: string; path: string;
+  start?: number; end?: number; side?: 'old' | 'new' | ''; quote?: string; text: string;
+  replies: ReplyView[]; resolved?: boolean; resolvedAt?: string; resolvedBy?: string;
+}
 
 export interface RepoView { key: string; clone?: string; loc?: LocView; url: string; dir: string; cloned: boolean; follows?: string; behind?: number; ahead?: number; dirty?: boolean }
 export interface HostDefView {

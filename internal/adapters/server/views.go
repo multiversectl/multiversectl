@@ -272,6 +272,8 @@ type fileContentView struct {
 	Binary    bool   `json:"binary,omitempty"`
 	Truncated bool   `json:"truncated,omitempty"`
 	Bytes     int64  `json:"bytes"`
+	// SHA256 names the version read, which a save sends back.
+	SHA256 string `json:"sha256,omitempty"`
 }
 
 type multiverseView struct {
@@ -527,4 +529,67 @@ type noteRequest struct {
 	ID         string `json:"id,omitempty"`
 	Text       string `json:"text,omitempty"`
 	By         string `json:"by,omitempty"`
+}
+
+// commentView is a comment on a universe's code, as a page reads it.
+type commentView struct {
+	ID         string      `json:"id"`
+	At         string      `json:"at"`
+	By         string      `json:"by,omitempty"`
+	Repo       string      `json:"repo"`
+	Path       string      `json:"path"`
+	Start      int         `json:"start,omitempty"`
+	End        int         `json:"end,omitempty"`
+	Side       string      `json:"side,omitempty"`
+	Quote      string      `json:"quote,omitempty"`
+	Text       string      `json:"text"`
+	Replies    []replyView `json:"replies"`
+	Resolved   bool        `json:"resolved,omitempty"`
+	ResolvedAt string      `json:"resolvedAt,omitempty"`
+	ResolvedBy string      `json:"resolvedBy,omitempty"`
+}
+
+type replyView struct {
+	At   string `json:"at"`
+	By   string `json:"by,omitempty"`
+	Text string `json:"text"`
+}
+
+func commentViewOf(c domain.Comment) commentView {
+	v := commentView{ID: c.ID, At: stamp(c.At), By: c.By, Repo: c.Repo, Path: c.Path, Start: c.Start, End: c.End,
+		Side: c.Side, Quote: c.Quote, Text: c.Text, Replies: []replyView{}, Resolved: c.Resolved, ResolvedBy: c.ResolvedBy}
+	if c.ResolvedAt != nil {
+		v.ResolvedAt = stamp(*c.ResolvedAt)
+	}
+	for _, r := range c.Replies {
+		v.Replies = append(v.Replies, replyView{At: stamp(r.At), By: r.By, Text: r.Text})
+	}
+	return v
+}
+
+// commentRequest is what a page may do to the comments: add one, reply to one,
+// resolve or reopen one, or take one out.
+type commentRequest struct {
+	Multiverse string `json:"multiverse"`
+	Universe   string `json:"universe"`
+	Action     string `json:"action"`
+	ID         string `json:"id,omitempty"`
+	Repo       string `json:"repo,omitempty"`
+	Path       string `json:"path,omitempty"`
+	Start      int    `json:"start,omitempty"`
+	End        int    `json:"end,omitempty"`
+	Side       string `json:"side,omitempty"`
+	Quote      string `json:"quote,omitempty"`
+	Text       string `json:"text,omitempty"`
+	By         string `json:"by,omitempty"`
+}
+
+// saveRequest is a file's new text, and the version of it the edit began from.
+type saveRequest struct {
+	Multiverse string `json:"multiverse"`
+	Universe   string `json:"universe"`
+	Repo       string `json:"repo"`
+	File       string `json:"file"`
+	Text       string `json:"text"`
+	SHA256     string `json:"sha256"`
 }

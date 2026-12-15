@@ -43,9 +43,10 @@ type fake struct {
 	asked []string
 	did   []opRequest
 	// hold, when set, makes Do wait on it, so an operation can be in progress.
-	hold   chan struct{}
-	config configView
-	notes  []noteView
+	hold     chan struct{}
+	config   configView
+	notes    []noteView
+	comments []commentView
 	// doErr is what Do returns.
 	doErr error
 	// containers, stats and logText answer the side panel; logHold keeps a log
@@ -140,6 +141,42 @@ func (f *fake) Diff(_ context.Context, ws, u, repo, scope, base string) (diffFil
 }
 func (f *fake) File(_ context.Context, ws, u, repo, file string) (fileContentView, error) {
 	return fileContentView{Path: file}, f.err
+}
+func (f *fake) SaveFile(_ context.Context, r saveRequest) (fileContentView, error) {
+	f.ask("save:" + r.Multiverse + ":" + r.Universe + ":" + r.Repo + ":" + r.File + ":" + r.SHA256)
+	return fileContentView{Path: r.File, Text: r.Text}, f.err
+}
+func (f *fake) Comments(_ context.Context, ws, u string) ([]commentView, error) {
+	f.ask("comments:" + ws + ":" + u)
+	return f.comments, f.err
+}
+func (f *fake) Comment(_ context.Context, r commentRequest) ([]commentView, error) {
+	f.ask("comment:" + r.Multiverse + ":" + r.Universe + ":" + r.Action + ":" + r.ID + ":" + r.Text)
+	if f.err != nil {
+		return nil, f.err
+	}
+	now := time.Now().UTC().Format(time.RFC3339)
+	switch r.Action {
+	case "add":
+		f.comments = append(f.comments, commentView{ID: fmt.Sprintf("c%d", len(f.comments)+1), At: now, By: r.By, Repo: r.Repo, Path: r.Path,
+			Start: r.Start, End: r.End, Side: r.Side, Quote: r.Quote, Text: r.Text, Replies: []replyView{}})
+	default:
+		for i, c := range f.comments {
+			if c.ID != r.ID {
+				continue
+			}
+			switch r.Action {
+			case "reply":
+				f.comments[i].Replies = append(c.Replies, replyView{At: now, By: r.By, Text: r.Text})
+			case "resolve", "reopen":
+				f.comments[i].Resolved = r.Action == "resolve"
+			case "rm":
+				f.comments = append(f.comments[:i], f.comments[i+1:]...)
+			}
+			break
+		}
+	}
+	return f.comments, nil
 }
 func (f *fake) Patch(_ context.Context, ws, u, repo, scope, base, file string) (patchView, error) {
 	f.ask("patch:" + ws + ":" + u + ":" + repo + ":" + scope + ":" + base + ":" + file)
@@ -1199,6 +1236,53 @@ func TestAUniversesJournalIsReadAndAddedTo(t *testing.T) {
 	rec = do(t, h, "POST", "/api/universe/notes", body, actionHeaders)
 	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "at most 8192") {
 		t.Errorf("a note too long: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// Comments are read and written like the journal; a write answers with them all.
+func TestCommentsAreReadAndWritten(t *testing.T) {
+	f := &fake{}
+	_, h := serve(t, f, Options{})
+	body := `{"multiverse":"acme","universe":"1","action":"add","repo":"api","path":"a.go","start":3,"text":"why?"}`
+	rec := do(t, h, "POST", "/api/universe/comments", body, actionHeaders)
+	var got struct{ Comments []commentView }
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || rec.Code != 200 || len(got.Comments) != 1 || got.Comments[0].Path != "a.go" {
+		t.Fatalf("add: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(t, h, "GET", "/api/universe/comments?multiverse=acme&universe=1", "", nil); rec.Code != 200 || !strings.Contains(f.asks(), "comments:acme:1") {
+		t.Errorf("read: %d %s", rec.Code, f.asks())
+	}
+	if rec := do(t, h, "GET", "/api/universe/comments?multiverse=acme", "", nil); rec.Code != http.StatusBadRequest {
+		t.Errorf("without a universe: %d", rec.Code)
+	}
+	if rec := do(t, h, "POST", "/api/universe/comments", body, map[string]string{"Content-Type": "application/json"}); rec.Code != http.StatusForbidden {
+		t.Errorf("without the CSRF header: %d", rec.Code)
+	}
+	_, ro := serve(t, &fake{}, Options{ReadOnly: true})
+	if rec := do(t, ro, "POST", "/api/universe/comments", body, actionHeaders); rec.Code != http.StatusForbidden {
+		t.Errorf("read-only: %d", rec.Code)
+	}
+}
+
+// A save over a file that moved on is a conflict, and says what the file is now.
+func TestSavingAFileThatChangedIsAConflict(t *testing.T) {
+	f := &fake{}
+	_, h := serve(t, f, Options{})
+	body := `{"multiverse":"acme","universe":"1","repo":"api","file":"a.go","text":"x","sha256":"abc"}`
+	if rec := do(t, h, "POST", "/api/universe/file", body, actionHeaders); rec.Code != 200 || !strings.Contains(f.asks(), "save:acme:1:api:a.go:abc") {
+		t.Fatalf("save: %d %s %s", rec.Code, rec.Body, f.asks())
+	}
+	f.err = fmt.Errorf("a.go: %w", app.ErrFileChanged)
+	rec := do(t, h, "POST", "/api/universe/file", body, actionHeaders)
+	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), `"current"`) {
+		t.Errorf("conflict: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(t, h, "POST", "/api/universe/file", `{"multiverse":"acme"}`, actionHeaders); rec.Code != http.StatusBadRequest {
+		t.Errorf("without a file: %d", rec.Code)
+	}
+	_, ro := serve(t, &fake{}, Options{ReadOnly: true})
+	if rec := do(t, ro, "POST", "/api/universe/file", body, actionHeaders); rec.Code != http.StatusForbidden {
+		t.Errorf("read-only: %d", rec.Code)
 	}
 }
 

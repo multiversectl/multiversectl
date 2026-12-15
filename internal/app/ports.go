@@ -751,6 +751,11 @@ type Store interface {
 	Notes(id string) ([]domain.Note, error)
 	CreateNote(id string, n domain.Note) error
 	SaveNote(id string, n domain.Note) error
+	// Comments are the remarks left on a universe's code, removed ones
+	// included, in the order they were made; Create and Save are as for notes.
+	Comments(id string) ([]domain.Comment, error)
+	CreateComment(id string, c domain.Comment) error
+	SaveComment(id string, c domain.Comment) error
 }
 
 // Output is the presentation port; use cases never write to stdout directly.

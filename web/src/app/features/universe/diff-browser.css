@@ -1,57 +1,70 @@
 :host { display: block; container-type: inline-size }
-.body { display: grid; grid-template-columns: minmax(200px, 280px) minmax(0, 1fr); gap: 16px; align-items: start }
+/* The tree is as wide as it was dragged to; the file takes the rest. */
+.body { display: grid; grid-template-columns: var(--tree, 280px) minmax(0, 1fr); gap: 14px; align-items: start }
 .body.single { grid-template-columns: minmax(0, 1fr) }
 /* Too narrow for both side by side: the tree goes above, short, and scrolls. */
-@container (max-width: 720px) {
+@container (max-width: 760px) {
   .body { grid-template-columns: minmax(0, 1fr) }
   .tree { position: static; max-height: 14rem }
+  .grip { display: none }
 }
 .tree ul { list-style: none; margin: 0; padding: 0 }
-.tree { position: sticky; top: calc(var(--top) + 12px); max-height: calc(100vh - var(--top) - 40px); overflow: auto; display: flex; flex-direction: column; gap: 8px }
+/* The tree stays in sight under the code tab's sticky bar, whose height --stick carries. */
+.tree { position: sticky; top: calc(var(--top) + var(--stick, 0px) + 8px); max-height: calc(100vh - var(--top) - var(--stick, 0px) - 24px); overflow: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 6px }
 .tree li.d1 { padding-left: 12px } .tree li.d2 { padding-left: 24px } .tree li.d3 { padding-left: 36px }
 .tree li.d4 { padding-left: 48px } .tree li.d5 { padding-left: 60px } .tree li.d6 { padding-left: 72px }
 .dir, .node { display: flex; align-items: center; gap: 6px; width: 100%; padding: 3px 6px; border: 0; background: none; color: var(--text); font: 400 .86rem var(--sans); text-align: left; cursor: pointer; border-radius: var(--r-sm) }
 .dir { color: var(--muted) } .dir:hover, .node:hover { background: var(--sunk) }
-.node.active { background: var(--accent-soft) } .node.open .fname { font-weight: 600 }
+.node.active { background: var(--accent-soft) }
 .fname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0 }
 .stat { display: inline-flex; gap: 5px; font-size: .78rem }
+.cmt { display: inline-flex; align-items: center; gap: 3px; font: 600 .74rem var(--sans); color: var(--warn) }
 .mark { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 4px; font: 600 .7rem var(--mono); background: var(--sunk); color: var(--muted); flex: none }
 .mark.added, .mark.untracked { background: var(--ok-bg); color: var(--ok) } .mark.deleted { background: var(--bad-bg); color: var(--bad) }
 .mark.modified { background: var(--info-bg); color: var(--info) } .mark.renamed { background: var(--warn-bg); color: var(--warn) }
 .add { color: var(--ok); font-weight: 500 } .del { color: var(--bad); font-weight: 500 }
 .small { font-size: .82rem } .grow { flex: 1 }
+/* The gap between the tree and the file is a handle for the tree's width. */
+.body { position: relative }
+.grip { position: absolute; top: 0; bottom: 0; left: calc(var(--tree, 280px) + 3px); width: 8px; cursor: col-resize; border-radius: 4px; touch-action: none; z-index: 2 }
+.grip:hover, .grip:focus-visible { background: var(--accent-soft); outline: none }
 
-/* Commits | Files changed, as a review shows them. */
-.views { display: flex; gap: 4px; margin: 0 0 12px; border-bottom: 1px solid var(--line) }
+/* Commits | Files changed | Comments, as a review shows them. */
+.views { display: flex; align-items: center; gap: 4px; margin: 0 0 12px; border-bottom: 1px solid var(--line) }
 .view { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font: 500 .88rem var(--sans); cursor: pointer }
 .view:hover { color: var(--text) }
 .view.on { color: var(--text); border-bottom-color: var(--accent) }
 .count { padding: 0 7px; border-radius: 99px; background: var(--sunk); font-size: .76rem; color: var(--muted) }
+.count.hot { background: var(--warn-bg); color: var(--warn); font-weight: 600 }
+.keys { padding-right: 4px }
 
-/* One diff at a time, under a bar that stays in sight while it is read. */
-.pane { min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); scroll-margin-top: calc(var(--top) - 1px) }
-.filebar { position: sticky; top: var(--top); z-index: 1; display: flex; align-items: center; gap: 8px; padding: 7px 10px 7px 12px; background: var(--panel); border-bottom: 1px solid var(--line); border-radius: var(--r-lg) var(--r-lg) 0 0 }
+/* One file at a time, under a bar that stays in sight while it is read. */
+.pane { min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); scroll-margin-top: calc(var(--top) + var(--stick, 0px) - 1px); overflow: clip }
+.filebar { position: sticky; top: calc(var(--top) + var(--stick, 0px)); z-index: 3; display: flex; flex-direction: column; background: var(--panel); border-bottom: 1px solid var(--line); border-radius: var(--r-lg) var(--r-lg) 0 0 }
+.fileline, .tools, .editbar { display: flex; align-items: center; gap: 8px; padding: 6px 10px 6px 12px; flex-wrap: wrap; row-gap: 6px }
+.tools { padding-top: 0 }
 .filebar.loading .fpath { opacity: .55 }
-.fpath { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .86rem; font-weight: 600 }
+.fpath { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .88rem; font-weight: 600 }
 .steps { display: inline-flex; align-items: center; gap: 2px }
 
-/* Diff | Raw | Rendered, how the picked file is shown. */
-.modes { display: inline-flex; border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; flex: none }
-.modes button { font: 500 .78rem var(--sans); color: var(--muted); background: none; border: 0; padding: 4px 9px; min-height: 26px; cursor: pointer }
-.modes button + button { border-left: 1px solid var(--line) }
-.modes button.on { background: var(--accent-soft); color: var(--text) }
-.modes button:hover:not(.on) { color: var(--text) }
-.wrapbtn.on { color: var(--accent); background: var(--accent-soft) }
+/* The page's segmented choices, at the size of the bar's other controls. */
+.tools .seg button { display: inline-flex; align-items: center; gap: 5px; font-size: .78rem; padding: 4px 9px; min-height: 26px }
+.toggle.on { color: var(--accent); background: var(--accent-soft) }
 .empty { padding: 14px; margin: 0 }
-/* The bar carries a few controls; let them wrap rather than overflow when narrow. */
-.filebar { flex-wrap: wrap; row-gap: 6px }
 
-/* Expanded: a repo toolbar on top, the tree and the viewer filling the rest. */
+.editbar { border-top: 1px solid var(--line-soft); background: var(--sunk) }
+.editbar .warn { display: inline-flex; align-items: center; gap: 6px; color: var(--warn); font-size: .84rem; font-weight: 500 }
+.btn.danger { color: var(--bad) }
+
+/* The comments of a repository, in a column of their own. */
+.commentlist { display: flex; flex-direction: column; gap: 2px; max-width: 980px }
+.commentlist code { font-family: var(--mono); font-size: .9em }
+
+/* Expanded: a repo toolbar on top, the tree and the file filling the rest. */
 .layout.expanded { position: fixed; inset: 0; z-index: 60; height: 100vh; height: 100dvh; margin: 0; padding: 12px;
-  display: flex; flex-direction: column; gap: 10px; background: var(--bg); overflow: hidden }
-.layout.expanded .body { flex: 1; min-height: 0; gap: 12px; align-items: stretch; grid-template-columns: minmax(220px, 320px) minmax(0, 1fr) }
-.layout.expanded .body.single { grid-template-columns: minmax(0, 1fr) }
-.layout.expanded .tree { position: static; top: auto; max-height: none; height: 100%; overflow: auto; padding-right: 8px; border-right: 1px solid var(--line) }
+  display: flex; flex-direction: column; gap: 10px; background: var(--bg); overflow: hidden; --stick: 0px }
+.layout.expanded .body { flex: 1; min-height: 0; align-items: stretch }
+.layout.expanded .tree { position: relative; top: auto; max-height: none; height: 100%; overflow: auto; border-right: 1px solid var(--line) }
 /* The file filter stays put while the list under it scrolls. */
 .layout.expanded .tree input { position: sticky; top: 0; z-index: 2 }
 .layout.expanded .pane { height: 100%; overflow: auto }
@@ -60,11 +73,11 @@
 .rtab { font: 500 .88rem var(--sans); color: var(--muted); background: none; border: 1px solid transparent; border-radius: var(--r-md); padding: 5px 11px; cursor: pointer }
 .rtab:hover { color: var(--text); background: var(--sunk) } .rtab.on { color: var(--text); background: var(--accent-soft) }
 .emptybody { padding: 28px 4px; color: var(--muted) }
-.emptybody p { margin: 0 }
+.emptybody p { margin: 0 0 6px }
 .loadbody { display: flex; flex-direction: column; gap: 10px; padding: 4px 0 }
-.layout.expanded .emptybody { flex: 1; min-height: 0; display: grid; place-items: center }
+.layout.expanded .emptybody { flex: 1; min-height: 0; display: grid; place-items: center; align-content: center }
 .layout.expanded .loadbody { flex: 1; min-height: 0 }
-.layout.expanded .commits { flex: 1; min-height: 0; overflow: auto }
+.layout.expanded .commits, .layout.expanded .commentlist { flex: 1; min-height: 0; overflow: auto; max-width: none }
 .layout.expanded .views { flex: none }
 
 .commits { list-style: none; margin: 0; padding: 0 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg) }

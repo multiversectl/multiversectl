@@ -9,16 +9,22 @@
     </div>
   }
 
-  @if (hasCommits()) {
-    <div class="views" role="tablist" aria-label="Commits or files">
+  <div class="views" role="tablist" aria-label="Commits, files or comments">
+    @if (hasCommits()) {
       <button type="button" role="tab" class="view" [class.on]="view() === 'commits'" [attr.aria-selected]="view() === 'commits'" (click)="view.set('commits')">
         <mv-icon name="git" /> Commits <span class="count">{{ commits().length }}</span>
       </button>
-      <button type="button" role="tab" class="view" [class.on]="view() === 'files'" [attr.aria-selected]="view() === 'files'" (click)="view.set('files')">
-        <mv-icon name="doc" /> Files changed <span class="count">{{ files()?.length ?? 0 }}</span>
-      </button>
-    </div>
-  }
+    }
+    <button type="button" role="tab" class="view" [class.on]="view() === 'files'" [attr.aria-selected]="view() === 'files'" (click)="view.set('files')">
+      <mv-icon name="doc" /> Files changed <span class="count">{{ files()?.length ?? 0 }}</span>
+    </button>
+    <button type="button" role="tab" class="view" [class.on]="view() === 'comments'" [attr.aria-selected]="view() === 'comments'" (click)="view.set('comments')"
+            title="Comments on this repository's code, for whoever works in the universe">
+      <mv-icon name="comment" /> Comments <span class="count" [class.hot]="openCount()">{{ openCount() }}@if (repoComments().length > openCount()) {<span class="muted">/{{ repoComments().length }}</span>}</span>
+    </button>
+    <span class="grow"></span>
+    @if (view() === 'files' && navigable()) { <span class="keys muted small" title="Press [ or ] to step through the files">[ ] to step</span> }
+  </div>
 
   @if (view() === 'commits' && hasCommits()) {
     @if (files() === null && !commits().length) {
@@ -41,6 +47,17 @@
     } @else {
       <div class="emptybody"><p class="muted">No commits on this branch yet.</p></div>
     }
+  } @else if (view() === 'comments') {
+    <div class="commentlist">
+      @for (c of repoComments(); track c.id) {
+        <mv-comment-thread [comment]="c" [showWhere]="true" [showQuote]="true" [jumpable]="true" (jump)="jumpTo(c)" />
+      } @empty {
+        <div class="emptybody">
+          <p class="muted">No comments on {{ repo() }} yet.</p>
+          <p class="muted small">Click a line number in a diff or a file to comment on it, shift-click for a range, or use “Comment on file”. Whoever works in this universe reads them with <code>multiversectl universe comments</code>, and their replies show up here.</p>
+        </div>
+      }
+    </div>
   } @else if (error(); as e) {
     <div class="emptybody"><mv-error [message]="e" /></div>
   } @else if (files() === null) {
@@ -48,7 +65,7 @@
   } @else if (!files()!.length) {
     <div class="emptybody"><p class="muted">{{ emptyMessage() || 'Nothing changed.' }}</p></div>
   } @else {
-    <div class="body" [class.single]="!navigable()">
+    <div class="body" [class.single]="!navigable()" [style.--tree]="treeWidth() + 'px'">
       @if (navigable()) {
         <nav class="tree" aria-label="Changed files">
           <input type="search" name="filter-files" placeholder="Filter files" aria-label="Filter the changed files" [value]="filter()" (input)="filter.set($any($event.target).value)" />
@@ -63,6 +80,7 @@
                   <button type="button" class="node" [class.active]="active() === r.file.path" [attr.aria-current]="active() === r.file.path ? 'true' : null" [title]="title(r.file)" (click)="show(r.file.path)">
                     <span class="mark" [class]="r.file.status">{{ mark[r.file.status] || '?' }}</span>
                     <span class="fname">{{ r.name }}</span>
+                    @if (openByFile().get(r.file.path); as n) { <span class="cmt" [title]="n + ' open comment' + (n === 1 ? '' : 's')"><mv-icon name="comment" />{{ n }}</span> }
                     @if (!r.file.binary) { <span class="stat"><b class="add">+{{ r.file.added }}</b><b class="del">−{{ r.file.removed }}</b></span> }
                   </button>
                 }
@@ -70,39 +88,100 @@
             } @empty { <li class="muted small">No file matches.</li> }
           </ul>
         </nav>
+        <div class="grip" role="separator" aria-orientation="vertical" aria-label="Width of the file list" tabindex="0" [attr.aria-valuenow]="treeWidth()" aria-valuemin="200" aria-valuemax="560"
+               title="Drag to widen or narrow the file list" (pointerdown)="dragStart($event)" (pointermove)="dragMove($event)" (pointerup)="dragEnd()" (pointercancel)="dragEnd()" (keydown)="widthKey($event)"></div>
       }
-      <section class="pane" aria-label="Diff">
+      <section class="pane" aria-label="File">
         @if (file(); as f) {
           <header class="filebar" [class.loading]="active() !== shown()">
-            <span class="mark" [class]="f.status" [title]="f.status">{{ mark[f.status] || '?' }}</span>
-            <span class="fpath mono" [title]="title(f)">{{ title(f) }}</span>
-            @if (f.binary) { <span class="muted small">binary</span> } @else { <b class="add">+{{ f.added }}</b><b class="del">−{{ f.removed }}</b> }
-            <mv-copy [text]="f.path" label="Path" />
-            @if (fullPath()) { <mv-copy [text]="fullPath()" label="Full path" /> }
-            <span class="modes seg" role="group" aria-label="View mode">
-              <button type="button" [class.on]="mode() === 'diff'" (click)="setMode('diff')">Diff</button>
-              <button type="button" [class.on]="mode() === 'raw'" (click)="setMode('raw')">Raw</button>
-              @if (isMarkdown()) { <button type="button" [class.on]="mode() === 'rendered'" (click)="setMode('rendered')">Rendered</button> }
-            </span>
-            @if (mode() !== 'rendered') {
-              <button type="button" class="btn small ghost wrapbtn" [class.on]="wrap()" (click)="toggleWrap()" [attr.aria-pressed]="wrap()" title="Wrap long lines">Wrap</button>
-            }
-            @if (navigable()) {
-              <span class="steps">
-                <button type="button" class="btn small ghost" [disabled]="index() <= 0" title="Previous file" aria-label="Previous file" (click)="step(-1)"><mv-icon name="chevronLeft" /></button>
-                <span class="muted small">{{ index() + 1 }}/{{ files()!.length }}</span>
-                <button type="button" class="btn small ghost" [disabled]="index() >= files()!.length - 1" title="Next file" aria-label="Next file" (click)="step(1)"><mv-icon name="chevron" /></button>
-              </span>
+            <div class="fileline">
+              @if (navigable()) {
+                <span class="steps">
+                  <button type="button" class="btn small ghost" [disabled]="index() <= 0" title="Previous file ([)" aria-label="Previous file" (click)="step(-1)"><mv-icon name="chevronLeft" /></button>
+                  <span class="muted small">{{ index() + 1 }}/{{ files()!.length }}</span>
+                  <button type="button" class="btn small ghost" [disabled]="index() >= files()!.length - 1" title="Next file (])" aria-label="Next file" (click)="step(1)"><mv-icon name="chevron" /></button>
+                </span>
+              }
+              <span class="mark" [class]="f.status" [title]="f.status">{{ mark[f.status] || '?' }}</span>
+              <span class="fpath mono" [title]="title(f)">{{ title(f) }}</span>
+              @if (f.binary) { <span class="muted small">binary</span> } @else { <b class="add">+{{ f.added }}</b><b class="del">−{{ f.removed }}</b> }
+              <mv-copy [text]="f.path" label="Path" />
+              @if (fullPath()) { <mv-copy [text]="fullPath()" label="Full path" /> }
+            </div>
+            <div class="tools">
+              @if (!editing()) {
+                <span class="seg" role="group" aria-label="What to show">
+                  <button type="button" [class.on]="mode() === 'diff'" [attr.aria-pressed]="mode() === 'diff'" (click)="setMode('diff')" title="What changed">Diff</button>
+                  <button type="button" [class.on]="mode() === 'raw'" [attr.aria-pressed]="mode() === 'raw'" (click)="setMode('raw')" title="The file as it is now">File</button>
+                  @if (isMarkdown()) { <button type="button" [class.on]="mode() === 'rendered'" [attr.aria-pressed]="mode() === 'rendered'" (click)="setMode('rendered')">Rendered</button> }
+                </span>
+                @if (mode() === 'diff') {
+                  <span class="seg" role="group" aria-label="Diff layout">
+                    <button type="button" [class.on]="layout() === 'unified'" [attr.aria-pressed]="layout() === 'unified'" (click)="setLayout('unified')" title="One column, removals above additions"><mv-icon name="rows" /> Unified</button>
+                    <button type="button" [class.on]="layout() === 'split'" [attr.aria-pressed]="layout() === 'split'" (click)="setLayout('split')" title="Before and after, side by side"><mv-icon name="columns" /> Split</button>
+                  </span>
+                }
+              }
+              @if (!editing() && mode() !== 'rendered' && !(mode() === 'diff' && layout() === 'split')) {
+                <button type="button" class="btn small ghost toggle" [class.on]="wrap()" (click)="toggleWrap()" [attr.aria-pressed]="wrap()" title="Wrap long lines">Wrap</button>
+              }
+              <span class="grow"></span>
+              @if (!readOnly() && !editing() && mode() !== 'rendered') {
+                <button type="button" class="btn small ghost" (click)="composeFile.set(true)" title="A comment on the whole file, for whoever works in this universe"><mv-icon name="comment" /> Comment on file</button>
+              }
+              @if (editable()) {
+                <label class="toggle-switch" [class.on]="editing()" title="Edit the file here and save it to the universe's checkout">
+                  <input type="checkbox" role="switch" [checked]="editing()" [attr.aria-checked]="editing()" (change)="toggleEdit(); $any($event.target).checked = editing()" />
+                  <span class="knob" aria-hidden="true"></span><mv-icon name="edit" /> Edit
+                </label>
+              }
+            </div>
+            @if (editing() && draft() !== null) {
+              <div class="editbar" role="status">
+                @if (conflict()) {
+                  <span class="warn"><mv-icon name="warn" /> {{ f.path }} changed on disk since it was opened — perhaps the agent wrote it.</span>
+                  <span class="grow"></span>
+                  <button type="button" class="btn small" (click)="takeTheirs()" title="Drop these edits and load the file as it is now">Load theirs</button>
+                  <button type="button" class="btn small danger" [disabled]="saving()" (click)="save(true)" title="Write these edits over the file as it is now">Overwrite</button>
+                } @else {
+                  <span class="muted small">{{ dirty() ? 'Unsaved changes' : 'No changes' }} · Ctrl+S saves</span>
+                  <span class="grow"></span>
+                  <button type="button" class="btn small ghost" [disabled]="!dirty() || saving()" (click)="discard()">Discard</button>
+                  <button type="button" class="btn small primary" [disabled]="!dirty() || saving()" [attr.aria-busy]="saving()" (click)="save()">Save</button>
+                }
+              </div>
             }
           </header>
-          @if (mode() === 'diff') {
-            <mv-patch-view [patch]="patches()[f.path]" [path]="f.path" [full]="true" [wrap]="wrap()" />
+
+          @if (editing()) {
+            @if (draft() !== null) {
+              <mv-code-editor [value]="draft()!" (valueChange)="draft.set($event)" [path]="f.path" (save)="save()" />
+            } @else if (contentError(); as e) {
+              <mv-error [message]="e" />
+            } @else {
+              <mv-skeleton height="8rem" />
+            }
+          } @else if (mode() === 'diff') {
+            @if (patchError(); as e) {
+              <mv-error [message]="e" />
+            } @else if (diffLines(); as lines) {
+              <mv-code-lines [lines]="lines" [layout]="layout()" [wrap]="wrap()" [repo]="repo()" [path]="f.path" [comments]="fileComments()"
+                             [canComment]="!readOnly()" [composeFile]="composeFile()" (composeFileChange)="composeFile.set($event)" />
+              @if (patchCut()) { <p class="muted small empty">… cut: the rest of this diff is not shown here.</p> }
+            } @else {
+              <mv-skeleton height="8rem" />
+            }
           } @else if (f.binary) {
             <p class="muted small empty">Binary file — not shown.</p>
           } @else if (contentError(); as e) {
             <mv-error [message]="e" />
           } @else if (fileText(); as c) {
-            <mv-file-view [content]="c.text" [path]="f.path" [mode]="fileMode()" [wrap]="wrap()" />
+            @if (mode() === 'rendered') {
+              <mv-file-view [content]="c.text" [path]="f.path" mode="rendered" />
+            } @else if (rawLines(); as lines) {
+              <mv-code-lines [lines]="lines" [wrap]="wrap()" [repo]="repo()" [path]="f.path" [comments]="fileComments()"
+                             [canComment]="!readOnly()" [composeFile]="composeFile()" (composeFileChange)="composeFile.set($event)" />
+            }
             @if (c.truncated) { <p class="muted small empty">… truncated at the preview limit.</p> }
           } @else {
             <mv-skeleton height="8rem" />

@@ -44,7 +44,7 @@
     }
   </header>
 
-  <div class="layout" [class.collapsed]="navCollapsed()">
+  <div class="layout" [class.collapsed]="navCollapsed()" [class.wide]="wide()">
     <nav class="side" aria-label="This universe">
       <button type="button" class="collapse" (click)="toggleNav()" [attr.aria-expanded]="!navCollapsed()"
               [attr.aria-label]="navCollapsed() ? 'Expand the navigation' : 'Collapse the navigation'" [attr.title]="navCollapsed() ? 'Expand the navigation' : 'Collapse the navigation'">

@@ -38,7 +38,14 @@
   .layout.collapsed { grid-template-columns: 48px minmax(0, 1fr) 300px }
   .summary { display: block; grid-column: 3; grid-row: 1; position: sticky; top: calc(var(--top) + 20px) }
   .peek-row { display: none }
+  /* The code tab keeps the width for itself, and the summary in its card. */
+  .layout.wide { grid-template-columns: 200px minmax(0, 1fr) }
+  .layout.wide.collapsed { grid-template-columns: 48px minmax(0, 1fr) }
+  .wide .summary { display: none }
+  .wide .peek-row { display: flex }
 }
+/* Less space between the sections and the code, which needs it more. */
+.layout.wide { gap: 24px }
 /* The strip scrolls on a narrow screen: a fade, not a scrollbar, says there is more past an edge. */
 @property --fade-start { syntax: "<length>"; inherits: false; initial-value: 0px }
 @property --fade-end { syntax: "<length>"; inherits: false; initial-value: 0px }

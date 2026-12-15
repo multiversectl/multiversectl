@@ -1,0 +1,186 @@
+import { ChangeDetectionStrategy, Component, computed, effect, input, model, signal, untracked } from '@angular/core';
+import { CommentView } from '../../core/models';
+import { CommentPlace } from './code-comments';
+import { CommentComposer, CommentThread } from './comment-thread';
+import { LineKind } from './patch';
+
+/** A numbered line, its code already coloured (html) or left as text (html null). */
+export interface Line { kind: LineKind; old?: number; new?: number; mark: string; code: string; html: string | null }
+export type Layout = 'unified' | 'split';
+
+type Side = 'old' | 'new';
+/** Which line of which text a line of the view is, for a comment on it. */
+interface Anchor { side: Side; n: number }
+interface Selection { side: Side; start: number; end: number }
+/** A row of the side-by-side view: the old line on the left, the new on the right, or one line across both. */
+interface Pair { left?: Line; right?: Line; full?: Line; li: number; ri: number; fi: number }
+
+/** The line a comment can be on: a removed line is in the old text, any other in the new. */
+function anchorOf(l: Line | undefined): Anchor | null {
+  if (!l) return null;
+  if (l.kind === 'rem' && l.old) return { side: 'old', n: l.old };
+  if ((l.kind === 'ins' || l.kind === 'ctx') && l.new) return { side: 'new', n: l.new };
+  return null;
+}
+const keyOf = (a: Anchor) => `${a.side}:${a.n}`;
+/** Where a comment's thread is drawn: under the last of its lines. */
+const commentKey = (c: CommentView) => `${c.side === 'old' ? 'old' : 'new'}:${c.end || c.start}`;
+
+/**
+ * Lines of code with their numbers, read as a diff (one column or two side by
+ * side) or as a file, and the comments on them drawn under the lines they are
+ * about. A line number is the handle: a click picks the line and opens a box
+ * for a comment, a shift-click stretches the pick to a range — on one side,
+ * since a range across the old and new text is not a place in either file.
+ *
+ * Only the gutter is a control. The code is left alone for selecting and
+ * copying, which is what most people do with it.
+ */
+@Component({
+  selector: 'mv-code-lines',
+  imports: [CommentThread, CommentComposer],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './code-lines.html',
+  styleUrl: './code-lines.css',
+})
+export class CodeLines {
+  readonly lines = input.required<Line[]>();
+  readonly layout = input<Layout>('unified');
+  readonly wrap = input(true);
+  readonly repo = input.required<string>();
+  readonly path = input.required<string>();
+  /** The comments on this file, open and resolved. */
+  readonly comments = input<CommentView[]>([]);
+  readonly canComment = input(true);
+  /** Whether the box for a comment on the whole file is open: the file bar's button sets it. */
+  readonly composeFile = model(false);
+
+
+  protected readonly sel = signal<Selection | null>(null);
+  /** Two number columns for a diff, one for a file. */
+  protected readonly twoNumbers = computed(() => this.lines().some((l) => l.kind !== 'ctx' || l.old !== undefined));
+  protected readonly split = computed(() => this.layout() === 'split' && this.twoNumbers());
+  protected readonly anchors = computed(() => this.lines().map(anchorOf));
+  /** The number columns are as wide as the largest number in them. */
+  protected readonly numWidth = computed(() => {
+    let most = 0;
+    for (const l of this.lines()) most = Math.max(most, l.old ?? 0, l.new ?? 0);
+    return `calc(${String(most).length}ch + 22px)`;
+  });
+
+  protected readonly pairs = computed<Pair[]>(() => {
+    if (!this.split()) return [];
+    const out: Pair[] = [];
+    const ls = this.lines();
+    let i = 0;
+    while (i < ls.length) {
+      const l = ls[i];
+      if (l.kind === 'hunk' || l.kind === 'meta') { out.push({ full: l, li: -1, ri: -1, fi: i }); i++; continue; }
+      if (l.kind === 'ctx') { out.push({ left: l, right: l, li: i, ri: i, fi: -1 }); i++; continue; }
+      // A run of removals and the additions after it face each other, line for line.
+      const rem: number[] = [], ins: number[] = [];
+      while (i < ls.length && ls[i].kind === 'rem') rem.push(i++);
+      while (i < ls.length && ls[i].kind === 'ins') ins.push(i++);
+      for (let k = 0; k < Math.max(rem.length, ins.length); k++) {
+        const a = rem[k] ?? -1, b = ins[k] ?? -1;
+        out.push({ left: a >= 0 ? ls[a] : undefined, right: b >= 0 ? ls[b] : undefined, li: a, ri: b, fi: -1 });
+      }
+    }
+    return out;
+  });
+
+  /** The threads, by the line they hang under. */
+  private readonly byKey = computed(() => {
+    const m = new Map<string, CommentView[]>();
+    for (const c of this.comments()) {
+      if (!c.start) continue;
+      const k = commentKey(c);
+      m.set(k, [...(m.get(k) ?? []), c]);
+    }
+    return m;
+  });
+  /** The lines that have a comment, for a mark in the gutter. */
+  private readonly marked = computed(() => {
+    const s = new Set<string>();
+    for (const c of this.comments()) {
+      if (!c.start) continue;
+      const side = c.side === 'old' ? 'old' : 'new';
+      for (let n = c.start; n <= (c.end || c.start); n++) s.add(`${side}:${n}`);
+    }
+    return s;
+  });
+  protected readonly fileComments = computed(() => this.comments().filter((c) => !c.start));
+  /**
+   * Comments on lines this view does not show: outside the diff's hunks, or on
+   * old lines when the file is shown as it is now. They go at the top, with
+   * the lines they were about quoted, rather than nowhere.
+   */
+  protected readonly elsewhere = computed(() => {
+    const shown = new Set(this.anchors().filter((a): a is Anchor => !!a).map(keyOf));
+    return this.comments().filter((c) => c.start && !shown.has(commentKey(c)));
+  });
+
+  constructor() {
+    // Another file is another place: what was picked in the last one is not in this one.
+    effect(() => { this.path(); this.repo(); untracked(() => this.sel.set(null)); });
+  }
+
+  protected threadsAt(i: number): CommentView[] {
+    const a = this.anchors()[i];
+    return a ? this.byKey().get(keyOf(a)) ?? [] : [];
+  }
+  protected composerAt(i: number): boolean {
+    const a = this.anchors()[i], s = this.sel();
+    return !!a && !!s && a.side === s.side && a.n === s.end;
+  }
+  protected selected(i: number): boolean {
+    const a = this.anchors()[i], s = this.sel();
+    return !!a && !!s && a.side === s.side && a.n >= s.start && a.n <= s.end;
+  }
+  protected hasComment(i: number): boolean {
+    const a = this.anchors()[i];
+    return !!a && this.marked().has(keyOf(a));
+  }
+
+  /** Where a pair of the side-by-side view hangs its threads and its box: after the side that has them. */
+  protected pairIndexes(p: Pair): number[] {
+    if (p.li >= 0 && p.li === p.ri) return [p.li];
+    return [p.li, p.ri].filter((i) => i >= 0);
+  }
+
+  protected readonly place = computed<CommentPlace | null>(() => {
+    const s = this.sel();
+    if (!s) return null;
+    const quote = this.lines()
+      .filter((l) => { const a = anchorOf(l); return a && a.side === s.side && a.n >= s.start && a.n <= s.end; })
+      .map((l) => l.code).join('\n');
+    return { repo: this.repo(), path: this.path(), start: s.start, end: s.end, side: s.side, quote };
+  });
+  protected readonly filePlace = computed<CommentPlace>(() => ({ repo: this.repo(), path: this.path() }));
+
+  /** A click on a line number picks it; with shift, stretches the pick to it. */
+  protected pick(e: MouseEvent, i: number): void {
+    if (!this.canComment()) return;
+    const a = this.anchors()[i];
+    if (!a) return;
+    e.preventDefault();
+    const s = this.sel();
+    if (e.shiftKey && s && s.side === a.side) {
+      const from = a.n < s.start ? a.n : s.start;
+      const to = a.n < s.start ? s.end : a.n;
+      this.sel.set({ side: a.side, start: from, end: to });
+    } else if (s && s.side === a.side && s.start === a.n && s.end === a.n) {
+      this.sel.set(null);   // the same line again: put it down
+    } else {
+      this.sel.set({ side: a.side, start: a.n, end: a.n });
+    }
+    // Text the shift-click would have selected is not what was meant.
+    window.getSelection()?.removeAllRanges();
+  }
+
+  protected numTitle(i: number): string | null {
+    return this.canComment() && this.anchors()[i] ? 'Comment on this line · shift-click for a range' : null;
+  }
+
+  protected closeComposer(): void { this.sel.set(null); }
+}

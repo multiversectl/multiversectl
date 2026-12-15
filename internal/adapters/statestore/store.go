@@ -281,8 +281,11 @@ func (s *Store) CreateNote(id string, n domain.Note) error {
 // one level at a time: making the whole path would make the universe's own
 // directory too, and so bring back a universe that was removed while a note
 // was being written for it.
-func (s *Store) makeNotesDir(id string) error {
-	for _, dir := range []string{s.ownPath(id), s.notesPath(id)} {
+func (s *Store) makeNotesDir(id string) error { return s.makeOwnDir(id, s.notesPath(id)) }
+
+// makeOwnDir makes one directory under the universe's own, the same way.
+func (s *Store) makeOwnDir(id, sub string) error {
+	for _, dir := range []string{s.ownPath(id), sub} {
 		switch err := os.Mkdir(dir, 0o755); {
 		case err == nil, errors.Is(err, fs.ErrExist):
 		case errors.Is(err, fs.ErrNotExist):
@@ -304,6 +307,91 @@ func (s *Store) SaveNote(id string, n domain.Note) error {
 	}
 	if err := writeAtomic(s.notePath(id, n.ID), data); err != nil {
 		return fmt.Errorf("write note %s of universe %s: %w", n.ID, id, err)
+	}
+	return nil
+}
+
+// Comments on the code: the same arrangement as the journal, a file to a
+// comment under .multiverse/comments, so a person commenting in the web view
+// and an agent replying from a shell never rewrite each other's file.
+const commentsDir = "comments"
+
+func (s *Store) commentsPath(id string) string { return filepath.Join(s.ownPath(id), commentsDir) }
+
+func (s *Store) commentPath(id, commentID string) string {
+	return filepath.Join(s.commentsPath(id), commentID+noteExt)
+}
+
+// Comments reads every comment, removed ones included, in the order they were made.
+func (s *Store) Comments(id string) ([]domain.Comment, error) {
+	dir := s.commentsPath(id)
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read the comments of universe %s: %w", id, err)
+	}
+	out := make([]domain.Comment, 0, len(entries))
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), noteExt) {
+			continue
+		}
+		path := filepath.Join(dir, e.Name())
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return nil, fmt.Errorf("read comment %s of universe %s: %w", e.Name(), id, err)
+		}
+		if len(bytes.TrimSpace(data)) == 0 {
+			continue
+		}
+		var c domain.Comment
+		if err := json.Unmarshal(data, &c); err != nil {
+			return nil, fmt.Errorf("parse %s: %w", path, err)
+		}
+		out = append(out, c)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		a, b := domain.CommentNumber(out[i].ID), domain.CommentNumber(out[j].ID)
+		if a != b {
+			return a < b
+		}
+		return out[i].ID < out[j].ID
+	})
+	return out, nil
+}
+
+// CreateComment writes a comment under an id not taken yet, domain.ErrExists when it is.
+func (s *Store) CreateComment(id string, c domain.Comment) error {
+	data, err := json.Marshal(c)
+	if err != nil {
+		return fmt.Errorf("encode the comment: %w", err)
+	}
+	if err := s.makeOwnDir(id, s.commentsPath(id)); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(s.commentPath(id, c.ID), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+	if errors.Is(err, fs.ErrExist) {
+		return fmt.Errorf("universe %s already has a comment %s: %w", id, c.ID, domain.ErrExists)
+	}
+	if err != nil {
+		return fmt.Errorf("write comment %s of universe %s: %w", c.ID, id, err)
+	}
+	if _, err := f.Write(data); err != nil {
+		f.Close()
+		return fmt.Errorf("write comment %s of universe %s: %w", c.ID, id, err)
+	}
+	return f.Close()
+}
+
+// SaveComment writes over one comment: a reply, a resolution, a tombstone.
+func (s *Store) SaveComment(id string, c domain.Comment) error {
+	data, err := json.Marshal(c)
+	if err != nil {
+		return fmt.Errorf("encode the comment: %w", err)
+	}
+	if err := writeAtomic(s.commentPath(id, c.ID), data); err != nil {
+		return fmt.Errorf("write comment %s of universe %s: %w", c.ID, id, err)
 	}
 	return nil
 }

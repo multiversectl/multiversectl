@@ -1,0 +1,44 @@
+package statestore
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/multiversectl/multiversectl/internal/domain"
+)
+
+// Comments are kept as notes are: a file each, read back in id order, an id
+// never taken twice, and gone with the universe.
+func TestCommentsAreADirectoryOfFiles(t *testing.T) {
+	root := t.TempDir()
+	s := saved(t, root, "3")
+	if cs, err := s.Comments("3"); err != nil || cs != nil {
+		t.Fatalf("none yet is no error: %v %v", cs, err)
+	}
+	at := time.Date(2026, 10, 30, 18, 50, 0, 0, time.UTC)
+	for _, c := range []domain.Comment{{ID: "c10", At: at, Repo: "api", Path: "a.go", Text: "ten"}, {ID: "c2", At: at, Repo: "api", Path: "a.go", Start: 4, End: 6, Text: "two"}} {
+		if err := s.CreateComment("3", c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.CreateComment("3", domain.Comment{ID: "c2", Text: "again"}); !errors.Is(err, domain.ErrExists) {
+		t.Fatalf("an id taken twice: %v", err)
+	}
+	c := domain.Comment{ID: "c2", At: at, Repo: "api", Path: "a.go", Text: "two", Resolved: true, Replies: []domain.Reply{{At: at, By: "claude", Text: "done"}}}
+	if err := s.SaveComment("3", c); err != nil {
+		t.Fatal(err)
+	}
+	cs, err := s.Comments("3")
+	if err != nil || len(cs) != 2 || cs[0].ID != "c2" || !cs[0].Resolved || cs[0].Replies[0].By != "claude" || cs[1].ID != "c10" {
+		t.Fatalf("read back %+v %v", cs, err)
+	}
+	if err := s.Delete("3"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "universes", "3", ownDir, commentsDir)); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the comments outlived their universe: %v", err)
+	}
+}

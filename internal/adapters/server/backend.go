@@ -74,6 +74,14 @@ type Backend interface {
 	// File is a repository file's current content (not a diff), for the viewer's
 	// raw and rendered modes.
 	File(ctx context.Context, multiverse, universe, repo, file string) (fileContentView, error)
+	// SaveFile writes a file the page's editor changed, refused when the file is
+	// no longer the version the edit began from.
+	SaveFile(ctx context.Context, r saveRequest) (fileContentView, error)
+	// Comments are the remarks left on a universe's code, the same ones
+	// `universe comments` reads; Comment adds, answers, settles or removes one
+	// and answers with the comments as they stand.
+	Comments(ctx context.Context, multiverse, universe string) ([]commentView, error)
+	Comment(ctx context.Context, r commentRequest) ([]commentView, error)
 	Logs(ctx context.Context, multiverse, universe, appKey, service string, tail int, follow bool, w io.Writer) error
 	// FleetStats reads every running container of one multiverse, or of all.
 	FleetStats(ctx context.Context, multiverse string) (fleetStatsView, error)
@@ -470,7 +478,57 @@ func (s Services) File(ctx context.Context, multiverse, universe, repo, file str
 	if err != nil {
 		return fileContentView{}, err
 	}
-	return fileContentView{Path: file, Text: fc.Text, Binary: fc.Binary, Truncated: fc.Truncated, Bytes: fc.Bytes}, nil
+	return fileContentView{Path: file, Text: fc.Text, Binary: fc.Binary, Truncated: fc.Truncated, Bytes: fc.Bytes, SHA256: fc.SHA256}, nil
+}
+
+func (s Services) SaveFile(ctx context.Context, r saveRequest) (fileContentView, error) {
+	svc, err := s.service(r.Multiverse)
+	if err != nil {
+		return fileContentView{}, err
+	}
+	fc, err := svc.WriteUniverseFile(ctx, r.Universe, r.Repo, r.File, r.Text, r.SHA256)
+	v := fileContentView{Path: r.File, Text: fc.Text, Binary: fc.Binary, Truncated: fc.Truncated, Bytes: fc.Bytes, SHA256: fc.SHA256}
+	return v, err
+}
+
+func (s Services) Comments(_ context.Context, multiverse, universe string) ([]commentView, error) {
+	svc, err := s.service(multiverse)
+	if err != nil {
+		return nil, err
+	}
+	list, err := svc.Comments(universe, app.CommentFilter{})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]commentView, 0, len(list))
+	for _, c := range list {
+		out = append(out, commentViewOf(c))
+	}
+	return out, nil
+}
+
+func (s Services) Comment(ctx context.Context, r commentRequest) ([]commentView, error) {
+	svc, err := s.service(r.Multiverse)
+	if err != nil {
+		return nil, err
+	}
+	switch r.Action {
+	case "add":
+		_, err = svc.AddComment(ctx, r.Universe, app.NewComment{Repo: r.Repo, Path: r.Path, Start: r.Start, End: r.End,
+			Side: r.Side, Quote: r.Quote, Text: r.Text, By: r.By})
+	case "reply":
+		_, err = svc.ReplyComment(ctx, r.Universe, r.ID, r.Text, r.By, nil)
+	case "resolve", "reopen":
+		_, err = svc.ResolveComment(ctx, r.Universe, r.ID, r.By, r.Action == "resolve")
+	case "rm":
+		_, err = svc.RemoveComment(ctx, r.Universe, r.ID)
+	default:
+		return nil, domain.Invalid("unknown action %q: add, reply, resolve, reopen or rm", r.Action)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return s.Comments(ctx, r.Multiverse, r.Universe)
 }
 
 // diffOf leaves out a change of nothing, so a page can ask whether there is one.

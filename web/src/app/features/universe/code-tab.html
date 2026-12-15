@@ -1,3 +1,5 @@
+<!-- The repositories, the branch and what is being read stay in sight while the code scrolls under them. -->
+<div class="stick" #stick>
 <div class="bar">
   @if (rows(); as list) {
     <div class="tabs repos" role="tablist" aria-label="Repositories" (keydown)="arrows($event, list.length, pickRepo.bind(this), repoIndex())">
@@ -21,6 +23,7 @@
           (dragleave)="over.set(null)">
           @if (r.review) { <mv-pr-icon [state]="r.review.state" /> }
           {{ r.repo }}
+          @if (comments.openByRepo().get(r.repo); as n) { <span class="cmt" [title]="n + ' open comment' + (n === 1 ? '' : 's')"><mv-icon name="comment" />{{ n }}</span> }
           @if (counts(r); as c) {
             <b class="add" [class.landed]="c.kind === 'landed'">+{{ c.d.added }}</b><b class="del" [class.landed]="c.kind === 'landed'">−{{ c.d.removed }}</b>
             @if (c.kind !== 'branch') { <span class="sr-only">{{ c.kind }}</span> }
@@ -51,10 +54,9 @@
   </button>
 </div>
 
-@if (error() && rows()) { <p class="muted small"><mv-badge tone="warn">the last read failed</mv-badge> {{ error() }}</p> }
+@if (error() && rows()) { <p class="muted small failed"><mv-badge tone="warn">the last read failed</mv-badge> {{ error() }}</p> }
 
 @if (row(); as r) {
-  <section class="repo" role="tabpanel" [attr.aria-label]="r.repo">
     <div class="head row">
       @if (r.branch) { <span class="chip" title="The branch checked out in this repository"><mv-icon name="branch" /> {{ r.branch }}</span> }
       <mv-pr-chip [review]="r.review" [error]="r.reviewError" [stat]="r.change" [base]="r.base" [landed]="!!r.landed" />
@@ -73,7 +75,12 @@
         }
       </div>
     }
-    <mv-diff-browser [multiverse]="store.multiverse()" [universe]="store.name()" [repo]="r.repo" [scope]="activeScope()" [base]="r.base ?? ''" [root]="r.path ?? ''" [tick]="tick()" [repos]="repoNames()" (repoChange)="select($event)" [emptyMessage]="nothingToRead()" />
+}
+</div>
+
+@if (row(); as r) {
+  <section class="repo" role="tabpanel" [attr.aria-label]="r.repo">
+    <mv-diff-browser [multiverse]="store.multiverse()" [universe]="store.name()" [repo]="r.repo" [scope]="activeScope()" [base]="r.base ?? ''" [root]="r.path ?? ''" [tick]="tick()" [repos]="repoNames()" (repoChange)="select($event)" [emptyMessage]="nothingToRead()" (saved)="reread(false)" />
   </section>
 } @else if (rows() && !rows()!.length) {
   <p class="muted">This universe has no repositories checked out.</p>

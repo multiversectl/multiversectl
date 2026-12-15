@@ -2,12 +2,17 @@ package server
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"math"
 	"os"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/multiversectl/multiversectl/internal/app"
 )
 
 // TestDevUI serves the web view over an invented project, for looking at it
@@ -17,6 +22,28 @@ import (
 //
 //	MVCTL_DEV_UI=1 go test ./internal/adapters/server -run TestDevUI -timeout 0
 type demo struct{ *fake }
+
+// The file the demo shows as it is now, and edits in place.
+var demoFile = "from decimal import Decimal\n\nfrom django.db import models\n\nfrom .customers import Customer\n\n\n" +
+	"class Invoice(models.Model):\n    \"\"\"An invoice as it was issued: what it is for, and to whom.\"\"\"\n\n" +
+	"    number = models.CharField(max_length=20, unique=True)\n    customer = models.ForeignKey(Customer, on_delete=models.PROTECT)\n" +
+	"    issued = models.DateField()\n" + strings.Repeat("    # …\n", 5) +
+	"    net = models.DecimalField(max_digits=10, decimal_places=2)\n    tax = models.DecimalField(max_digits=10, decimal_places=2, default=0)\n\n" +
+	"    @property\n    def total(self) -> Decimal:\n        return self.net + self.tax\n"
+
+func (d demo) File(_ context.Context, _, _, _, file string) (fileContentView, error) {
+	sum := sha256.Sum256([]byte(demoFile))
+	return fileContentView{Path: file, Text: demoFile, Bytes: int64(len(demoFile)), SHA256: hex.EncodeToString(sum[:])}, nil
+}
+
+func (d demo) SaveFile(ctx context.Context, r saveRequest) (fileContentView, error) {
+	cur, _ := d.File(ctx, "", "", "", r.File)
+	if cur.SHA256 != r.SHA256 {
+		return cur, app.ErrFileChanged
+	}
+	demoFile = r.Text
+	return d.File(ctx, "", "", "", r.File)
+}
 
 func (d demo) FleetStats(_ context.Context, _ string) (fleetStatsView, error) {
 	t := float64(time.Now().UnixMilli()) / 1000
@@ -232,7 +259,15 @@ func demoFleet() *fake {
 			{SHA: "3f1c2a1b0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b", Author: "robin", At: now.Add(-3 * time.Hour).Format(time.RFC3339),
 				Subject: "chore: rename the VAT tests to tax"},
 		}},
-		patch:   patchView{Path: "api/invoices/models.py", Patch: "diff --git a/api/invoices/models.py b/api/invoices/models.py\nindex 3f1c2a1..9b7d0e4 100644\n--- a/api/invoices/models.py\n+++ b/api/invoices/models.py\n@@ -18,7 +18,9 @@ class Invoice(models.Model):\n     customer = models.ForeignKey(Customer, on_delete=models.PROTECT)\n     issued = models.DateField()\n-    total = models.DecimalField(max_digits=10, decimal_places=2)\n+    net = models.DecimalField(max_digits=10, decimal_places=2)\n+    tax = models.DecimalField(max_digits=10, decimal_places=2, default=0)\n \n+    @property\n+    def total(self):\n+        return self.net + self.tax\n"},
+		patch: patchView{Path: "api/invoices/models.py", Patch: "diff --git a/api/invoices/models.py b/api/invoices/models.py\nindex 3f1c2a1..9b7d0e4 100644\n--- a/api/invoices/models.py\n+++ b/api/invoices/models.py\n@@ -18,7 +18,9 @@ class Invoice(models.Model):\n     customer = models.ForeignKey(Customer, on_delete=models.PROTECT)\n     issued = models.DateField()\n-    total = models.DecimalField(max_digits=10, decimal_places=2)\n+    net = models.DecimalField(max_digits=10, decimal_places=2)\n+    tax = models.DecimalField(max_digits=10, decimal_places=2, default=0)\n \n+    @property\n+    def total(self):\n+        return self.net + self.tax\n"},
+		comments: []commentView{
+			{ID: "c1", At: now.Add(-50 * time.Minute).Format(time.RFC3339), By: "user", Repo: "api", Path: "api/invoices/models.py", Start: 20, End: 21,
+				Quote:   "    net = models.DecimalField(max_digits=10, decimal_places=2)\n    tax = models.DecimalField(max_digits=10, decimal_places=2, default=0)",
+				Text:    "Should tax be nullable for the invoices imported before this?",
+				Replies: []replyView{{At: now.Add(-30 * time.Minute).Format(time.RFC3339), By: "claude", Text: "No: the migration fills it with 0 for those, so the total reads the same. Added a test for it in test_tax.py."}}},
+			{ID: "c2", At: now.Add(-20 * time.Minute).Format(time.RFC3339), By: "user", Repo: "api", Path: "api/invoices/tax.py",
+				Text: "Split the rounding into its own function, it is used by the export too.", Replies: []replyView{}},
+		},
 		logHold: true,
 		system: systemView{Server: versionInfo{Version: "1.4.0", Commit: "9f21c0a", Date: "2026-10-20"},
 			Format: "multiverse.dev/v1alpha1", Listen: "127.0.0.1:7777", Started: now.Add(-3 * time.Hour).Format(time.RFC3339),

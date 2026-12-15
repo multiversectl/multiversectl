@@ -141,6 +141,10 @@ func (s *Server) config(w http.ResponseWriter, r *http.Request) {
 // diff. A read, like the rest of the panel, and it names no path of its own:
 // the backend only answers for files that are in the change.
 func (s *Server) file(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodPost {
+		s.saveFile(w, r)
+		return
+	}
 	q := r.URL.Query()
 	project, universe, repo, file := q.Get("multiverse"), q.Get("universe"), q.Get("repo"), q.Get("file")
 	if project == "" || universe == "" || repo == "" || file == "" {
@@ -272,4 +276,67 @@ func (f *flushWriter) Write(p []byte) (int, error) {
 	n, err := f.w.Write(p)
 	_ = f.rc.Flush()
 	return n, err
+}
+
+// saveFile is the editor's write: a POST, so the guard has refused it already
+// on a read-only server and without the CSRF header. A file that moved on
+// since the editor read it is a conflict, answered with what it is now.
+func (s *Server) saveFile(w http.ResponseWriter, r *http.Request) {
+	var req saveRequest
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, app.MaxFileBytes+maxReqBody)).Decode(&req); err != nil {
+		fail(w, http.StatusBadRequest, "a file and its new text are required (at most "+strconv.Itoa(app.MaxFileBytes)+" bytes)")
+		return
+	}
+	if req.Multiverse == "" || req.Universe == "" || req.Repo == "" || req.File == "" {
+		fail(w, http.StatusBadRequest, "multiverse, universe, repo and file are required")
+		return
+	}
+	ctx, cancel := s.ctx(r)
+	defer cancel()
+	v, err := s.b.SaveFile(ctx, req)
+	if errors.Is(err, app.ErrFileChanged) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusConflict)
+		_ = json.NewEncoder(w).Encode(map[string]any{"error": err.Error(), "current": v})
+		return
+	}
+	if err != nil {
+		failErr(w, err)
+		return
+	}
+	reply(w, v)
+}
+
+// comments are the remarks on a universe's code: a GET reads them all, a POST
+// adds, answers, settles or removes one, and answers with them all after it.
+func (s *Server) comments(w http.ResponseWriter, r *http.Request) {
+	project, universe := r.URL.Query().Get("multiverse"), r.URL.Query().Get("universe")
+	var req commentRequest
+	write := r.Method == http.MethodPost
+	if write {
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, domain.NoteLimit+domain.CommentQuoteLimit+maxReqBody)).Decode(&req); err != nil {
+			fail(w, http.StatusBadRequest, "a comment to add or change is required, at most "+strconv.Itoa(domain.NoteLimit)+" characters")
+			return
+		}
+		project, universe = cmp.Or(req.Multiverse, project), cmp.Or(req.Universe, universe)
+		req.Multiverse, req.Universe = project, universe
+	}
+	if project == "" || universe == "" {
+		fail(w, http.StatusBadRequest, "multiverse and universe are required")
+		return
+	}
+	ctx, cancel := s.ctx(r)
+	defer cancel()
+	var list []commentView
+	var err error
+	if write {
+		list, err = s.b.Comment(ctx, req)
+	} else {
+		list, err = s.b.Comments(ctx, project, universe)
+	}
+	if err != nil {
+		failErr(w, err)
+		return
+	}
+	reply(w, map[string]any{"comments": list})
 }

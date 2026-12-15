@@ -136,3 +136,19 @@ tr:last-child td { border-bottom: 0; }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; } }
+
+/* Code is read wide: on the code tab the page takes the whole window rather
+   than the column every other page keeps to. (An id, to outweigh the shell's
+   own encapsulated rule for main.) */
+#main:has(mv-code-tab) { max-width: none; }
+
+
+
+/* A switch: a checkbox inside a label, drawn as a knob that slides. */
+.toggle-switch { display: inline-flex; align-items: center; gap: 6px; font: 500 .8rem var(--sans); color: var(--muted); cursor: pointer; padding: 3px 8px; border-radius: var(--r-md); user-select: none; position: relative; }
+.toggle-switch:hover { color: var(--text); background: var(--sunk); }
+.toggle-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.toggle-switch .knob { position: relative; width: 26px; height: 15px; border-radius: 99px; background: var(--line); transition: background .12s; }
+.toggle-switch .knob::after { content: ""; position: absolute; top: 2px; left: 2px; width: 11px; height: 11px; border-radius: 50%; background: var(--panel); transition: transform .12s; }
+.toggle-switch.on { color: var(--text); } .toggle-switch.on .knob { background: var(--accent); } .toggle-switch.on .knob::after { transform: translateX(11px); }
+.toggle-switch:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }

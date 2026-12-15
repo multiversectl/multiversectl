@@ -2,6 +2,9 @@ package app
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"regexp"
@@ -378,6 +381,9 @@ type FileContent struct {
 	Binary    bool
 	Truncated bool
 	Bytes     int64
+	// SHA256 is of the whole file as read, so a save can say which version it
+	// was made from and be refused when the file moved on meanwhile.
+	SHA256 string
 }
 
 // UniverseFile reads one file of a repository's checkout as it is now. The path
@@ -412,7 +418,8 @@ func (s *Service) UniverseFile(ctx context.Context, name, repo, file string, lim
 	if err != nil {
 		return FileContent{}, err
 	}
-	fc := FileContent{Bytes: int64(len(data))}
+	sum := sha256.Sum256(data)
+	fc := FileContent{Bytes: int64(len(data)), SHA256: hex.EncodeToString(sum[:])}
 	if isBinary(data) {
 		fc.Binary = true
 		return fc, nil
@@ -449,4 +456,65 @@ func isBinary(data []byte) bool {
 		}
 	}
 	return false
+}
+
+// ErrFileChanged is a save refused because the file is no longer what the
+// editor opened: somebody, often the agent, wrote it meanwhile.
+var ErrFileChanged = errors.New("the file changed since it was opened")
+
+// WriteUniverseFile saves the text of a file of a repository's checkout, as the
+// web view's editor does. Only a file that is there, is text, and was read
+// whole can be written — the editor never had the rest of a truncated one —
+// and only while it is still the version given by sha (as UniverseFile
+// reported it), so an edit made in the page cannot silently undo one made by
+// an agent in the meantime. A link is not followed out of the checkout.
+func (s *Service) WriteUniverseFile(ctx context.Context, name, repo, file, text, sha string) (FileContent, error) {
+	st, err := s.Resolve(name)
+	if err != nil {
+		return FileContent{}, err
+	}
+	dir := s.checkoutDir(st, repo)
+	if dir == "" {
+		return FileContent{}, fmt.Errorf("repository %s is not checked out in universe %s: %w", repo, name, domain.ErrNotFound)
+	}
+	full, ok := safeJoin(dir, file)
+	if !ok || filepath.Clean(full) == filepath.Clean(dir) {
+		return FileContent{}, domain.Invalid("%q is outside the repository", file)
+	}
+	mode, err := s.Files.Mode(full)
+	if err != nil {
+		return FileContent{}, fmt.Errorf("%s: %w", file, domain.ErrNotFound)
+	}
+	if !mode.IsRegular() {
+		return FileContent{}, domain.Invalid("%s is not a regular file, and only one can be edited here", file)
+	}
+	realDir, err1 := s.Files.RealPath(dir)
+	realFile, err2 := s.Files.RealPath(full)
+	if err1 != nil || err2 != nil {
+		return FileContent{}, fmt.Errorf("resolve %s: %w", file, errors.Join(err1, err2))
+	}
+	inside, err := filepath.Rel(realDir, realFile)
+	if err != nil || inside == ".." || strings.HasPrefix(inside, ".."+string(filepath.Separator)) {
+		return FileContent{}, domain.Invalid("%q is outside the repository", file)
+	}
+	if inside == ".git" || strings.HasPrefix(filepath.ToSlash(inside), ".git/") {
+		return FileContent{}, domain.Invalid("%s is git's own, not the repository's", file)
+	}
+	if len(text) > MaxFileBytes {
+		return FileContent{}, domain.Invalid("%s would be %d bytes; the editor here takes at most %d", file, len(text), MaxFileBytes)
+	}
+	cur, err := s.UniverseFile(ctx, name, repo, file, MaxFileBytes)
+	if err != nil {
+		return FileContent{}, err
+	}
+	if cur.Binary || cur.Truncated {
+		return FileContent{}, domain.Invalid("%s cannot be edited here: it is binary or larger than %d bytes", file, MaxFileBytes)
+	}
+	if sha == "" || cur.SHA256 != sha {
+		return cur, fmt.Errorf("%s: %w", file, ErrFileChanged)
+	}
+	if err := s.Files.WriteFile(full, []byte(text), mode.Perm()); err != nil {
+		return FileContent{}, err
+	}
+	return s.UniverseFile(ctx, name, repo, file, MaxFileBytes)
 }

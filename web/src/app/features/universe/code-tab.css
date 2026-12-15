@@ -1,5 +1,11 @@
 :host { display: block }
-.bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px }
+/* The repositories, the branch and the change being read stay at the top while
+   the code scrolls; on a short screen there is no room to keep them. */
+.stick { position: sticky; top: var(--top); z-index: 6; background: var(--bg); padding: 10px 0 2px; margin-top: -10px }
+@media (max-height: 640px), (max-width: 860px) { .stick { position: static } }
+.bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px }
+.failed { margin: 0 0 10px }
+.cmt { display: inline-flex; align-items: center; gap: 3px; font: 600 .76rem var(--sans); color: var(--warn) }
 .repos { margin: 0; border: 0; flex-wrap: wrap }
 .tab { display: inline-flex; align-items: center; gap: 7px; font: 500 .9rem var(--sans); color: var(--muted); background: none; border: 1px solid transparent; border-radius: var(--r-md); padding: 6px 12px; cursor: pointer }
 .tab:hover { color: var(--text); background: var(--sunk) }
@@ -27,8 +33,9 @@
    when they land and the row of tabs does not reflow under the pointer. */
 .pending { color: var(--muted); font-weight: 600 }
 .small { font-size: .82rem }
-.head { gap: 8px 10px; margin-bottom: 14px }
+.head { gap: 6px 10px; margin-bottom: 10px }
 .chip { display: inline-flex; align-items: center; gap: 5px; font: 500 .8rem var(--mono); padding: 3px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel) }
 .fact { font-size: .86rem; padding: 2px 0 }
 .fact.warn { color: var(--warn); font-weight: 500 } .fact.mute { color: var(--muted) } .fact.quiet { color: var(--faint) }
-.sub { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 14px }
+.sub { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 10px }
+.repo { margin-top: 4px }

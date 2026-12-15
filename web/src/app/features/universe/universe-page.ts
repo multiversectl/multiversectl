@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { filter, map, startWith } from 'rxjs';
 import { Events } from '../../core/events.service';
 import { Ops } from '../../core/ops.service';
 import { ago, isHttpUrl } from '../../core/util';
@@ -68,6 +70,17 @@ export class UniversePage {
   }
 
   protected readonly base = computed(() => ['/universe', this.multiverse(), this.universe()]);
+
+  private readonly router = inject(Router);
+  /**
+   * The code wants the width: a diff beside a file tree is cramped beside a
+   * summary column as well, and the summary is one click away in its card.
+   */
+  protected readonly wide = toSignal(this.router.events.pipe(
+    filter((e) => e instanceof NavigationEnd),
+    startWith(null),
+    map(() => /\/code(?:[?#]|$)/.test(this.router.url)),
+  ), { initialValue: false });
 
   constructor() {
     effect(() => {

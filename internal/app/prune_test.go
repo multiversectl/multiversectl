@@ -123,3 +123,7 @@ func (discardOut) OK(string, ...any)          {}
 func (discardOut) Warn(string, ...any)        {}
 func (discardOut) Plain(string, ...any)       {}
 func (discardOut) Table([]string, [][]string) {}
+
+func (*pruneStore) Comments(string) ([]domain.Comment, error)  { return nil, nil }
+func (*pruneStore) CreateComment(string, domain.Comment) error { return nil }
+func (*pruneStore) SaveComment(string, domain.Comment) error   { return nil }

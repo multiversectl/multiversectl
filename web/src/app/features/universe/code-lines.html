@@ -1,0 +1,50 @@
+<div class="code" [class.wrap]="wrap() || split()" [class.two]="twoNumbers()" [class.split]="split()" [class.can]="canComment()"
+     [style.--nw]="numWidth()" tabindex="0" role="region" [attr.aria-label]="path()">
+  @if (composeFile() || fileComments().length || elsewhere().length) {
+    <div class="top">
+      @for (c of fileComments(); track c.id) { <mv-comment-thread [comment]="c" /> }
+      @for (c of elsewhere(); track c.id) { <mv-comment-thread [comment]="c" [showWhere]="true" [showQuote]="true" /> }
+      @if (composeFile()) { <mv-comment-composer [place]="filePlace()" (closed)="composeFile.set(false)" /> }
+    </div>
+  }
+
+  @if (!split()) {
+    @for (l of lines(); track $index; let i = $index) {
+      <div class="ln" [class]="l.kind" [class.sel]="selected(i)">
+        @if (twoNumbers()) {
+          <span class="num" [class.noted]="hasComment(i) && l.kind === 'rem'" [attr.title]="numTitle(i)" (click)="pick($event, i)">{{ l.old }}</span>
+        }
+        <span class="num" [class.noted]="hasComment(i) && l.kind !== 'rem'" [attr.title]="numTitle(i)" (click)="pick($event, i)">{{ l.new }}</span>
+        @if (twoNumbers()) { <span class="mk">{{ l.mark }}</span> }
+        @if (l.html !== null) { <span class="tx" [innerHTML]="l.html"></span> } @else { <span class="tx">{{ l.code }}</span> }
+      </div>
+      @for (c of threadsAt(i); track c.id) { <div class="thr"><mv-comment-thread [comment]="c" /></div> }
+      @if (composerAt(i) && place(); as p) { <div class="thr"><mv-comment-composer [place]="p" (closed)="closeComposer()" /></div> }
+    }
+  } @else {
+    @for (p of pairs(); track $index) {
+      @if (p.full; as f) {
+        <div class="pr full" [class]="f.kind"><span class="tx">{{ f.code }}</span></div>
+      } @else {
+        <div class="pr">
+          @if (p.left; as l) {
+            <span class="num" [class]="l.kind" [class.sel]="selected(p.li)" [class.noted]="hasComment(p.li) && l.kind === 'rem'" [attr.title]="l.kind === 'rem' ? numTitle(p.li) : null" (click)="l.kind === 'rem' && pick($event, p.li)">{{ l.old }}</span>
+            <span class="mk" [class]="l.kind" [class.sel]="selected(p.li) && l.kind === 'rem'">{{ l.kind === 'rem' ? '-' : '' }}</span>
+            @if (l.html !== null) { <span class="tx" [class]="l.kind" [class.sel]="selected(p.li) && l.kind === 'rem'" [innerHTML]="l.html"></span> }
+            @else { <span class="tx" [class]="l.kind" [class.sel]="selected(p.li) && l.kind === 'rem'">{{ l.code }}</span> }
+          } @else { <span class="num gap"></span><span class="mk gap"></span><span class="tx gap"></span> }
+          @if (p.right; as r) {
+            <span class="num" [class]="r.kind" [class.sel]="selected(p.ri)" [class.noted]="hasComment(p.ri)" [attr.title]="numTitle(p.ri)" (click)="pick($event, p.ri)">{{ r.new }}</span>
+            <span class="mk" [class]="r.kind" [class.sel]="selected(p.ri)">{{ r.kind === 'ins' ? '+' : '' }}</span>
+            @if (r.html !== null) { <span class="tx" [class]="r.kind" [class.sel]="selected(p.ri)" [innerHTML]="r.html"></span> }
+            @else { <span class="tx" [class]="r.kind" [class.sel]="selected(p.ri)">{{ r.code }}</span> }
+          } @else { <span class="num gap"></span><span class="mk gap"></span><span class="tx gap"></span> }
+        </div>
+        @for (i of pairIndexes(p); track i) {
+          @for (c of threadsAt(i); track c.id) { <div class="thr"><mv-comment-thread [comment]="c" /></div> }
+          @if (composerAt(i) && place(); as pl) { <div class="thr"><mv-comment-composer [place]="pl" (closed)="closeComposer()" /></div> }
+        }
+      }
+    }
+  }
+</div>
