@@ -14,42 +14,42 @@ export function whereOf(c: { path: string; start?: number; end?: number; side?: 
 
 const CSS = `
   :host { display: block; font-family: var(--sans) }
-  .box { margin: 6px 10px 8px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); overflow: hidden; white-space: normal; text-indent: 0 }
+  .box { margin: .375rem .625rem .5rem; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); overflow: hidden; white-space: normal; text-indent: 0 }
   .box.resolved { background: var(--sunk) }
-  .head { display: flex; align-items: center; gap: 8px; padding: 6px 10px; font-size: .8rem; color: var(--muted); border-bottom: 1px solid var(--line-soft) }
+  .head { display: flex; align-items: center; gap: .5rem; padding: .375rem .625rem; font-size: .8rem; color: var(--muted); border-bottom: 1px solid var(--line-soft) }
   .box.folded .head { border-bottom: 0 }
-  .head button.fold { all: unset; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; flex: 1; min-width: 0 }
+  .head button.fold { all: unset; display: inline-flex; align-items: center; gap: .375rem; cursor: pointer; flex: 1; min-width: 0 }
   .head .who { color: var(--text); font-weight: 600 }
   .head .where { font-family: var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
   .head .gist { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted) }
-  .tag { font-size: .72rem; font-weight: 600; padding: 1px 7px; border-radius: 99px; background: var(--ok-bg); color: var(--ok); flex: none }
+  .tag { font-size: .72rem; font-weight: 600; padding: 1px .4375rem; border-radius: 99px; background: var(--ok-bg); color: var(--ok); flex: none }
   .tag.open { background: var(--warn-bg); color: var(--warn) }
-  .quote { margin: 0; padding: 6px 10px; font: .76rem/1.45 var(--mono); color: var(--muted); background: var(--sunk); white-space: pre-wrap; overflow-wrap: anywhere; border-bottom: 1px solid var(--line-soft); max-height: 9rem; overflow: auto }
-  .msg { padding: 8px 10px; font-size: .88rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text) }
-  .reply { border-top: 1px solid var(--line-soft); padding: 7px 10px 8px 22px }
-  .reply .by { font-size: .78rem; color: var(--muted); margin-bottom: 2px } .reply .by b { color: var(--text) }
+  .quote { margin: 0; padding: .375rem .625rem; font: .76rem/1.45 var(--mono); color: var(--muted); background: var(--sunk); white-space: pre-wrap; overflow-wrap: anywhere; border-bottom: 1px solid var(--line-soft); max-height: 9rem; overflow: auto }
+  .msg { padding: .5rem .625rem; font-size: .88rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text) }
+  .reply { border-top: 1px solid var(--line-soft); padding: .4375rem .625rem .5rem 1.375rem }
+  .reply .by { font-size: .78rem; color: var(--muted); margin-bottom: .125rem } .reply .by b { color: var(--text) }
   .reply .t { font-size: .86rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere }
-  .foot { display: flex; align-items: center; gap: 6px; padding: 7px 10px; border-top: 1px solid var(--line-soft); flex-wrap: wrap }
+  .foot { display: flex; align-items: center; gap: .375rem; padding: .4375rem .625rem; border-top: 1px solid var(--line-soft); flex-wrap: wrap }
   .foot .grow { flex: 1 }
   /* The box grows with what is written, up to a point, where it scrolls. */
-  textarea { width: 100%; field-sizing: content; min-block-size: 3lh; max-block-size: 16lh; resize: vertical; font: .86rem/1.45 var(--sans); padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); color: var(--text); box-sizing: border-box }
+  textarea { width: 100%; field-sizing: content; min-block-size: 3lh; max-block-size: 16lh; resize: vertical; font: .86rem/1.45 var(--sans); padding: .375rem .5rem; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); color: var(--text); box-sizing: border-box }
   textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px }
-  .write { padding: 8px 10px; border-top: 1px solid var(--line-soft); display: flex; flex-direction: column; gap: 6px }
-  .write .row { display: flex; gap: 6px; justify-content: flex-end; align-items: center; flex-wrap: wrap }
+  .write { padding: .5rem .625rem; border-top: 1px solid var(--line-soft); display: flex; flex-direction: column; gap: .375rem }
+  .write .row { display: flex; gap: .375rem; justify-content: flex-end; align-items: center; flex-wrap: wrap }
   .hint { font-size: .74rem; color: var(--faint); margin-right: auto }
   .danger { color: var(--bad) }
   /* A suggested change: the lines it replaces over the lines it proposes, as a review shows it. */
-  .sugg { margin: 4px 10px 8px; border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden }
-  .sugg .sh { display: flex; align-items: center; gap: 8px; padding: 4px 8px; font-size: .78rem; color: var(--muted); background: var(--sunk); border-bottom: 1px solid var(--line-soft) }
+  .sugg { margin: .25rem .625rem .5rem; border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden }
+  .sugg .sh { display: flex; align-items: center; gap: .5rem; padding: .25rem .5rem; font-size: .78rem; color: var(--muted); background: var(--sunk); border-bottom: 1px solid var(--line-soft) }
   .sugg .sh .grow { flex: 1 }
-  .sugg pre { margin: 0; padding: 2px 0; font: var(--code-size, .875rem)/var(--code-line, 1.4rem) var(--mono); overflow-x: auto }
-  .sugg .l { display: block; padding: 0 10px; white-space: pre }
+  .sugg pre { margin: 0; padding: .125rem 0; font: var(--code-size, .875rem)/var(--code-line, 1.4rem) var(--mono); overflow-x: auto }
+  .sugg .l { display: block; padding: 0 .625rem; white-space: pre }
   .sugg .l::before { display: inline-block; width: 1.4em; color: var(--muted) }
   .sugg .l.rem { background: var(--bad-bg) } .sugg .l.rem::before { content: '-'; color: var(--bad) }
   .sugg .l.ins { background: var(--ok-bg) } .sugg .l.ins::before { content: '+'; color: var(--ok) }
-  .what { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; padding: 6px 10px 0; font-size: .8rem; color: var(--muted) }
+  .what { display: flex; align-items: baseline; gap: .375rem; flex-wrap: wrap; padding: .375rem .625rem 0; font-size: .8rem; color: var(--muted) }
   .what b { color: var(--text); font-weight: 600 }
-  .what code { padding: 0 5px; border-radius: 4px; background: var(--accent-soft); color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; max-width: 60ch }
+  .what code { padding: 0 .3125rem; border-radius: .25rem; background: var(--accent-soft); color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; max-width: 60ch }
 `;
 
 /**

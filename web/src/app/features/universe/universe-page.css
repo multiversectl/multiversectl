@@ -1,50 +1,50 @@
 :host { display: block }
-.layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px; align-items: start }
-.layout.collapsed { grid-template-columns: 56px minmax(0, 1fr) }
-.layout.wide { gap: 20px }
+.layout { display: grid; grid-template-columns: 13.75rem minmax(0, 1fr); gap: 1.75rem; align-items: start }
+.layout.collapsed { grid-template-columns: 3.5rem minmax(0, 1fr) }
+.layout.wide { gap: 1.25rem }
 
 /* The side panel: which universe, its state and actions, then its sections. It
    stays in view, and scrolls itself if the window is short. */
-.side { grid-column: 1; position: sticky; top: calc(var(--top) + 8px); max-height: calc(100dvh - var(--top) - 16px); overflow-y: auto;
-  overscroll-behavior: contain; scrollbar-width: thin; display: flex; flex-direction: column; gap: 14px;
+.side { grid-column: 1; position: sticky; top: calc(var(--top) + .5rem); max-height: calc(100dvh - var(--top) - 1rem); overflow-y: auto;
+  overscroll-behavior: contain; scrollbar-width: thin; display: flex; flex-direction: column; gap: .875rem;
   /* A card of the page's own, not a second app menu: the app's column is the frame, this is the universe. */
-  padding: 12px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: 0 1px 2px rgb(0 0 0 / .12) }
-.ident { display: flex; flex-direction: column; gap: 8px; padding-bottom: 14px; border-bottom: 1px solid var(--line-soft) }
+  padding: .75rem .625rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: 0 1px 2px rgb(0 0 0 / .12) }
+.ident { display: flex; flex-direction: column; gap: .5rem; padding-bottom: .875rem; border-bottom: 1px solid var(--line-soft) }
 .crumbs { margin: 0; font-size: .8rem; flex-wrap: wrap; min-width: 0 }
-.title { display: flex; align-items: center; gap: 6px; min-width: 0 }
-.name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; margin: 0; font-size: 2.1rem; font-weight: 500; letter-spacing: -.03em; line-height: 1.05;
+.title { display: flex; align-items: center; gap: .375rem; min-width: 0 }
+.name { flex: 1; min-width: 0; display: flex; align-items: center; gap: .5rem; margin: 0; font-size: 2.1rem; font-weight: 500; letter-spacing: -.03em; line-height: 1.05;
   font-variant-numeric: tabular-nums }
 .name.word { font-size: 1.3rem; font-weight: 600; letter-spacing: -.015em; line-height: 1.2 }
 .name .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .name .ring { font-size: .55em; flex: none }
 .name.word .ring { font-size: .8em }
-.name.live { box-shadow: inset 3px 0 0 var(--accent); padding-left: 9px; margin-left: -10px }
-.facts { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0 }
-.chip { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; font: 500 .78rem var(--mono); padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px;
+.name.live { box-shadow: inset 3px 0 0 var(--accent); padding-left: .5625rem; margin-left: -.625rem }
+.facts { display: flex; flex-wrap: wrap; gap: .375rem; min-width: 0 }
+.chip { display: inline-flex; align-items: center; gap: .3125rem; max-width: 100%; font: 500 .78rem var(--mono); padding: .125rem .5rem; border: 1px solid var(--line); border-radius: 999px;
   background: var(--panel); color: var(--text) }
 .ell { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .short { display: none }
 .note { margin: 0; font-size: .88rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; overflow-wrap: anywhere }
 .pr { margin: 0; font-size: .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .meta { margin: 0; font-size: .78rem; color: var(--muted) }
-.actions { display: flex; flex-wrap: wrap; gap: 6px }
+.actions { display: flex; flex-wrap: wrap; gap: .375rem }
 
-.links { display: flex; flex-direction: column; gap: 2px }
-.links a, .peek { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: var(--r-md); color: var(--muted); text-decoration: none; font: 500 .9rem var(--sans) }
+.links { display: flex; flex-direction: column; gap: .125rem }
+.links a, .peek { display: flex; align-items: center; gap: .625rem; padding: .4375rem .625rem; border-radius: var(--r-md); color: var(--muted); text-decoration: none; font: 500 .9rem var(--sans) }
 .links a:hover, .peek:hover { background: var(--sunk); color: var(--text) }
 .links a.active { background: var(--accent-soft); color: var(--text) } .links a.active mv-icon { color: var(--accent) }
-.peek { margin-top: 6px; border: 1px solid var(--line-soft); background: none; cursor: pointer; text-align: left }
-.counts { margin-left: auto; display: inline-flex; gap: 8px; font-size: .8rem } .counts span { display: inline-flex; align-items: center; gap: 3px }
-.collapse { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border: 0; border-radius: var(--r-md);
+.peek { margin-top: .375rem; border: 1px solid var(--line-soft); background: none; cursor: pointer; text-align: left }
+.counts { margin-left: auto; display: inline-flex; gap: .5rem; font-size: .8rem } .counts span { display: inline-flex; align-items: center; gap: .1875rem }
+.collapse { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 1.625rem; height: 1.625rem; border: 0; border-radius: var(--r-md);
   background: none; color: var(--muted); cursor: pointer }
 .collapse:hover { background: var(--sunk); color: var(--text) }
 
 /* Collapsed to a rail: the number, the state's dot, the actions as icons. The
    words stay for a screen reader and show as tooltips. */
 .collapsed .crumbs, .collapsed .note, .collapsed .pr, .collapsed .meta, .collapsed .chip, .collapsed .counts, .collapsed .facts mv-badge:not(:first-child) { display: none }
-.collapsed .side { padding-inline: 4px }
-.collapsed .title { flex-direction: column-reverse; gap: 8px }
-.collapsed .name { font-size: 1.15rem; justify-content: center; flex-direction: column; gap: 4px; padding: 0; margin: 0; box-shadow: none }
+.collapsed .side { padding-inline: .25rem }
+.collapsed .title { flex-direction: column-reverse; gap: .5rem }
+.collapsed .name { font-size: 1.15rem; justify-content: center; flex-direction: column; gap: .25rem; padding: 0; margin: 0; box-shadow: none }
 .collapsed .name .ring { font-size: .9em }
 .collapsed .facts { justify-content: center } .collapsed .full { display: none }
 .collapsed .actions { flex-direction: column; align-items: center }
@@ -54,10 +54,10 @@
 .content { grid-column: 2; min-width: 0 } .content > :first-child { margin-top: 0 }
 .summary { display: none }
 /* With room for it the summary is a column of its own; the code keeps the width for itself. */
-@media (min-width: 1560px) {
-  .layout:not(.wide) { grid-template-columns: 220px minmax(0, 1fr) 300px }
-  .layout.collapsed:not(.wide) { grid-template-columns: 56px minmax(0, 1fr) 300px }
-  .layout:not(.wide) .summary { display: block; grid-column: 3; grid-row: 1; position: sticky; top: calc(var(--top) + 8px) }
+@media (min-width: 97.5em) {
+  .layout:not(.wide) { grid-template-columns: 13.75rem minmax(0, 1fr) 18.75rem }
+  .layout.collapsed:not(.wide) { grid-template-columns: 3.5rem minmax(0, 1fr) 18.75rem }
+  .layout:not(.wide) .summary { display: block; grid-column: 3; grid-row: 1; position: sticky; top: calc(var(--top) + .5rem) }
   .layout:not(.wide) .peek { display: none }
 }
 
@@ -66,19 +66,19 @@
 @property --fade-end { syntax: "<length>"; inherits: false; initial-value: 0px }
 @keyframes reveal-fade-start { to { --fade-start: var(--fade-size) } }
 @keyframes hide-fade-end { from { --fade-end: var(--fade-size) } }
-@media (max-width: 860px) {
-  .layout, .layout.collapsed { grid-template-columns: minmax(0, 1fr); gap: 14px }
+@media (max-width: 53.75em) {
+  .layout, .layout.collapsed { grid-template-columns: minmax(0, 1fr); gap: .875rem }
   .side, .content { grid-column: 1; grid-row: auto }
-  .side { position: static; max-height: none; overflow: visible; margin: 0; gap: 10px; padding: 10px }
+  .side { position: static; max-height: none; overflow: visible; margin: 0; gap: .625rem; padding: .625rem }
   .collapse { display: none }
   /* One compact block: name and state on a line, then the actions. */
-  .ident { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding-bottom: 10px }
+  .ident { flex-direction: row; flex-wrap: wrap; align-items: center; gap: .375rem .625rem; padding-bottom: .625rem }
   .crumbs { flex-basis: 100% }
   .title { flex: none } .name { font-size: 1.6rem }
   .note { flex-basis: 100%; -webkit-line-clamp: 2; line-clamp: 2 }
   .actions { margin-left: auto }
   .collapsed .crumbs, .collapsed .note, .collapsed .meta, .collapsed .chip { display: revert }
-  .links { flex-direction: row; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); padding-bottom: 6px;
+  .links { flex-direction: row; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); padding-bottom: .375rem;
     --fade-size: 2.5rem; scroll-padding-inline: var(--fade-size);
     mask: linear-gradient(black, black) no-clip subtract,
       linear-gradient(to right, black, transparent) 0 0 / var(--fade-start) 100% no-repeat no-clip,
@@ -87,11 +87,11 @@
     animation-timeline: scroll(self inline);
     animation-range: 0 var(--fade-size), calc(100% - var(--fade-size)) 100%;
   }
-  .links a, .peek, .collapsed .links a, .collapsed .peek { flex: none; white-space: nowrap; justify-content: flex-start; padding-inline: 12px; margin: 0 }
+  .links a, .peek, .collapsed .links a, .collapsed .peek { flex: none; white-space: nowrap; justify-content: flex-start; padding-inline: .75rem; margin: 0 }
   .collapsed .label, .collapsed .lbl { position: static; width: auto; height: auto; clip-path: none }
 }
 /* The delete button is the shared popover's; in the panel it is the size of the
    other actions, and in the rail an icon like them. */
-:host ::ng-deep .actions mv-remove-universe-popover > .btn { font-size: .8rem; padding: 4px 9px; min-height: 28px }
+:host ::ng-deep .actions mv-remove-universe-popover > .btn { font-size: .8rem; padding: .25rem .5625rem; min-height: 1.75rem }
 :host ::ng-deep .collapsed .actions mv-remove-universe-popover > .btn { font-size: 0; gap: 0 }
 :host ::ng-deep .collapsed .actions mv-remove-universe-popover > .btn mv-icon { font-size: .8rem }

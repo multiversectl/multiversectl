@@ -31,7 +31,7 @@
   }
 } @else if (!data()) {
   <div class="skeleton-tree" aria-busy="true">
-    @for (w of ['58%', '72%', '44%', '66%', '52%']; track $index) { <mv-skeleton height="22px" [width]="w" /> }
+    @for (w of ['58%', '72%', '44%', '66%', '52%']; track $index) { <mv-skeleton height="1.375rem" [width]="w" /> }
   </div>
 } @else {
   <!-- One compact row that stays in reach while a long tree scrolls under it. -->

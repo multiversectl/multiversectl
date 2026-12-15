@@ -10,8 +10,8 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
       <p><ng-content /></p>
     </div>`,
   styles: `
-    .empty { padding: 28px 20px; border: 1px dashed var(--line); border-radius: var(--r-lg); text-align: center; color: var(--muted) }
-    strong { display: block; color: var(--text); margin-bottom: 4px } p { margin: 0 }`,
+    .empty { padding: 1.75rem 1.25rem; border: 1px dashed var(--line); border-radius: var(--r-lg); text-align: center; color: var(--muted) }
+    strong { display: block; color: var(--text); margin-bottom: .25rem } p { margin: 0 }`,
 })
 export class EmptyState {
   readonly title = input.required<string>();

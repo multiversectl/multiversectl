@@ -19,12 +19,12 @@ const LIGHT_DISMISS = typeof HTMLDialogElement !== 'undefined' && 'closedBy' in 
     </dialog>`,
   styles: `
     dialog { border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--panel); color: var(--text); padding: 0;
-      width: min(540px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); animation: pop .16s ease-out }
-    @keyframes pop { from { transform: translateY(6px) scale(.98); opacity: 0 } }
+      width: min(33.75rem, calc(100vw - 2rem)); max-height: calc(100dvh - 3rem); animation: pop .16s ease-out }
+    @keyframes pop { from { transform: translateY(.375rem) scale(.98); opacity: 0 } }
     @media (prefers-reduced-motion: reduce) { dialog { animation: none } }
     dialog::backdrop { background: rgb(8 12 16 / .6); overflow: hidden; overscroll-behavior: contain }
     dialog:modal { overscroll-behavior: contain }
-    .modal-body { padding: 22px 24px 20px } h2 { margin: 0 0 14px; font-size: 1.15rem; letter-spacing: -.01em }`,
+    .modal-body { padding: 1.375rem 1.5rem 1.25rem } h2 { margin: 0 0 .875rem; font-size: 1.15rem; letter-spacing: -.01em }`,
 })
 export class Modal {
   readonly title = input.required<string>();

@@ -5,7 +5,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
   selector: 'mv-error',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<div class="error" role="alert">{{ message() }}</div>`,
-  styles: `.error { padding: 10px 14px; border: 1px solid var(--bad); border-radius: var(--r-md); background: var(--bad-bg); color: var(--bad); overflow-wrap: anywhere }`,
+  styles: `.error { padding: .625rem .875rem; border: 1px solid var(--bad); border-radius: var(--r-md); background: var(--bad-bg); color: var(--bad); overflow-wrap: anywhere }`,
 })
 export class ErrorBox {
   readonly message = input.required<string>();

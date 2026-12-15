@@ -62,20 +62,20 @@ import { UniverseStore } from './universe.store';
     }`,
   styles: `
     :host { display: block }
-    .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px }
+    .head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .5rem }
     h3 { margin: 0; font-size: .95rem }
-    p { margin: 0 0 10px }
-    .list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px }
-    .agent { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "r who st" "r where where"; align-items: center; gap: 2px 8px;
-      padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-md); cursor: pointer }
+    p { margin: 0 0 .625rem }
+    .list { display: flex; flex-direction: column; gap: .375rem; margin-bottom: .875rem }
+    .agent { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "r who st" "r where where"; align-items: center; gap: .125rem .5rem;
+      padding: .5rem .625rem; border: 1px solid var(--line); border-radius: var(--r-md); cursor: pointer }
     .agent.on { border-color: var(--accent); background: var(--accent-soft) }
     .agent input { grid-area: r; accent-color: var(--accent) }
     .who { grid-area: who; min-width: 0 } .where { grid-area: where; font-size: .76rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-    .lbl { display: block; font-weight: 500; margin-bottom: 4px }
-    textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); color: var(--text); resize: vertical;
+    .lbl { display: block; font-weight: 500; margin-bottom: .25rem }
+    textarea { width: 100%; box-sizing: border-box; font: inherit; padding: .5rem .625rem; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); color: var(--text); resize: vertical;
       field-sizing: content; min-block-size: 4lh; max-block-size: 18lh }
-    .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px }
-    .result { margin: 10px 0 0; font-size: .86rem; color: var(--ok) } .result.bad { color: var(--bad) }
+    .row { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .5rem }
+    .result { margin: .625rem 0 0; font-size: .86rem; color: var(--ok) } .result.bad { color: var(--bad) }
     .warn { color: var(--warn) } .small { font-size: .84rem }`,
 })
 export class AgentPanel {

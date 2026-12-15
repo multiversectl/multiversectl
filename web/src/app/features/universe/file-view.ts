@@ -24,12 +24,12 @@ import { highlightAll, languageOf } from './highlight';
     }`,
   styles: `
     :host { display: block }
-    .raw { margin: 0; overflow: auto; background: var(--sunk); font-size: .8rem; line-height: 1.5; padding: 10px 14px; white-space: pre; tab-size: 2; color: var(--text) }
+    .raw { margin: 0; overflow: auto; background: var(--sunk); font-size: .8rem; line-height: 1.5; padding: .625rem .875rem; white-space: pre; tab-size: 2; color: var(--text) }
     .raw.wrap { white-space: pre-wrap; overflow-wrap: anywhere }
     .raw code { font: inherit }
 
     /* The rendered document, in the panel's own type and tokens. */
-    .md { padding: 16px 20px 22px; max-width: 76ch; color: var(--text); font-size: .95rem; line-height: 1.65; overflow-wrap: anywhere }
+    .md { padding: 1rem 1.25rem 1.375rem; max-width: 76ch; color: var(--text); font-size: .95rem; line-height: 1.65; overflow-wrap: anywhere }
     .md > :first-child { margin-top: 0 }
     .md h1, .md h2, .md h3, .md h4 { line-height: 1.25; font-weight: 600; letter-spacing: -.01em; margin: 1.4em 0 .5em }
     .md h1 { font-size: 1.5rem; padding-bottom: .25em; border-bottom: 1px solid var(--line) }
@@ -39,11 +39,11 @@ import { highlightAll, languageOf } from './highlight';
     .md ul, .md ol { padding-left: 1.5em } .md li { margin: .2em 0 }
     .md a { color: var(--accent); text-underline-offset: 3px }
     .md code { font-family: var(--mono); font-size: .88em; background: var(--sunk); padding: .12em .4em; border-radius: var(--r-sm) }
-    .md pre { background: var(--sunk); border: 1px solid var(--line-soft); border-radius: var(--r-md); padding: 12px 14px; overflow: auto }
+    .md pre { background: var(--sunk); border: 1px solid var(--line-soft); border-radius: var(--r-md); padding: .75rem .875rem; overflow: auto }
     .md pre code { background: none; padding: 0; font-size: .82rem; line-height: 1.5 }
     .md blockquote { border-left: 3px solid var(--line); padding-left: 1em; color: var(--muted); margin-left: 0 }
     .md hr { border: 0; border-top: 1px solid var(--line); margin: 1.6em 0 }
-    .md table { border-collapse: collapse; font-size: .9em } .md th, .md td { border: 1px solid var(--line); padding: 6px 10px; text-align: left }
+    .md table { border-collapse: collapse; font-size: .9em } .md th, .md td { border: 1px solid var(--line); padding: .375rem .625rem; text-align: left }
     .md th { background: var(--sunk); font-weight: 600 }
     .md img { max-width: 100% }
 

@@ -1,79 +1,79 @@
 :host { display: block; container-type: inline-size }
 /* The tree is as wide as it was dragged to; the file takes the rest. */
-.body { display: grid; grid-template-columns: var(--tree, 280px) minmax(0, 1fr); gap: 14px; align-items: start }
+.body { display: grid; grid-template-columns: var(--tree, 17.5rem) minmax(0, 1fr); gap: .875rem; align-items: start }
 .body.single { grid-template-columns: minmax(0, 1fr) }
 /* Too narrow for both side by side: the tree goes above, short, and scrolls. */
-@container (max-width: 760px) {
+@container (max-width: 47.5em) {
   .body { grid-template-columns: minmax(0, 1fr) }
   .tree { position: static; max-height: 14rem }
   .grip { display: none }
 }
 .tree ul { list-style: none; margin: 0; padding: 0 }
 /* The tree stays in sight under the code tab's sticky bar, whose height --stick carries. */
-.tree { position: sticky; top: calc(var(--top) + var(--stick, 0px) + 8px); max-height: calc(100vh - var(--top) - var(--stick, 0px) - 24px); overflow: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 6px }
-.tree li.d1 { padding-left: 12px } .tree li.d2 { padding-left: 24px } .tree li.d3 { padding-left: 36px }
-.tree li.d4 { padding-left: 48px } .tree li.d5 { padding-left: 60px } .tree li.d6 { padding-left: 72px }
-.dir, .node { display: flex; align-items: center; gap: 6px; width: 100%; padding: 3px 6px; border: 0; background: none; color: var(--text); font: 400 .86rem var(--sans); text-align: left; cursor: pointer; border-radius: var(--r-sm) }
+.tree { position: sticky; top: calc(var(--top) + var(--stick, 0px) + .5rem); max-height: calc(100vh - var(--top) - var(--stick, 0px) - 1.5rem); overflow: auto; display: flex; flex-direction: column; gap: .5rem; padding-right: .375rem }
+.tree li.d1 { padding-left: .75rem } .tree li.d2 { padding-left: 1.5rem } .tree li.d3 { padding-left: 2.25rem }
+.tree li.d4 { padding-left: 3rem } .tree li.d5 { padding-left: 3.75rem } .tree li.d6 { padding-left: 4.5rem }
+.dir, .node { display: flex; align-items: center; gap: .375rem; width: 100%; padding: .1875rem .375rem; border: 0; background: none; color: var(--text); font: 400 .86rem var(--sans); text-align: left; cursor: pointer; border-radius: var(--r-sm) }
 .dir { color: var(--muted) } .dir:hover, .node:hover { background: var(--sunk) }
 .node.active { background: var(--accent-soft) }
 .fname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0 }
-.stat { display: inline-flex; gap: 5px; font-size: .78rem }
-.cmt { display: inline-flex; align-items: center; gap: 3px; font: 600 .74rem var(--sans); color: var(--warn) }
-.mark { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 4px; font: 600 .7rem var(--mono); background: var(--sunk); color: var(--muted); flex: none }
+.stat { display: inline-flex; gap: .3125rem; font-size: .78rem }
+.cmt { display: inline-flex; align-items: center; gap: .1875rem; font: 600 .74rem var(--sans); color: var(--warn) }
+.mark { display: inline-flex; align-items: center; justify-content: center; width: 1.125rem; height: 1.125rem; border-radius: .25rem; font: 600 .7rem var(--mono); background: var(--sunk); color: var(--muted); flex: none }
 .mark.added, .mark.untracked { background: var(--ok-bg); color: var(--ok) } .mark.deleted { background: var(--bad-bg); color: var(--bad) }
 .mark.modified { background: var(--info-bg); color: var(--info) } .mark.renamed { background: var(--warn-bg); color: var(--warn) }
 .add { color: var(--ok); font-weight: 500 } .del { color: var(--bad); font-weight: 500 }
 .small { font-size: .82rem } .grow { flex: 1 }
 /* The gap between the tree and the file is a handle for the tree's width. */
 .body { position: relative }
-.grip { position: absolute; top: 0; bottom: 0; left: calc(var(--tree, 280px) + 3px); width: 8px; cursor: col-resize; border-radius: 4px; touch-action: none; z-index: 2 }
+.grip { position: absolute; top: 0; bottom: 0; left: calc(var(--tree, 17.5rem) + .1875rem); width: .5rem; cursor: col-resize; border-radius: .25rem; touch-action: none; z-index: 2 }
 .grip:hover, .grip:focus-visible { background: var(--accent-soft); outline: none }
 
 /* Commits | Files changed | Comments, as a review shows them. */
-.views { display: flex; align-items: center; gap: 4px; margin: 0 0 10px; border-bottom: 1px solid var(--line) }
-.view { display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px 6px; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font: 500 .88rem var(--sans); cursor: pointer }
+.views { display: flex; align-items: center; gap: .25rem; margin: 0 0 .625rem; border-bottom: 1px solid var(--line) }
+.view { display: inline-flex; align-items: center; gap: .4375rem; padding: .3125rem .75rem .375rem; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font: 500 .88rem var(--sans); cursor: pointer }
 .view:hover { color: var(--text) }
 .view.on { color: var(--text); border-bottom-color: var(--accent) }
-.count { padding: 0 7px; border-radius: 99px; background: var(--sunk); font-size: .76rem; color: var(--muted) }
+.count { padding: 0 .4375rem; border-radius: 99px; background: var(--sunk); font-size: .76rem; color: var(--muted) }
 .count.hot { background: var(--warn-bg); color: var(--warn); font-weight: 600 }
-.keys { padding-right: 4px; white-space: nowrap }
-.keys kbd { font-size: .74rem; padding: 0 5px }
-@container (max-width: 760px) { .keys { display: none } }
+.keys { padding-right: .25rem; white-space: nowrap }
+.keys kbd { font-size: .74rem; padding: 0 .3125rem }
+@container (max-width: 47.5em) { .keys { display: none } }
 
 /* One file at a time, under a bar that stays in sight while it is read. The
    bar is one row where the window is wide enough: the file on the left, how it
    is shown on the right; the two halves wrap onto two rows only when they must. */
 .pane { min-width: 0; background: var(--sunk); border: 1px solid var(--line); border-radius: var(--r-lg); scroll-margin-top: calc(var(--top) + var(--stick, 0px) - 1px); overflow: clip }
-.filebar { position: sticky; top: calc(var(--top) + var(--stick, 0px)); z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 5px 10px 5px 12px; background: var(--panel); border-bottom: 1px solid var(--line); border-radius: var(--r-lg) var(--r-lg) 0 0 }
-.fileline, .tools, .editbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; row-gap: 6px }
+.filebar { position: sticky; top: calc(var(--top) + var(--stick, 0px)); z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: .375rem 1rem; padding: .3125rem .625rem .3125rem .75rem; background: var(--panel); border-bottom: 1px solid var(--line); border-radius: var(--r-lg) var(--r-lg) 0 0 }
+.fileline, .tools, .editbar { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; row-gap: .375rem }
 .fileline { flex: 1 1 22rem; min-width: 0; flex-wrap: nowrap }
 .fileline > * { flex: none }
 .tools { flex: 0 1 auto; margin-left: auto; justify-content: flex-end }
 /* The edit bar spans the whole bar, edge to edge, under both halves. */
-.editbar { flex: 1 0 100%; margin: 0 -10px -5px -12px; padding: 6px 10px 6px 12px }
+.editbar { flex: 1 0 100%; margin: 0 -.625rem -.3125rem -.75rem; padding: .375rem .625rem .375rem .75rem }
 .filebar.loading .fpath { opacity: .55 }
 .fileline > .fpath, .fpath { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .88rem; font-weight: 600 }
-.steps { display: inline-flex; align-items: center; gap: 2px }
+.steps { display: inline-flex; align-items: center; gap: .125rem }
 
 /* The page's segmented choices, at the size of the bar's other controls. */
-.tools .seg button { display: inline-flex; align-items: center; gap: 5px; font-size: .78rem; padding: 4px 9px; min-height: 26px }
+.tools .seg button { display: inline-flex; align-items: center; gap: .3125rem; font-size: .78rem; padding: .25rem .5625rem; min-height: 1.625rem }
 .toggle.on { color: var(--accent); background: var(--accent-soft) }
-.empty { padding: 14px; margin: 0 }
+.empty { padding: .875rem; margin: 0 }
 
 .editbar { border-top: 1px solid var(--line-soft); background: var(--sunk) }
-.editbar .warn { display: inline-flex; align-items: center; gap: 6px; color: var(--warn); font-size: .84rem; font-weight: 500 }
+.editbar .warn { display: inline-flex; align-items: center; gap: .375rem; color: var(--warn); font-size: .84rem; font-weight: 500 }
 .btn.danger { color: var(--bad) }
 
 /* The comments of a repository, in a column of their own. */
-.commentlist { display: flex; flex-direction: column; gap: 2px; max-width: 980px }
+.commentlist { display: flex; flex-direction: column; gap: .125rem; max-width: 61.25rem }
 .commentlist code { font-family: var(--mono); font-size: .9em }
 
 /* Expanded, or filling the rest of the window: the tree and the file keep one
    size and scroll inside it, the file's bar at the top of its own scroll. */
-.layout.expanded { position: fixed; inset: 0; z-index: 60; height: 100vh; height: 100dvh; margin: 0; padding: 12px;
-  display: flex; flex-direction: column; gap: 10px; background: var(--bg); overflow: hidden; --stick: 0px }
+.layout.expanded { position: fixed; inset: 0; z-index: 60; height: 100vh; height: 100dvh; margin: 0; padding: .75rem;
+  display: flex; flex-direction: column; gap: .625rem; background: var(--bg); overflow: hidden; --stick: 0px }
 .layout.fill { height: var(--fill); display: flex; flex-direction: column; overflow: hidden; --stick: 0px }
-.layout.fill .views { margin-bottom: 8px }
+.layout.fill .views { margin-bottom: .5rem }
 :is(.expanded, .fill) .body { flex: 1; min-height: 0; align-items: stretch }
 :is(.expanded, .fill) .tree { position: relative; top: auto; max-height: none; height: 100%; overflow: auto; border-right: 1px solid var(--line) }
 /* The file filter stays put while the list under it scrolls. */
@@ -83,27 +83,27 @@
 :is(.expanded, .fill) .pane { height: 100%; overflow: auto }
 :is(.expanded, .fill) :is(.tree, .pane, .commits, .commentlist) { overscroll-behavior: contain }
 :is(.expanded, .fill) .filebar { top: 0 }
-.repobar { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; flex: none }
-.rtab { font: 500 .88rem var(--sans); color: var(--muted); background: none; border: 1px solid transparent; border-radius: var(--r-md); padding: 5px 11px; cursor: pointer }
+.repobar { display: flex; align-items: center; gap: .25rem; flex-wrap: wrap; flex: none }
+.rtab { font: 500 .88rem var(--sans); color: var(--muted); background: none; border: 1px solid transparent; border-radius: var(--r-md); padding: .3125rem .6875rem; cursor: pointer }
 .rtab:hover { color: var(--text); background: var(--sunk) } .rtab.on { color: var(--text); background: var(--accent-soft) }
-.emptybody { padding: 28px 4px; color: var(--muted) }
-.emptybody p { margin: 0 0 6px }
-.loadbody { display: flex; flex-direction: column; gap: 10px; padding: 4px 0 }
+.emptybody { padding: 1.75rem .25rem; color: var(--muted) }
+.emptybody p { margin: 0 0 .375rem }
+.loadbody { display: flex; flex-direction: column; gap: .625rem; padding: .25rem 0 }
 :is(.expanded, .fill) .emptybody { flex: 1; min-height: 0; display: grid; place-items: center; align-content: center }
 :is(.expanded, .fill) .loadbody { flex: 1; min-height: 0 }
 :is(.expanded, .fill) .commits, :is(.expanded, .fill) .commentlist { flex: 1; min-height: 0; overflow: auto }
 .expanded .commentlist { max-width: none }
 :is(.expanded, .fill) .views { flex: none }
 
-.commits { list-style: none; margin: 0; padding: 0 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg) }
+.commits { list-style: none; margin: 0; padding: 0 .75rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg) }
 .commits li + li { border-top: 1px solid var(--line) }
-.commits .line, .commits summary { display: flex; align-items: center; gap: 10px; padding: 8px 0; min-width: 0 }
+.commits .line, .commits summary { display: flex; align-items: center; gap: .625rem; padding: .5rem 0; min-width: 0 }
 .commits summary { cursor: pointer; list-style: none } .commits summary::-webkit-details-marker { display: none }
 .commits .subject { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .commits .who { flex: none; white-space: nowrap }
 .commits .sha { flex: none; font-size: .78rem }
-.commits .body { margin: 0 0 10px 24px; padding: 8px 10px; background: var(--sunk); border-radius: var(--r-sm); font: 400 .82rem var(--mono); white-space: pre-wrap; overflow-wrap: anywhere }
-.commits .chev, .commits .chev-pad { flex: none; width: 14px; color: var(--muted); transition: transform .12s }
+.commits .body { margin: 0 0 .625rem 1.5rem; padding: .5rem .625rem; background: var(--sunk); border-radius: var(--r-sm); font: 400 .82rem var(--mono); white-space: pre-wrap; overflow-wrap: anywhere }
+.commits .chev, .commits .chev-pad { flex: none; width: .875rem; color: var(--muted); transition: transform .12s }
 .commits details[open] .chev { transform: rotate(90deg) }
 .commits summary:hover .subject { text-decoration: underline }
 @media (prefers-reduced-motion: reduce) { .commits .chev { transition: none } }

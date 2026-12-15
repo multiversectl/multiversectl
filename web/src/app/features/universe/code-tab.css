@@ -1,17 +1,17 @@
 :host { display: block; container-type: inline-size }
 /* Where the bar would wrap, the actions keep their icons and lose their words
    (still named for a screen reader), so the repositories keep the one row. */
-@container (max-width: 1100px) {
+@container (max-width: 68.75em) {
   .bar .lbl { display: none }
   .bar .age { display: none }
 }
-.bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px }
-.bar .n { padding: 0 6px; border-radius: 99px; background: var(--sunk); font-size: .74rem; color: var(--muted) }
+.bar { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin-bottom: .375rem }
+.bar .n { padding: 0 .375rem; border-radius: 99px; background: var(--sunk); font-size: .74rem; color: var(--muted) }
 .grow { flex: 1 }
-.failed { margin: 0 0 10px }
-.cmt { display: inline-flex; align-items: center; gap: 3px; font: 600 .76rem var(--sans); color: var(--warn) }
+.failed { margin: 0 0 .625rem }
+.cmt { display: inline-flex; align-items: center; gap: .1875rem; font: 600 .76rem var(--sans); color: var(--warn) }
 .repos { margin: 0; border: 0; flex-wrap: wrap }
-.tab { display: inline-flex; align-items: center; gap: 7px; font: 500 .9rem var(--sans); color: var(--muted); background: none; border: 1px solid transparent; border-radius: var(--r-md); padding: 5px 11px; cursor: pointer }
+.tab { display: inline-flex; align-items: center; gap: .4375rem; font: 500 .9rem var(--sans); color: var(--muted); background: none; border: 1px solid transparent; border-radius: var(--r-md); padding: .3125rem .6875rem; cursor: pointer }
 .tab:hover { color: var(--text); background: var(--sunk) }
 .tab.on { color: var(--text); background: var(--accent-soft); border-color: transparent }
 .tab b { font-size: .8rem }
@@ -26,7 +26,7 @@
    when dragged leftwards, after it when dragged rightwards. */
 .tab.over { box-shadow: inset 2px 0 0 var(--accent) }
 .tab.over.after { box-shadow: inset -2px 0 0 var(--accent) }
-.reset { font: 500 .8rem var(--sans); color: var(--muted); background: none; border: 1px solid var(--line); border-radius: var(--r-md); padding: 4px 10px; cursor: pointer; margin-left: 4px }
+.reset { font: 500 .8rem var(--sans); color: var(--muted); background: none; border: 1px solid var(--line); border-radius: var(--r-md); padding: .25rem .625rem; cursor: pointer; margin-left: .25rem }
 .reset:hover { color: var(--text); border-color: var(--muted) }
 @media (prefers-reduced-motion: reduce) { .tab.dragging { opacity: .6 } }
 .add { color: var(--ok); font-weight: 500 } .del { color: var(--bad); font-weight: 500 }
@@ -37,9 +37,9 @@
    when they land and the row of tabs does not reflow under the pointer. */
 .pending { color: var(--muted); font-weight: 600 }
 .small { font-size: .82rem }
-.head { gap: 6px 10px; margin-bottom: 8px; min-height: 32px }
-.chip { display: inline-flex; align-items: center; gap: 5px; font: 500 .8rem var(--mono); padding: 3px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel) }
-.fact { font-size: .86rem; padding: 2px 0 }
+.head { gap: .375rem .625rem; margin-bottom: .5rem; min-height: 2rem }
+.chip { display: inline-flex; align-items: center; gap: .3125rem; font: 500 .8rem var(--mono); padding: .1875rem .5625rem; border: 1px solid var(--line); border-radius: 999px; background: var(--panel) }
+.fact { font-size: .86rem; padding: .125rem 0 }
 .fact.warn { color: var(--warn); font-weight: 500 } .fact.mute { color: var(--muted) } .fact.quiet { color: var(--faint) }
-.sub { display: flex; gap: 4px; flex-wrap: wrap }
-.sub .tab { font-size: .84rem; padding: 3px 10px }
+.sub { display: flex; gap: .25rem; flex-wrap: wrap }
+.sub .tab { font-size: .84rem; padding: .1875rem .625rem }

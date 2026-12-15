@@ -1,23 +1,23 @@
 /* Clear of the sticky top bar when the Logs button scrolls here. */
-:host { display: block; scroll-margin-top: calc(var(--top, 0px) + 12px) }
-.logs { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px }
-.bar { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap }
-.bar select { width: auto; min-width: 160px } .filter { flex: 0 1 260px; min-width: 140px }
-.state { display: inline-flex; align-items: center; gap: 7px; font-size: .84rem }
-.acts { display: inline-flex; gap: 2px }
+:host { display: block; scroll-margin-top: calc(var(--top, 0px) + .75rem) }
+.logs { padding: .625rem .75rem; display: flex; flex-direction: column; gap: .5rem }
+.bar { display: flex; align-items: center; gap: .375rem .625rem; flex-wrap: wrap }
+.bar select { width: auto; min-width: 10rem } .filter { flex: 0 1 16.25rem; min-width: 8.75rem }
+.state { display: inline-flex; align-items: center; gap: .4375rem; font-size: .84rem }
+.acts { display: inline-flex; gap: .125rem }
 .small { font-size: .82rem } .pick { margin: 0 }
 .viewport { position: relative }
 /* As tall as the screen leaves room for, below the toolbar: a log is read in bulk. dvh, so a phone's toolbar does not hide the last lines. */
-.out { height: clamp(16rem, 100dvh - var(--top, 0px) - 9rem, 64rem); overflow: auto; background: var(--sunk); border: 1px solid var(--line); border-radius: var(--r-md); padding: 8px 0; font-size: calc(var(--code-size, .875rem) * .95); line-height: 1.5; overscroll-behavior: contain }
-.ll { display: flex; gap: 12px; padding: 0 12px; white-space: pre; width: max-content; min-width: 100% }
+.out { height: clamp(16rem, 100dvh - var(--top, 0px) - 9rem, 64rem); overflow: auto; background: var(--sunk); border: 1px solid var(--line); border-radius: var(--r-md); padding: .5rem 0; font-size: calc(var(--code-size, .875rem) * .95); line-height: 1.5; overscroll-behavior: contain }
+.ll { display: flex; gap: .75rem; padding: 0 .75rem; white-space: pre; width: max-content; min-width: 100% }
 .out.wrap .ll { white-space: pre-wrap; overflow-wrap: anywhere; width: auto }
 .ll:hover { background: var(--line-soft) }
 .ll.err { background: var(--bad-bg); color: var(--bad) } .ll.warn { color: var(--warn) } .ll.dim { opacity: .65 }
 .lt { color: var(--faint); flex: none; user-select: none }
 .lm { min-width: 0 }
-mark { background: var(--warn-bg); color: inherit; outline: 1px solid var(--warn); border-radius: 2px }
-.note { padding: 12px }
-.latest { position: absolute; right: 14px; bottom: 12px; box-shadow: 0 4px 16px rgb(0 0 0 / .25) }
+mark { background: var(--warn-bg); color: inherit; outline: 1px solid var(--warn); border-radius: .125rem }
+.note { padding: .75rem }
+.latest { position: absolute; right: .875rem; bottom: .75rem; box-shadow: 0 4px 16px rgb(0 0 0 / .25) }
 /* What the program painted a line in; the page's policy allows no style of its own, so these are classes. */
 .ac0 { color: var(--faint) } .ac1 { color: var(--bad) } .ac2 { color: var(--ok) } .ac3 { color: var(--warn) }
 .ac4 { color: var(--info) } .ac5 { color: var(--s7) } .ac6 { color: var(--s3) } .ac7 { color: var(--text) }

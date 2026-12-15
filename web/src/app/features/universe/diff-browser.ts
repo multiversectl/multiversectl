@@ -502,13 +502,14 @@ export class DiffBrowser {
 
   /* ---- the tree's width, dragged by its edge ------------------------- */
 
+  // The width is kept in sixteenths of a rem (px at the default size), so the tree grows with the text.
   protected dragStart(e: PointerEvent): void {
     this.dragFrom = { x: e.clientX, w: this.treeWidth() };
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
   }
   protected dragMove(e: PointerEvent): void {
     if (!this.dragFrom) return;
-    this.treeWidth.set(Math.round(Math.min(560, Math.max(200, this.dragFrom.w + e.clientX - this.dragFrom.x)) / 40) * 40);
+    this.treeWidth.set(Math.round(Math.min(560, Math.max(200, this.dragFrom.w + (e.clientX - this.dragFrom.x) * 16 / (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16))) / 40) * 40);
   }
   protected dragEnd(): void {
     if (!this.dragFrom) return;

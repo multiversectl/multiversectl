@@ -75,7 +75,7 @@ import { dirtyCheckouts, expectedOf, runState } from './universe-state';
     </article>`,
   styles: `
     :host { display: block; min-width: 0 }
-    .tile { position: relative; display: flex; flex-direction: column; gap: 6px; height: 100%; min-height: 128px; padding: 14px 16px 14px; color: var(--text);
+    .tile { position: relative; display: flex; flex-direction: column; gap: .375rem; height: 100%; min-height: 8rem; padding: .875rem 1rem .875rem; color: var(--text);
       background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-xl); transition: border-color .12s, transform .12s }
     /* Only the name is the link, so its accessible name stays short; its hit area still covers the tile. */
     .card-link { color: inherit; text-decoration: none }
@@ -85,30 +85,30 @@ import { dirtyCheckouts, expectedOf, runState } from './universe-state';
     .tile:has(.card-link:focus-visible) { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 2px }
     /* Above the link's overlay, so their tooltips still show. */
     .wt, .behind { position: relative; z-index: 1 }
-    .ring { position: absolute; top: 10px; right: 10px; font-size: 1.6rem }
+    .ring { position: absolute; top: .625rem; right: .625rem; font-size: 1.6rem }
     .tile.stopped { background: transparent }
-    .foot { margin-top: auto; display: flex; flex-direction: column; gap: 8px }
-    .run { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); color: var(--muted) }
+    .foot { margin-top: auto; display: flex; flex-direction: column; gap: .5rem }
+    .run { display: flex; align-items: center; gap: .5rem; font-size: var(--fs-sm); color: var(--muted) }
     .run.ok { color: var(--ok) } .run.warn { color: var(--warn) }
-    .dot { width: 10px; height: 10px; flex: none }
-    .wtrow { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: -4px; padding-right: 38px }
+    .dot { width: .625rem; height: .625rem; flex: none }
+    .wtrow { display: flex; justify-content: flex-end; gap: .5rem; margin-bottom: -.25rem; padding-right: 2.375rem }
     .wt { font-size: var(--fs-2xs); font-weight: 500; color: var(--faint); white-space: nowrap }
     .wt.dirty { color: var(--warn) }
-    .num { margin: 0; padding-right: 38px; min-width: 0; font: 300 var(--fs-hero)/1 var(--sans); letter-spacing: -.045em; font-variant-numeric: tabular-nums; overflow-wrap: break-word }
+    .num { margin: 0; padding-right: 2.375rem; min-width: 0; font: 300 var(--fs-hero)/1 var(--sans); letter-spacing: -.045em; font-variant-numeric: tabular-nums; overflow-wrap: break-word }
     .num.word { font: 600 var(--fs-xl)/1.2 var(--sans); letter-spacing: -.015em; min-height: 2.4em; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden }
-    .behind { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; color: var(--warn);
+    .behind { margin-left: auto; display: inline-flex; align-items: center; gap: .1875rem; color: var(--warn);
       font: 600 var(--fs-2xs)/1 var(--sans); font-variant-numeric: tabular-nums }
     .behind mv-icon { font-size: 1.15em }
     .where { color: var(--muted); font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
     .note { color: var(--muted); font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-    .load { display: flex; flex-direction: column; gap: 5px; padding-top: 9px; border-top: 1px solid var(--line-soft) }
-    .line { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center }
-    .cell { display: inline-flex; align-items: center; gap: 6px; min-width: 0 }
+    .load { display: flex; flex-direction: column; gap: .3125rem; padding-top: .5625rem; border-top: 1px solid var(--line-soft) }
+    .line { display: flex; flex-wrap: wrap; gap: .25rem .75rem; align-items: center }
+    .cell { display: inline-flex; align-items: center; gap: .375rem; min-width: 0 }
     .k { font: 500 var(--fs-3xs)/1 var(--sans); text-transform: uppercase; letter-spacing: .07em; color: var(--faint) }
     .v { white-space: nowrap; font: 500 var(--fs-2xs)/1 var(--mono); font-variant-numeric: tabular-nums; color: var(--text) }
     .v.warn { color: var(--warn) }
     .v .u { color: var(--faint); font-weight: 400 }
-    .load mv-sparkline { display: inline-block; width: 42px; height: 16px }
+    .load mv-sparkline { display: inline-block; width: 2.625rem; height: 1rem }
     @media (prefers-reduced-motion: reduce) { .tile { transition: none } .tile:hover { transform: none } }`,
 })
 export class UniverseCard {

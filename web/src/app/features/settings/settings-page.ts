@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Api } from '../../core/api.service';
 import { Events } from '../../core/events.service';
-import { CODE_SIZES, Prefs, UI_SCALE } from '../../core/prefs.service';
+import { CODE_SIZES, Prefs, TEXT_SIZES } from '../../core/prefs.service';
 import { SettingsView } from '../../core/models';
 import { Toasts } from '../../core/toast.service';
 import { CopyButton } from '../../shared/ui/copy-button';
@@ -32,7 +32,7 @@ export class SettingsPage {
   private readonly toasts = inject(Toasts);
 
   protected readonly sizes = CODE_SIZES;
-  protected readonly scale = UI_SCALE;
+  protected readonly text = TEXT_SIZES;
   protected readonly hook = CLAUDE_HOOK;
 
   protected readonly settings = signal<SettingsView | null>(null);
@@ -68,8 +68,7 @@ export class SettingsPage {
     }
   }
 
-  protected uiSize(e: Event): void { this.prefs.setUiScale(Number((e.target as HTMLInputElement).value)); }
-  protected pct(v: number): string { return Math.round(v * 100) + '%'; }
+  protected textSize(e: Event): void { this.prefs.setTextSize(Number((e.target as HTMLInputElement).value)); }
 
   protected size(e: Event): void { this.prefs.setCodeSize(Number((e.target as HTMLInputElement).value)); }
 }

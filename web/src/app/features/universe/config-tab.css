@@ -1,25 +1,25 @@
 :host { display: block }
-.facts { margin-bottom: 12px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--panel) }
-.facts > summary { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; padding: 8px 14px; cursor: pointer; font-size: .9rem; list-style: none }
+.facts { margin-bottom: .75rem; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--panel) }
+.facts > summary { display: flex; align-items: center; gap: .375rem .625rem; flex-wrap: wrap; padding: .5rem .875rem; cursor: pointer; font-size: .9rem; list-style: none }
 .facts > summary::-webkit-details-marker { display: none }
-.facts > summary::before { content: ""; flex: none; width: 7px; height: 7px; margin-right: 2px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); transition: transform .15s }
+.facts > summary::before { content: ""; flex: none; width: .4375rem; height: .4375rem; margin-right: .125rem; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); transition: transform .15s }
 .facts[open] > summary::before { transform: rotate(45deg) }
 .facts > summary:hover .k { color: var(--accent) }
 .facts .k { font-weight: 600 }
 .facts .path { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8rem }
-.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 12px; padding: 0 12px 12px }
-.cols .card { padding: 12px 14px }
-dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 18px; margin: 0; align-items: center }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21.25rem), 1fr)); gap: .75rem; padding: 0 .75rem .75rem }
+.cols .card { padding: .75rem .875rem }
+dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .5rem 1.125rem; margin: 0; align-items: center }
 dt { color: var(--muted); font-size: .88rem } dd { margin: 0; overflow-wrap: anywhere }
-.problems { margin: 12px 0 0; padding-left: 18px; color: var(--bad); font-size: .86rem } .problems li { margin-bottom: 3px }
-.note { margin: 12px 0 0; font-size: .9rem }
-.toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px }
+.problems { margin: .75rem 0 0; padding-left: 1.125rem; color: var(--bad); font-size: .86rem } .problems li { margin-bottom: .1875rem }
+.note { margin: .75rem 0 0; font-size: .9rem }
+.toolbar { display: flex; align-items: center; gap: .625rem; flex-wrap: wrap; margin-bottom: .625rem }
 .dim { opacity: .7; font-weight: 400 }
 /* The manifest as text: numbered lines, the way an editor shows a file. */
-.code { margin: 0; padding: 10px 0; background: var(--sunk); border: 1px solid var(--line); border-radius: var(--r-md); overflow: auto; font: .84rem/1.55 var(--mono); max-height: max(18rem, 100dvh - var(--top, 0px) - 12rem); tab-size: 2 }
-.ln { display: block; white-space: pre; padding: 0 14px 0 0 }
-.no { display: inline-block; min-width: 3.2ch; margin-right: 12px; padding-left: 10px; text-align: right; color: var(--faint); font-style: normal; user-select: none }
-.diff .no { min-width: 3ch; margin-right: 4px } .diff .no + .no { margin-right: 10px }
+.code { margin: 0; padding: .625rem 0; background: var(--sunk); border: 1px solid var(--line); border-radius: var(--r-md); overflow: auto; font: .84rem/1.55 var(--mono); max-height: max(18rem, 100dvh - var(--top, 0px) - 12rem); tab-size: 2 }
+.ln { display: block; white-space: pre; padding: 0 .875rem 0 0 }
+.no { display: inline-block; min-width: 3.2ch; margin-right: .75rem; padding-left: .625rem; text-align: right; color: var(--faint); font-style: normal; user-select: none }
+.diff .no { min-width: 3ch; margin-right: .25rem } .diff .no + .no { margin-right: .625rem }
 .op { display: inline-block; width: 2ch; font-weight: 500; user-select: none }
 .add { background: var(--ok-bg) } .add .op { color: var(--ok) }
 .del { background: var(--bad-bg) } .del .op { color: var(--bad) }

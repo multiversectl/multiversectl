@@ -22,14 +22,14 @@ const LIGHT_DISMISS = typeof HTMLDialogElement !== 'undefined' && 'closedBy' in 
       <div class="body"><ng-content /></div>
     </dialog>`,
   styles: `
-    dialog { position: fixed; inset: 0 0 0 auto; margin: 0; width: min(400px, 100vw); height: 100dvh; max-height: none; padding: 0; border: 0; border-left: 1px solid var(--line);
+    dialog { position: fixed; inset: 0 0 0 auto; margin: 0; width: min(25rem, 100vw); height: 100dvh; max-height: none; padding: 0; border: 0; border-left: 1px solid var(--line);
       background: var(--panel); color: var(--text); animation: slide .18s ease-out }
     dialog::backdrop { background: rgb(8 12 16 / .5); overflow: hidden; overscroll-behavior: contain }
     dialog:modal { overscroll-behavior: contain }
-    header { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--line-soft); position: sticky; top: 0; background: var(--panel); z-index: 1 }
+    header { display: flex; align-items: center; justify-content: space-between; padding: .875rem 1.125rem; border-bottom: 1px solid var(--line-soft); position: sticky; top: 0; background: var(--panel); z-index: 1 }
     h2 { margin: 0; font-size: 1.05rem }
-    .body { padding: 18px }
-    @keyframes slide { from { transform: translateX(24px); opacity: 0 } }
+    .body { padding: 1.125rem }
+    @keyframes slide { from { transform: translateX(1.5rem); opacity: 0 } }
     @media (prefers-reduced-motion: reduce) { dialog { animation: none } }`,
 })
 export class Drawer {

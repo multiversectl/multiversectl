@@ -35,15 +35,15 @@ import { Icon } from '../ui/icon';
     }`,
   styles: `
     :host { position: relative; display: inline-block }
-    .pop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 20; width: min(340px, calc(100vw - 32px)); padding: 14px; display: flex; flex-direction: column; gap: 10px;
+    .pop { position: absolute; right: 0; top: calc(100% + .5rem); z-index: 20; width: min(21.25rem, calc(100vw - 2rem)); padding: .875rem; display: flex; flex-direction: column; gap: .625rem;
       background: var(--panel); border: 1px solid var(--bad); border-radius: var(--r-lg); box-shadow: 0 10px 30px rgb(0 0 0 / .28) }
     p { margin: 0; font-size: .86rem; color: var(--muted) }
-    label { display: flex; flex-direction: column; gap: 5px; font-size: .86rem }
-    input { padding: 7px 10px; color: var(--text); font: inherit; background: var(--bg, var(--panel)); border: 1px solid var(--line); border-radius: var(--r-md) }
+    label { display: flex; flex-direction: column; gap: .3125rem; font-size: .86rem }
+    input { padding: .4375rem .625rem; color: var(--text); font: inherit; background: var(--bg, var(--panel)); border: 1px solid var(--line); border-radius: var(--r-md) }
     input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
-    .row { display: flex; justify-content: flex-end; gap: 8px }
+    .row { display: flex; justify-content: flex-end; gap: .5rem }
     /* Where the actions wrap, the button may sit at the left edge, so a box anchored to its right edge would leave the screen; a sheet at the bottom does not depend on where the header ends. */
-    @media (max-width: 560px) { :host { position: static } .pop { position: fixed; left: 16px; right: 16px; bottom: 16px; top: auto; width: auto } }`,
+    @media (max-width: 35em) { :host { position: static } .pop { position: fixed; left: 1rem; right: 1rem; bottom: 1rem; top: auto; width: auto } }`,
 })
 export class RemoveUniversePopover {
   private readonly ops = inject(Ops);

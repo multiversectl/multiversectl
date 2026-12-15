@@ -1,32 +1,32 @@
 :host { display: block }
 /* The tab starts with its content: the first heading takes no margin above it, the page spaces it already. */
 :host > section:first-of-type > h2 { margin-top: 0 }
-.banner { margin-bottom: 18px } .banner ul { margin: 6px 0 0; padding-left: 20px }
-.apps { display: flex; flex-direction: column; gap: 22px }
-.app h3 { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; margin: 0 0 8px; font-size: 1rem }
-.chips { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; font-weight: 400 }
+.banner { margin-bottom: 1.125rem } .banner ul { margin: .375rem 0 0; padding-left: 1.25rem }
+.apps { display: flex; flex-direction: column; gap: 1.375rem }
+.app h3 { display: flex; align-items: center; gap: .5rem .75rem; flex-wrap: wrap; margin: 0 0 .5rem; font-size: 1rem }
+.chips { display: inline-flex; align-items: center; gap: .375rem; flex-wrap: wrap; min-width: 0; font-weight: 400 }
 .none { margin: 0; font-size: .9rem }
 th:first-child { width: 36% }
-.svc { display: flex; align-items: center; gap: 10px; flex-wrap: wrap }
+.svc { display: flex; align-items: center; gap: .625rem; flex-wrap: wrap }
 td { vertical-align: middle }
 .name { font-family: var(--mono); font-size: .9rem } .state { font-size: .84rem }
-.urls { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font: .86rem/1.5 var(--mono); overflow-wrap: anywhere }
+.urls { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .25rem; font: .86rem/1.5 var(--mono); overflow-wrap: anywhere }
 .urls a { text-decoration: none }
 .urls a .u { text-decoration: underline; text-underline-offset: 3px }
-.urls a mv-icon { margin-left: 7px }
-@media (max-width: 560px) { th:first-child { width: auto } }
+.urls a mv-icon { margin-left: .4375rem }
+@media (max-width: 35em) { th:first-child { width: auto } }
 
 /* The journal: one line per note, oldest first, so it reads as an account. */
-.journal .notes { display: flex; flex-direction: column; gap: 6px; margin: 0 0 12px; padding: 0; list-style: none }
-.journal .notes li { display: flex; gap: 10px; align-items: baseline; padding: 6px 8px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-md) }
+.journal .notes { display: flex; flex-direction: column; gap: .375rem; margin: 0 0 .75rem; padding: 0; list-style: none }
+.journal .notes li { display: flex; gap: .625rem; align-items: baseline; padding: .375rem .5rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-md) }
 .journal .at { flex: none; min-width: 7ch; color: var(--muted); font-size: .82rem }
 .journal .by { flex: none; color: var(--accent); font-size: .82rem }
 .journal .text { flex: 1 1 auto; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere }
-.journal .drop { flex: none; padding: 0 6px; color: var(--muted); font: inherit; font-size: .82rem; background: none; border: 1px solid transparent; border-radius: var(--r-sm); cursor: pointer }
+.journal .drop { flex: none; padding: 0 .375rem; color: var(--muted); font: inherit; font-size: .82rem; background: none; border: 1px solid transparent; border-radius: var(--r-sm); cursor: pointer }
 .journal .drop:hover, .journal .drop.asking { color: var(--text); border-color: var(--line) }
 .journal .drop.asking { color: var(--bad) }
-.journal .add { display: flex; gap: 8px }
-.journal .add input { flex: 1 1 auto; min-width: 0; padding: 7px 10px; color: var(--text); font: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-md) }
+.journal .add { display: flex; gap: .5rem }
+.journal .add input { flex: 1 1 auto; min-width: 0; padding: .4375rem .625rem; color: var(--text); font: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-md) }
 .journal .add input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
-.journal .none { margin: 0 0 12px }
-.more { margin-top: 6px } .more .muted { font-weight: 400; font-size: .82rem }
+.journal .none { margin: 0 0 .75rem }
+.more { margin-top: .375rem } .more .muted { font-weight: 400; font-size: .82rem }

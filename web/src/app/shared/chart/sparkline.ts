@@ -14,7 +14,7 @@ const PAD = 2;
       @if (line()) { <path class="line" [attr.d]="line()" [style.stroke]="colour() || 'var(--accent)'" /> }
     </svg>`,
   styles: `
-    :host { display: inline-block; width: 120px; height: 28px; vertical-align: middle }
+    :host { display: inline-block; width: 7.5rem; height: 1.75rem; vertical-align: middle }
     svg { width: 100%; height: 100%; display: block; overflow: visible }
     .line { fill: none; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke }
     .area { opacity: .14; stroke: none }`,

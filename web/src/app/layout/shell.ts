@@ -24,7 +24,7 @@ interface Section { path: string; label: string; icon: string; exact?: boolean }
   templateUrl: './shell.html',
   styleUrl: './shell.css',
   // The column's width, for what is pinned beside it (the operations dock) to start where it ends.
-  host: { '[style.--side-w]': "collapsed() ? '64px' : null" },
+  host: { '[style.--side-w]': "collapsed() ? '4rem' : null" },
 })
 export class Shell {
   protected readonly events = inject(Events);

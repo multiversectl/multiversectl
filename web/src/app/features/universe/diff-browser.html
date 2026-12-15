@@ -65,7 +65,7 @@
   } @else if (!files()!.length) {
     <div class="emptybody"><p class="muted">{{ emptyMessage() || 'Nothing changed.' }}</p></div>
   } @else {
-    <div class="body" [class.single]="!navigable()" [style.--tree]="treeWidth() + 'px'">
+    <div class="body" [class.single]="!navigable()" [style.--tree]="treeWidth() / 16 + 'rem'">
       @if (navigable()) {
         <nav class="tree" aria-label="Changed files">
           <input type="search" name="filter-files" placeholder="Filter files" aria-label="Filter the changed files" [value]="filter()" (input)="filter.set($any($event.target).value)" />

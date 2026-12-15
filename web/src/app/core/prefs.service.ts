@@ -2,18 +2,20 @@ import { Injectable, effect, signal } from '@angular/core';
 
 /** The sizes the code is offered at, in pixels; 14 is where it starts. */
 export const CODE_SIZES = { min: 11, max: 22, initial: 14 } as const;
-/** The whole page's text, as a share of the browser's own size; 1 is where it starts. */
-export const UI_SCALE = { min: 0.75, max: 1.5, step: 0.05, initial: 1 } as const;
+/**
+ * How big 1rem is, in pixels: every size on every page (text, spacing, panels,
+ * controls) is in rem, so all of it grows with this. 16 is the browser's own.
+ */
+export const TEXT_SIZES = { min: 12, max: 24, initial: 16 } as const;
 
 /**
- * How this person likes to read: the size of the code and of the interface's
- * text. Kept in this browser, and set on the document as --code-size and
+ * How this person likes to read: how big 1rem is, and the code's size in it. Kept in this browser, and set on the document as --code-size and
  * --code-line, which every view of code reads.
  */
 @Injectable({ providedIn: 'root' })
 export class Prefs {
   readonly codeSize = signal(this.read('code-size', CODE_SIZES.initial, CODE_SIZES.min, CODE_SIZES.max));
-  readonly uiScale = signal(this.read('ui-scale', UI_SCALE.initial, UI_SCALE.min, UI_SCALE.max));
+  readonly textSize = signal(this.read('text-size', TEXT_SIZES.initial, TEXT_SIZES.min, TEXT_SIZES.max));
 
   constructor() {
     effect(() => {
@@ -27,16 +29,21 @@ export class Prefs {
       this.write('code-size', px, CODE_SIZES.initial);
     });
     effect(() => {
-      const s = this.uiScale();
-      document.documentElement.style.fontSize = s === 1 ? '' : s * 100 + '%';
-      this.write('ui-scale', s, 1);
+      // The root's size is 1rem. Left to the browser at 16; otherwise set as a
+      // share of the browser's own, so a larger default there still counts.
+      const px = this.textSize();
+      document.documentElement.style.fontSize = px === TEXT_SIZES.initial ? '' : (px / 16) * 100 + '%';
+      this.write('text-size', px, TEXT_SIZES.initial);
     });
+    try { localStorage.removeItem('ui-scale'); } catch { /* private mode */ }
   }
 
-  setUiScale(v: number): void {
-    const r = Math.round(v / UI_SCALE.step) * UI_SCALE.step;
-    this.uiScale.set(Math.min(UI_SCALE.max, Math.max(UI_SCALE.min, Math.round(r * 100) / 100)));
+  setTextSize(px: number): void {
+    this.textSize.set(Math.min(TEXT_SIZES.max, Math.max(TEXT_SIZES.min, Math.round(px))));
   }
+
+  /** The code's size in pixels as it shows now, with the text's size. */
+  codePx(): number { return Math.round((this.codeSize() * this.textSize()) / 16); }
 
   setCodeSize(px: number): void {
     this.codeSize.set(Math.min(CODE_SIZES.max, Math.max(CODE_SIZES.min, Math.round(px))));

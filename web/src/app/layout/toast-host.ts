@@ -22,13 +22,13 @@ type Announcer = Document & { ariaNotify?: (text: string) => void };
       </div>
     </div>`,
   styles: `
-    .toasts { position: fixed; inset: auto 16px 72px auto; margin: 0; padding: 0; border: 0; background: none; overflow: visible; z-index: 40;
-      max-width: min(420px, calc(100vw - 32px)) }
-    .toasts > div { display: flex; flex-direction: column; gap: 8px; align-items: flex-end }
+    .toasts { position: fixed; inset: auto 1rem 4.5rem auto; margin: 0; padding: 0; border: 0; background: none; overflow: visible; z-index: 40;
+      max-width: min(26.25rem, calc(100vw - 2rem)) }
+    .toasts > div { display: flex; flex-direction: column; gap: .5rem; align-items: flex-end }
     .toast { font: 500 var(--fs-sm) var(--sans); text-align: left; color: var(--text); background: var(--raise); border: 1px solid var(--line); border-left-width: 3px; border-radius: var(--r-md);
-      padding: 10px 14px; box-shadow: 0 6px 24px rgb(0 0 0 / .18); cursor: pointer; animation: rise .16s ease-out }
+      padding: .625rem .875rem; box-shadow: 0 6px 24px rgb(0 0 0 / .18); cursor: pointer; animation: rise .16s ease-out }
     .toast.ok { border-left-color: var(--ok) } .toast.bad { border-left-color: var(--bad) } .toast.info { border-left-color: var(--info) }
-    @keyframes rise { from { transform: translateY(8px); opacity: 0 } }
+    @keyframes rise { from { transform: translateY(.5rem); opacity: 0 } }
     @media (prefers-reduced-motion: reduce) { .toast { animation: none } }`,
 })
 export class ToastHost {
