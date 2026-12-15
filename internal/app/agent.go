@@ -481,13 +481,25 @@ func inside(path, dir string) bool {
 	return path == dir || strings.HasPrefix(path, dir+string(filepath.Separator))
 }
 
+// realDir is p with its links resolved, as far as it exists: a folder not made
+// yet is its nearest existing parent's real path and the rest, so it compares
+// with others (on macOS /var is /private/var).
 func realDir(s *Service, p string) string {
-	if s.Files != nil {
-		if r, err := s.Files.RealPath(p); err == nil {
-			return r
-		}
+	p = filepath.Clean(p)
+	if s.Files == nil {
+		return p
 	}
-	return filepath.Clean(p)
+	for at, rest := p, ""; ; {
+		if r, err := s.Files.RealPath(at); err == nil {
+			return filepath.Join(r, rest)
+		}
+		up := filepath.Dir(at)
+		if up == at {
+			return p
+		}
+		rest = filepath.Join(filepath.Base(at), rest)
+		at = up
+	}
 }
 
 // SetAgentBridge chooses the bridge for this machine; "" turns it off.

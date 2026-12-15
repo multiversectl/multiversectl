@@ -72,7 +72,7 @@ jobs:
       - if: steps.semantic.outputs.new_release_published == 'true'
         uses: actions/setup-go@v5
         with:
-          go-version: "1.27"
+          go-version: "1.27.5"
           cache: true
 
       # The tag was just created by the step above.
@@ -117,7 +117,7 @@ jobs:
       - run: test -f internal/adapters/server/webapp/index.html
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.27"
+          go-version: "1.27.5"
           cache: true
       - name: Deploy key for the Homebrew tap
         env:
