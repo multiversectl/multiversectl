@@ -23,7 +23,7 @@
       <mv-icon name="comment" /> Comments <span class="count" [class.hot]="openCount()">{{ openCount() }}@if (repoComments().length > openCount()) {<span class="muted">/{{ repoComments().length }}</span>}</span>
     </button>
     <span class="grow"></span>
-    @if (view() === 'files' && navigable()) { <span class="keys muted small" title="Press [ or ] to step through the files">[ ] to step</span> }
+    @if (view() === 'files' && navigable()) { <span class="keys muted small"><kbd>[</kbd> <kbd>]</kbd> step through files</span> }
   </div>
 
   @if (view() === 'commits' && hasCommits()) {

@@ -5,3 +5,5 @@
 .chips { display: flex; gap: 6px; margin-top: 8px; overflow-x: auto }
 .chip { font: 500 .82rem var(--sans); color: var(--muted); background: var(--sunk); border: 1px solid var(--line); border-radius: 999px; padding: 4px 11px; cursor: pointer; white-space: nowrap }
 .chip.on { color: var(--text); border-color: var(--accent) }
+/* Beside the column of sections, not over its foot, where the connection and controls are. */
+@media (min-width: 861px) { .dock { left: var(--side-w, var(--rail)); padding-left: 24px } }

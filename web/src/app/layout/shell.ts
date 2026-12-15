@@ -16,13 +16,15 @@ import { UpdateDialog } from './update-dialog';
 
 interface Section { path: string; label: string; icon: string; exact?: boolean }
 
-/** The frame: the top bar, the sections on the left, and what the section shows. */
+/** The frame: the column on the left (name, sections, connection) and what the section shows. */
 @Component({
   selector: 'mv-shell',
   imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, OpsDock, ToastHost, UpdateBanner, UpdateDialog, AgoPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shell.html',
   styleUrl: './shell.css',
+  // The column's width, for what is pinned beside it (the operations dock) to start where it ends.
+  host: { '[style.--side-w]': "collapsed() ? '64px' : null" },
 })
 export class Shell {
   protected readonly events = inject(Events);

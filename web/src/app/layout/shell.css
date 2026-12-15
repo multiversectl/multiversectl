@@ -1,44 +1,67 @@
 :host { display: block; min-height: 100vh }
 .skip { position: absolute; left: -999px; top: 0; background: var(--accent); color: var(--accent-ink); padding: 8px 12px; border-radius: 0 0 8px 0; z-index: 30 }
 .skip:focus { left: 0 }
-.shell { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); grid-template-rows: var(--top) 1fr; min-height: 100vh }
-.shell.has-dock { padding-bottom: 56px }
-.top { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 0 20px; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 20 }
-.brand { display: flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font-weight: 600; letter-spacing: -.01em }
+.shell { display: grid; grid-template-columns: var(--side-w, var(--rail)) minmax(0, 1fr); min-height: 100vh; transition: grid-template-columns .18s ease }
+.has-dock main { padding-bottom: calc(72px + 56px) }
+
+/* The column on the left: name at the head, sections, then the connection and the page's own controls at the foot. */
+.side { position: sticky; top: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; gap: 8px; padding: 12px 10px 10px;
+  border-right: 1px solid var(--line); overflow-y: auto; overflow-x: hidden; scrollbar-width: thin }
+.top { display: flex; align-items: center; gap: 8px; padding: 2px 4px 8px; min-height: 36px }
+.brand { display: flex; align-items: center; gap: 9px; min-width: 0; color: var(--text); text-decoration: none; font-weight: 600; letter-spacing: -.01em; border-radius: var(--r-md); padding: 2px 4px }
+.brand svg { flex: none }
 .brand .a { stroke: var(--accent) }
-.brand small { color: var(--muted); font: 400 .8rem var(--mono) }
+.brand small { color: var(--muted); font: 400 var(--fs-3xs) var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .menu { display: none }
-.stamp { font-size: .84rem }
-.live { display: inline-flex; align-items: center; gap: 7px; font-size: .84rem; color: var(--muted) }
-.rail { padding: 14px 10px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; align-self: start; position: sticky; top: var(--top); height: calc(100vh - var(--top)); overflow-y: auto }
-.rail a { display: flex; align-items: center; gap: 10px; color: var(--muted); text-decoration: none; padding: 8px 12px; border-radius: var(--r-md); font-weight: 500 }
+
+.rail { flex: 1 0 auto; display: flex; flex-direction: column; gap: 2px }
+.rail a { display: flex; align-items: center; gap: 10px; color: var(--muted); text-decoration: none; padding: 7px 12px; border-radius: var(--r-md); font-weight: 500 }
 .rail a:hover { background: var(--sunk); color: var(--text) }
 .rail a.current { background: var(--accent-soft); color: var(--text) }
 .rail a.current mv-icon { color: var(--accent) }
-.count { margin-left: auto; font: 600 .74rem var(--sans); background: var(--accent); color: var(--accent-ink); border-radius: 999px; padding: 2px 7px }
-.rail-note { margin: auto 12px 8px; font-size: .82rem; color: var(--faint) }
-main { padding: 26px clamp(16px, 3.2vw, 40px) 72px; max-width: 1680px; width: 100%; min-width: 0 }
+.count { margin-left: auto; font: 600 var(--fs-3xs) var(--sans); background: var(--accent); color: var(--accent-ink); border-radius: 999px; padding: 2px 7px }
+.rail-note { margin: auto 12px 0; padding-top: 12px; font-size: var(--fs-2xs); color: var(--faint) }
+
+.tools { display: flex; flex-direction: column; gap: 6px; padding: 10px 4px 0; border-top: 1px solid var(--line-soft) }
+.live { display: inline-flex; align-items: center; gap: 7px; padding: 0 8px; font-size: var(--fs-2xs); color: var(--muted); white-space: nowrap; min-width: 0 }
+.stamp { overflow: hidden; text-overflow: ellipsis }
+.actions { display: flex; align-items: center; gap: 2px }
+.rail-toggle { margin-left: auto }
+mv-icon.spinning { animation: spin .8s linear infinite }
+.update-pill { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font: 600 var(--fs-2xs) var(--sans); color: var(--accent-ink); background: var(--accent); border: 0; border-radius: 999px; padding: 5px 12px; cursor: pointer }
+.update-pill:hover { filter: brightness(1.08) }
+
+main { padding: 22px clamp(16px, 3.2vw, 40px) 72px; max-width: 1680px; width: 100%; min-width: 0 }
 main:focus, main:focus-visible { outline: none }
 
-/* Collapsed, the sections are icons; their names stay for a screen reader and are tooltips. */
-.rail-toggle { align-self: flex-end; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; margin: 4px 4px 0; border: 0; border-radius: var(--r-md); background: none; color: var(--muted); cursor: pointer }
-.rail-toggle:hover { background: var(--sunk); color: var(--text) }
+/* Collapsed, the column is icons; the names stay for a screen reader and are tooltips. */
 @media (min-width: 861px) {
-  .shell.rail-collapsed { grid-template-columns: 64px minmax(0, 1fr) }
+  .rail-collapsed .side { padding-inline: 8px; align-items: stretch }
+  .rail-collapsed .top { justify-content: center; padding-inline: 0 }
   .rail-collapsed .rail a { justify-content: center; padding-inline: 0; position: relative }
   .rail-collapsed .label, .rail-collapsed .rail-note { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
-  .rail-collapsed .count { position: absolute; top: 2px; right: 6px; margin: 0; padding: 1px 5px }
-  .rail-collapsed .rail-toggle { align-self: center }
+  .rail-collapsed .count { position: absolute; top: 2px; right: 4px; margin: 0; padding: 1px 5px }
+  .rail-collapsed .tools { align-items: center; padding-inline: 0 }
+  .rail-collapsed .live { padding: 6px 0 }
+  .rail-collapsed .actions { flex-direction: column }
+  .rail-collapsed .rail-toggle { margin: 0 }
+  .rail-collapsed .update-pill { padding: 6px }
 }
+
+/* Narrow: a slim bar across the top (the name, the connection, the controls) and the sections behind a menu. */
 @media (max-width: 860px) {
-  .rail-toggle { display: none }
-  .shell { grid-template-columns: minmax(0, 1fr) }
+  .shell { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: var(--top) 1fr; transition: none }
+  .side { display: contents }
+  .top, .tools { grid-row: 1; position: sticky; top: 0; z-index: 20; height: var(--top); background: var(--panel); border-bottom: 1px solid var(--line) }
+  .top { grid-column: 1; padding: 0 8px 0 10px; min-width: 0 }
+  .tools { grid-column: 2; flex-direction: row; align-items: center; padding: 0 10px 0 0; border-top: 0 }
   .menu { display: inline-flex }
-  .stamp { display: none }
-  .rail { position: fixed; z-index: 15; top: var(--top); left: 0; bottom: 0; width: min(280px, 86vw); height: auto; background: var(--panel);
-    transform: translateX(-100%); visibility: hidden; transition: transform .18s ease, visibility 0s .18s }
+  .rail-toggle, .stamp { display: none }
+  .live .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+  main { grid-column: 1 / -1; grid-row: 2 }
+  .rail { position: fixed; z-index: 15; top: var(--top); left: 0; bottom: 0; width: min(280px, 86vw); padding: 14px 10px; background: var(--panel); border-right: 1px solid var(--line);
+    overflow-y: auto; overscroll-behavior: contain; transform: translateX(-100%); visibility: hidden; transition: transform .18s ease, visibility 0s .18s }
   .rail.open { transform: none; visibility: visible; transition: transform .18s ease }
+  .rail-note { margin-top: auto }
 }
-.update-pill { display: inline-flex; align-items: center; gap: 6px; font: 600 .84rem var(--sans); color: var(--accent-ink); background: var(--accent); border: 0; border-radius: 999px; padding: 5px 12px; cursor: pointer }
-.update-pill:hover { filter: brightness(1.08) }
-@media (max-width: 560px) { .update-pill { font-size: 0; gap: 0; padding: 6px } .update-pill mv-icon { font-size: 1rem } }
+@media (max-width: 560px) { .update-pill { padding: 6px } .update-pill .label { display: none } .brand small { display: none } }

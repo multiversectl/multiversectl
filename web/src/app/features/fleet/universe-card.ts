@@ -20,7 +20,7 @@ import { dirtyCheckouts, expectedOf, runState } from './universe-state';
   imports: [RouterLink, Sparkline, Icon, Ring, AgoPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <a class="tile" [class.stopped]="state() === 'stopped'" [routerLink]="link()">
+    <article class="tile" [class.stopped]="state() === 'stopped'">
       <mv-ring class="ring" [colours]="ring()" [dim]="state() === 'stopped'" />
       @if (edited() || universe().created) {
         <span class="wtrow">
@@ -28,8 +28,10 @@ import { dirtyCheckouts, expectedOf, runState } from './universe-state';
           @if (edited()) { <span class="wt dirty" [attr.title]="'uncommitted changes in ' + dirty().join(', ')">{{ dirty().length }} changed</span> }
         </span>
       }
-      <span class="num" [class.word]="!isNumber()" [attr.title]="isNumber() ? null : universe().name">@for (p of parts(); track $index) {{{ p }}<wbr />}</span>
-      @if (where()) { <span class="where mono" [attr.title]="where()">{{ where() }}</span> }
+      <h3 class="num" [class.word]="!isNumber()">
+        <a class="card-link" [routerLink]="link()" [attr.aria-label]="label()" [attr.title]="tip()">@for (p of parts(); track $index) {{{ p }}<wbr />}</a>
+      </h3>
+      @if (where()) { <span class="where mono">{{ where() }}</span> }
       @if (universe().note) { <span class="note">{{ universe().note }}</span> }
       <span class="foot">
       @if (metrics(); as m) {
@@ -70,12 +72,19 @@ import { dirtyCheckouts, expectedOf, runState } from './universe-state';
         }
       </span>
       </span>
-    </a>`,
+    </article>`,
   styles: `
     :host { display: block; min-width: 0 }
-    .tile { position: relative; display: flex; flex-direction: column; gap: 6px; height: 100%; min-height: 128px; padding: 14px 16px 14px; color: var(--text); text-decoration: none;
+    .tile { position: relative; display: flex; flex-direction: column; gap: 6px; height: 100%; min-height: 128px; padding: 14px 16px 14px; color: var(--text);
       background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-xl); transition: border-color .12s, transform .12s }
-    .tile:hover { border-color: var(--accent); transform: translateY(-1px) }
+    /* Only the name is the link, so its accessible name stays short; its hit area still covers the tile. */
+    .card-link { color: inherit; text-decoration: none }
+    .card-link::after { content: ''; position: absolute; inset: 0; border-radius: inherit }
+    .card-link:focus-visible { outline: none }
+    .tile:has(.card-link:hover) { border-color: var(--accent); transform: translateY(-1px) }
+    .tile:has(.card-link:focus-visible) { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 2px }
+    /* Above the link's overlay, so their tooltips still show. */
+    .wt, .behind { position: relative; z-index: 1 }
     .ring { position: absolute; top: 10px; right: 10px; font-size: 1.6rem }
     .tile.stopped { background: transparent }
     .foot { margin-top: auto; display: flex; flex-direction: column; gap: 8px }
@@ -85,7 +94,7 @@ import { dirtyCheckouts, expectedOf, runState } from './universe-state';
     .wtrow { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: -4px; padding-right: 38px }
     .wt { font-size: var(--fs-2xs); font-weight: 500; color: var(--faint); white-space: nowrap }
     .wt.dirty { color: var(--warn) }
-    .num { padding-right: 38px; min-width: 0; font: 300 var(--fs-hero)/1 var(--sans); letter-spacing: -.045em; font-variant-numeric: tabular-nums; overflow-wrap: break-word }
+    .num { margin: 0; padding-right: 38px; min-width: 0; font: 300 var(--fs-hero)/1 var(--sans); letter-spacing: -.045em; font-variant-numeric: tabular-nums; overflow-wrap: break-word }
     .num.word { font: 600 var(--fs-xl)/1.2 var(--sans); letter-spacing: -.015em; min-height: 2.4em; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden }
     .behind { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; color: var(--warn);
       font: 600 var(--fs-2xs)/1 var(--sans); font-variant-numeric: tabular-nums }
@@ -119,6 +128,14 @@ export class UniverseCard {
 
   /** The name in pieces it may break between: after a slash or a dash, not in the middle of a word. */
   protected readonly parts = computed(() => this.universe().name.split(/(?<=[/_-])/));
+  /** What a screen reader says for the link: the name and its state, not every reading on the tile. */
+  protected readonly label = computed(() => {
+    const u = this.universe();
+    const extra = [this.status(), this.behind() ? `${this.behind()} behind` : '', this.edited() ? `${this.dirty().length} changed` : ''].filter(Boolean);
+    return `Universe ${u.name}, ${extra.join(', ')}`;
+  });
+  /** The overlay hides the tooltips under it, so the link carries what was cut off. */
+  protected readonly tip = computed(() => [this.isNumber() ? '' : this.universe().name, this.where()].filter(Boolean).join(' · ') || null);
   protected readonly link = computed(() => universeLink(this.universe().multiverse, this.universe().name));
   protected readonly state = computed(() => runState(this.universe()));
   protected readonly tone = computed(() => ({ running: 'ok', partial: 'warn', stopped: '' })[this.state()]);

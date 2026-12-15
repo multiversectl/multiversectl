@@ -30,21 +30,29 @@
 .grip:hover, .grip:focus-visible { background: var(--accent-soft); outline: none }
 
 /* Commits | Files changed | Comments, as a review shows them. */
-.views { display: flex; align-items: center; gap: 4px; margin: 0 0 12px; border-bottom: 1px solid var(--line) }
-.view { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font: 500 .88rem var(--sans); cursor: pointer }
+.views { display: flex; align-items: center; gap: 4px; margin: 0 0 10px; border-bottom: 1px solid var(--line) }
+.view { display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px 6px; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font: 500 .88rem var(--sans); cursor: pointer }
 .view:hover { color: var(--text) }
 .view.on { color: var(--text); border-bottom-color: var(--accent) }
 .count { padding: 0 7px; border-radius: 99px; background: var(--sunk); font-size: .76rem; color: var(--muted) }
 .count.hot { background: var(--warn-bg); color: var(--warn); font-weight: 600 }
-.keys { padding-right: 4px }
+.keys { padding-right: 4px; white-space: nowrap }
+.keys kbd { font-size: .74rem; padding: 0 5px }
+@container (max-width: 760px) { .keys { display: none } }
 
-/* One file at a time, under a bar that stays in sight while it is read. */
+/* One file at a time, under a bar that stays in sight while it is read. The
+   bar is one row where the window is wide enough: the file on the left, how it
+   is shown on the right; the two halves wrap onto two rows only when they must. */
 .pane { min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); scroll-margin-top: calc(var(--top) + var(--stick, 0px) - 1px); overflow: clip }
-.filebar { position: sticky; top: calc(var(--top) + var(--stick, 0px)); z-index: 3; display: flex; flex-direction: column; background: var(--panel); border-bottom: 1px solid var(--line); border-radius: var(--r-lg) var(--r-lg) 0 0 }
-.fileline, .tools, .editbar { display: flex; align-items: center; gap: 8px; padding: 6px 10px 6px 12px; flex-wrap: wrap; row-gap: 6px }
-.tools { padding-top: 0 }
+.filebar { position: sticky; top: calc(var(--top) + var(--stick, 0px)); z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 5px 10px 5px 12px; background: var(--panel); border-bottom: 1px solid var(--line); border-radius: var(--r-lg) var(--r-lg) 0 0 }
+.fileline, .tools, .editbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; row-gap: 6px }
+.fileline { flex: 1 1 22rem; min-width: 0; flex-wrap: nowrap }
+.fileline > * { flex: none }
+.tools { flex: 0 1 auto; margin-left: auto; justify-content: flex-end }
+/* The edit bar spans the whole bar, edge to edge, under both halves. */
+.editbar { flex: 1 0 100%; margin: 0 -10px -5px -12px; padding: 6px 10px 6px 12px }
 .filebar.loading .fpath { opacity: .55 }
-.fpath { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .88rem; font-weight: 600 }
+.fileline > .fpath, .fpath { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .88rem; font-weight: 600 }
 .steps { display: inline-flex; align-items: center; gap: 2px }
 
 /* The page's segmented choices, at the size of the bar's other controls. */
@@ -70,7 +78,10 @@
 :is(.expanded, .fill) .tree { position: relative; top: auto; max-height: none; height: 100%; overflow: auto; border-right: 1px solid var(--line) }
 /* The file filter stays put while the list under it scrolls. */
 :is(.expanded, .fill) .tree input { position: sticky; top: 0; z-index: 2 }
+/* A scroll that reaches the end of the list or the file stops there, rather
+   than carrying on into the page behind. */
 :is(.expanded, .fill) .pane { height: 100%; overflow: auto }
+:is(.expanded, .fill) :is(.tree, .pane, .commits, .commentlist) { overscroll-behavior: contain }
 :is(.expanded, .fill) .filebar { top: 0 }
 .repobar { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; flex: none }
 .rtab { font: 500 .88rem var(--sans); color: var(--muted); background: none; border: 1px solid transparent; border-radius: var(--r-md); padding: 5px 11px; cursor: pointer }

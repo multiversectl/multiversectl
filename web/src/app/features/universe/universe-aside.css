@@ -1,4 +1,6 @@
 :host { display: block; min-width: 0 }
+/* As a sticky column it must not be taller than the screen, or its end (the details) is out of reach until the page ends. In the drawer it scrolls with the drawer. */
+:host(.summary) { max-height: calc(100dvh - var(--top, 0px) - 40px); overflow-y: auto; overscroll-behavior: contain; padding-right: 4px }
 .aside { display: flex; flex-direction: column; gap: 22px; padding: 2px 0 }
 h3 { margin: 0 0 8px; font-size: .86rem; font-weight: 600; color: var(--muted) }
 ul { list-style: none; margin: 0; padding: 0 }

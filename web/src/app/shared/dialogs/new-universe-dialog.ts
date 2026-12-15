@@ -18,7 +18,20 @@ let ids = 0;
   imports: [Modal, ErrorBox],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './new-universe-dialog.html',
-  styles: `.modes { margin-bottom: 14px } small { color: var(--muted) } .hint { min-height: 1.4em }`,
+  styles: `
+    small { color: var(--muted) } .hint { min-height: 1.4em }
+    .modes { border: 0; margin: 0 0 14px; padding: 0; min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 8px }
+    .modes legend { padding: 0; margin-bottom: 6px; font-weight: 500; font-size: .9rem }
+    .modes .radio { margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md) }
+    .modes .radio:hover { background: var(--sunk) }
+    .modes .radio:has(:checked) { border-color: var(--accent); background: var(--accent-soft) }
+    .modes .radio:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px }
+    .modes input { accent-color: var(--accent) }
+    .more { margin: -4px 0 14px }
+    .more summary { cursor: pointer; width: fit-content; font-weight: 500; font-size: .9rem; padding: 2px 0 }
+    .more summary small { font-weight: 400; margin-left: 6px }
+    .more[open] summary { margin-bottom: 10px }
+    .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 0 12px }`,
 })
 export class NewUniverseDialog {
   private readonly api = inject(Api);

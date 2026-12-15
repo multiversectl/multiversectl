@@ -5,6 +5,8 @@
 /* Guides: one hairline per level of depth, so the way up is visible at a glance. */
 .node::before { content: ''; position: absolute; left: 6px; top: 0; bottom: 0; width: calc(var(--depth) * var(--step));
   background: repeating-linear-gradient(to right, transparent 0 calc(var(--step) - 1px - 5px), var(--line-soft) calc(var(--step) - 1px - 5px) calc(var(--step) - 5px), transparent calc(var(--step) - 5px) var(--step)); pointer-events: none }
+/* Arrow keys focus rows: they land clear of the top bar and the page's sticky filter row. */
+.node { scroll-margin-block: calc(var(--top, 0px) + 64px) 16px }
 .node.expandable { cursor: pointer }
 .node:hover { background: var(--sunk) }
 .node:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px }

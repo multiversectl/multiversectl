@@ -25,11 +25,11 @@
   @if (u.checkouts.length) {
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Repository</th><th>Branch</th><th>Follows</th><th>State</th><th>Path</th></tr></thead>
+        <thead><tr><th scope="col">Repository</th><th scope="col">Branch</th><th scope="col">Follows</th><th scope="col">State</th><th scope="col">Path</th></tr></thead>
         <tbody>
           @for (c of u.checkouts; track c.path) {
             <tr>
-              <td><strong>{{ c.repo }}</strong>@if (c.app) { <div class="muted small">app {{ c.app }}</div> }</td>
+              <th scope="row"><strong>{{ c.repo }}</strong>@if (c.app) { <div class="muted small">app {{ c.app }}</div> }</th>
               <td class="mono">{{ c.branch || '—' }}</td>
               <td class="mono">{{ c.follows || '—' }}</td>
               <td>

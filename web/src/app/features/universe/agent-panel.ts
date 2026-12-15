@@ -72,7 +72,8 @@ import { UniverseStore } from './universe.store';
     .agent input { grid-area: r; accent-color: var(--accent) }
     .who { grid-area: who; min-width: 0 } .where { grid-area: where; font-size: .76rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
     .lbl { display: block; font-weight: 500; margin-bottom: 4px }
-    textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); color: var(--text); resize: vertical }
+    textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); color: var(--text); resize: vertical;
+      field-sizing: content; min-block-size: 4lh; max-block-size: 18lh }
     .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px }
     .result { margin: 10px 0 0; font-size: .86rem; color: var(--ok) } .result.bad { color: var(--bad) }
     .warn { color: var(--warn) } .small { font-size: .84rem }`,

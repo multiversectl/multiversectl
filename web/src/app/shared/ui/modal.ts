@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, inject, input, output, viewChild } from '@angular/core';
 
+
+const LIGHT_DISMISS = typeof HTMLDialogElement !== 'undefined' && 'closedBy' in HTMLDialogElement.prototype;
 /**
  * A dialog on the platform's own <dialog>: focus is trapped, Escape closes it,
  * and what is behind it is inert. The parent shows it by rendering it and hides
@@ -9,7 +11,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRe
   selector: 'mv-modal',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <dialog #dlg class="modal" [attr.aria-label]="title()" (close)="closed.emit()" (click)="backdrop($event)">
+    <dialog #dlg class="modal" closedby="any" [attr.aria-label]="title()" (close)="closed.emit()" (click)="backdrop($event)">
       <div class="modal-body">
         <h2>{{ title() }}</h2>
         <ng-content />
@@ -17,8 +19,11 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRe
     </dialog>`,
   styles: `
     dialog { border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--panel); color: var(--text); padding: 0;
-      width: min(540px, calc(100vw - 32px)); max-height: calc(100vh - 48px) }
-    dialog::backdrop { background: rgb(8 12 16 / .6) }
+      width: min(540px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); animation: pop .16s ease-out }
+    @keyframes pop { from { transform: translateY(6px) scale(.98); opacity: 0 } }
+    @media (prefers-reduced-motion: reduce) { dialog { animation: none } }
+    dialog::backdrop { background: rgb(8 12 16 / .6); overflow: hidden; overscroll-behavior: contain }
+    dialog:modal { overscroll-behavior: contain }
     .modal-body { padding: 22px 24px 20px } h2 { margin: 0 0 14px; font-size: 1.15rem; letter-spacing: -.01em }`,
 })
 export class Modal {
@@ -35,6 +40,8 @@ export class Modal {
   }
 
   close(): void { this.dlg().nativeElement.close(); }
-  /** A press on the backdrop, not on the dialog's own content. */
-  protected backdrop(e: MouseEvent): void { if (e.target === this.dlg().nativeElement) this.close(); }
+    protected backdrop(e: MouseEvent): void {
+    // closedby="any" does this where it is supported; elsewhere a press whose target is the dialog itself fell outside its content.
+    if (!LIGHT_DISMISS && e.target === this.dlg().nativeElement) this.close();
+  }
 }

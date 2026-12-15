@@ -12,16 +12,16 @@
   <div class="field">
     <label for="code-size">Code</label>
     <div class="control">
-      <button type="button" class="btn small icon" (click)="prefs.setCodeSize(prefs.codeSize() - 1)" [disabled]="prefs.codeSize() <= sizes.min" aria-label="Smaller">A−</button>
-      <input id="code-size" type="range" [min]="sizes.min" [max]="sizes.max" step="1" [value]="prefs.codeSize()" (input)="size($event)" aria-describedby="code-size-v" />
-      <button type="button" class="btn small icon" (click)="prefs.setCodeSize(prefs.codeSize() + 1)" [disabled]="prefs.codeSize() >= sizes.max" aria-label="Larger">A+</button>
-      <output id="code-size-v" class="mono">{{ prefs.codeSize() }} px</output>
+      <button type="button" class="btn small icon" (click)="prefs.setCodeSize(prefs.codeSize() - 1)" [disabled]="prefs.codeSize() <= sizes.min" aria-label="Smaller code text" aria-controls="code-size">A−</button>
+      <input id="code-size" type="range" [min]="sizes.min" [max]="sizes.max" step="1" [value]="prefs.codeSize()" (input)="size($event)" [attr.aria-valuetext]="prefs.codeSize() + ' pixels'" aria-describedby="code-size-v" />
+      <button type="button" class="btn small icon" (click)="prefs.setCodeSize(prefs.codeSize() + 1)" [disabled]="prefs.codeSize() >= sizes.max" aria-label="Larger code text" aria-controls="code-size">A+</button>
+      <output id="code-size-v" for="code-size" class="mono">{{ prefs.codeSize() }} px</output>
       @if (prefs.codeSize() !== sizes.initial) {
         <button type="button" class="btn small ghost" (click)="prefs.setCodeSize(sizes.initial)">Reset</button>
       }
     </div>
   </div>
-  <pre class="preview" aria-label="How code reads at this size"><span class="n">12</span><span class="k">def</span> total(<span class="v">self</span>) -&gt; Decimal:
+  <pre class="preview" tabindex="0" aria-label="How code reads at this size"><span class="n">12</span><span class="k">def</span> total(<span class="v">self</span>) -&gt; Decimal:
 <span class="n">13</span>    <span class="c"># the tax column is kept per line</span>
 <span class="n">14</span>    <span class="k">return</span> <span class="v">self</span>.subtotal + <span class="v">self</span>.tax</pre>
 
@@ -69,5 +69,5 @@
     A stop hook asks, each time the agent finishes a turn, for the comments waiting in the universe its folder is in, and has it carry on with them.
     For Claude Code, add this to <code>~/.claude/settings.json</code>; other agents can run <code>multiversectl universe comments waiting</code> the same way.
   </p>
-  <div class="snippet"><pre>{{ hook }}</pre><mv-copy [text]="hook" label="Copy" /></div>
+  <div class="snippet"><pre tabindex="0" aria-label="Stop hook for Claude Code">{{ hook }}</pre><mv-copy [text]="hook" label="Copy" /></div>
 </section>

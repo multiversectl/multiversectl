@@ -11,3 +11,6 @@ dt { color: var(--muted); font-size: .88rem } dd { margin: 0; overflow-wrap: any
 .danger-zone { border-color: var(--bad) } .danger-zone p { margin-top: 0 }
 td:last-child mv-copy { max-width: 30ch }
 td.mono { overflow-wrap: anywhere }
+/* The repository names the row: a header for the screen reader, a cell to the eye. */
+tbody th { padding: 10px 14px; border-bottom: 1px solid var(--line-soft); color: var(--text); font-size: inherit; font-weight: 400; white-space: normal; vertical-align: top }
+tbody tr:last-child th { border-bottom: 0 }

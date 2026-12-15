@@ -17,7 +17,10 @@
   --mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   /* Radius says what a thing is: controls are small, panels larger, tiles largest. */
   --r-sm: 5px; --r-md: 8px; --r-lg: 12px; --r-xl: 16px;
-  --rail: 208px; --top: 52px;
+  /* --top is the height of what is pinned across the top of the page, for sticky
+     things to sit under: on a wide screen nothing is (the shell keeps its name and
+     controls in the left column), so it is 0px there and the slim bar's height below. */
+  --rail: 208px; --top: 48px;
   /* Type scale — the one place font sizes live. Components reference these tokens
      (rem, so they respect the browser's base size), never a bare rem, so text is
      tuned here. Ask for a step to grow and it grows everywhere it is used. */
@@ -37,12 +40,14 @@
   color-scheme: dark;
 }
 
+@media (min-width: 861px) { :root { --top: 0px; } }
+
 /* ── base ───────────────────────────────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 400 var(--fs-base)/1.55 var(--sans); font-feature-settings: 'tnum' 1; }
 h1, h2, h3, h4, p { margin-top: 0; }
-h1 { font-size: 1.75rem; line-height: 1.2; font-weight: 600; letter-spacing: -.02em; margin-bottom: 4px; }
+h1 { font-size: 1.5rem; line-height: 1.2; font-weight: 600; letter-spacing: -.02em; margin-bottom: 4px; }
 h2 { font-size: 1.05rem; font-weight: 600; letter-spacing: -.005em; margin: 28px 0 10px; }
 h3 { font-size: .95rem; font-weight: 600; margin-bottom: 8px; }
 a { color: var(--accent); text-underline-offset: 3px; }
@@ -53,14 +58,14 @@ code, .mono { font-family: var(--mono); font-size: .92em; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .grow { flex: 1 1 auto; }
 .wrap { overflow-wrap: anywhere; }
-.lede { color: var(--muted); max-width: 64ch; margin-bottom: 20px; }
+.lede { color: var(--muted); max-width: 64ch; margin-bottom: 14px; }
 kbd { font: 500 .8rem var(--mono); padding: 1px 6px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: var(--r-sm); background: var(--sunk); }
 
 /* ── layout helpers ─────────────────────────────────────────────────────── */
 .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .stack { display: flex; flex-direction: column; gap: 12px; }
 .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
-.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
 .page-head p { margin: 0; color: var(--muted); }
 .crumbs { display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: .88rem; margin-bottom: 6px; }
 .crumbs a { color: var(--muted); } .crumbs a:hover { color: var(--text); }
@@ -152,3 +157,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .toggle-switch .knob::after { content: ""; position: absolute; top: 2px; left: 2px; width: 11px; height: 11px; border-radius: 50%; background: var(--panel); transition: transform .12s; }
 .toggle-switch.on { color: var(--text); } .toggle-switch.on .knob { background: var(--accent); } .toggle-switch.on .knob::after { transform: translateX(11px); }
 .toggle-switch:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* A section's first heading starts at the top of its column, not 28px below it. */
+.content > * > h2:first-child, .content > * > :first-child > h2:first-child { margin-top: 0; }
+/* Whatever is focused or linked to lands clear of a pinned bar. */
+html { scroll-padding-top: calc(var(--top, 0px) + 8px); }

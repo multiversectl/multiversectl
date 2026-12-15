@@ -1,76 +1,81 @@
 :host { display: block }
-.head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin-bottom: 18px }
-.who { min-width: 0; flex: 1 1 320px }
-/* The number is what a universe is called, and the one large thing on the page. */
-.numeral { font-size: clamp(2.2rem, 6vw, 3.4rem); font-weight: 500; letter-spacing: -.035em; line-height: 1.05; margin: 0 0 10px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums }
-.numeral.word { font-size: clamp(1.6rem, 4vw, 2.2rem); font-weight: 600; letter-spacing: -.02em; line-height: 1.15 }
-.numeral .ring { font-size: .7em; margin-right: .3em; vertical-align: -0.05em }
-.numeral.live { border-left: 4px solid var(--accent); padding-left: 14px }
-@media (min-width: 900px) { .numeral.live { margin-left: -18px } }
-.state { gap: 8px; margin-bottom: 6px }
-.meta { margin: 6px 0 0; font-size: .9rem }
-.note { margin: 6px 0 0; max-width: 70ch }
-.actions { display: flex; gap: 8px; flex-wrap: wrap }
-.chip { display: inline-flex; align-items: center; gap: 5px; font: 500 .8rem var(--mono); padding: 3px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--text) }
-.layout { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 32px; align-items: start }
-.layout.collapsed { grid-template-columns: 48px minmax(0, 1fr) }
-.side { grid-column: 1; position: sticky; top: calc(var(--top) + 20px); display: flex; flex-direction: column; gap: 2px }
-.side a { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: var(--r-md); color: var(--muted); text-decoration: none; font-weight: 500 }
-.side a:hover { background: var(--sunk); color: var(--text) }
-.side a.active { background: var(--accent-soft); color: var(--text) } .side a.active mv-icon { color: var(--accent) }
-.collapse { align-self: flex-end; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin-bottom: 6px; border: 0; border-radius: var(--r-md);
+.layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px; align-items: start }
+.layout.collapsed { grid-template-columns: 56px minmax(0, 1fr) }
+.layout.wide { gap: 20px }
+
+/* The side panel: which universe, its state and actions, then its sections. It
+   stays in view, and scrolls itself if the window is short. */
+.side { grid-column: 1; position: sticky; top: calc(var(--top) + 8px); max-height: calc(100dvh - var(--top) - 16px); overflow-y: auto;
+  overscroll-behavior: contain; scrollbar-width: thin; display: flex; flex-direction: column; gap: 14px; margin-top: -6px }
+.ident { display: flex; flex-direction: column; gap: 8px; padding-bottom: 14px; border-bottom: 1px solid var(--line-soft) }
+.crumbs { margin: 0; font-size: .8rem; flex-wrap: wrap; min-width: 0 }
+.title { display: flex; align-items: center; gap: 6px; min-width: 0 }
+.name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; margin: 0; font-size: 2.1rem; font-weight: 500; letter-spacing: -.03em; line-height: 1.05;
+  font-variant-numeric: tabular-nums }
+.name.word { font-size: 1.3rem; font-weight: 600; letter-spacing: -.015em; line-height: 1.2 }
+.name .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.name .ring { font-size: .55em; flex: none }
+.name.word .ring { font-size: .8em }
+.name.live { box-shadow: inset 3px 0 0 var(--accent); padding-left: 10px; margin-left: -13px }
+.facts { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0 }
+.chip { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; font: 500 .78rem var(--mono); padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--panel); color: var(--text) }
+.ell { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.short { display: none }
+.note { margin: 0; font-size: .88rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; overflow-wrap: anywhere }
+.pr { margin: 0; font-size: .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.meta { margin: 0; font-size: .78rem; color: var(--muted) }
+.actions { display: flex; flex-wrap: wrap; gap: 6px }
+
+.links { display: flex; flex-direction: column; gap: 2px }
+.links a, .peek { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: var(--r-md); color: var(--muted); text-decoration: none; font: 500 .9rem var(--sans) }
+.links a:hover, .peek:hover { background: var(--sunk); color: var(--text) }
+.links a.active { background: var(--accent-soft); color: var(--text) } .links a.active mv-icon { color: var(--accent) }
+.peek { margin-top: 6px; border: 1px solid var(--line-soft); background: none; cursor: pointer; text-align: left }
+.counts { margin-left: auto; display: inline-flex; gap: 8px; font-size: .8rem } .counts span { display: inline-flex; align-items: center; gap: 3px }
+.collapse { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border: 0; border-radius: var(--r-md);
   background: none; color: var(--muted); cursor: pointer }
 .collapse:hover { background: var(--sunk); color: var(--text) }
-/* Collapsed, the names stay for a screen reader and are shown as tooltips. */
-.collapsed .side a { justify-content: center; padding-inline: 0 }
-.collapsed .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
-.collapsed .collapse { align-self: center }
+
+/* Collapsed to a rail: the number, the state's dot, the actions as icons. The
+   words stay for a screen reader and show as tooltips. */
+.collapsed .crumbs, .collapsed .note, .collapsed .pr, .collapsed .meta, .collapsed .chip, .collapsed .counts, .collapsed .facts mv-badge:not(:first-child) { display: none }
+.collapsed .title { flex-direction: column-reverse; gap: 8px }
+.collapsed .name { font-size: 1.15rem; justify-content: center; flex-direction: column; gap: 4px; padding: 0; margin: 0; box-shadow: none }
+.collapsed .name .ring { font-size: .9em }
+.collapsed .facts { justify-content: center } .collapsed .full { display: none }
+.collapsed .actions { flex-direction: column; align-items: center }
+.collapsed .lbl, .collapsed .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+.collapsed .links a, .collapsed .peek { justify-content: center; padding-inline: 0 }
+
 .content { grid-column: 2; min-width: 0 } .content > :first-child { margin-top: 0 }
 .summary { display: none }
-/* Without room for a column the summary is a card at the top right of the section, and a panel behind it. */
-.peek-row { display: flex; justify-content: flex-end; margin: 0 0 14px }
-.peek { display: inline-flex; align-items: center; gap: 12px; padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--panel); color: var(--text); font: 500 .86rem var(--sans); cursor: pointer }
-.peek:hover { border-color: var(--accent) }
-.peek .k { color: var(--muted) } .peek .v { display: inline-flex; align-items: center; gap: 5px }
-/* With room for it the summary is a column of its own, in view while the section changes. */
+/* With room for it the summary is a column of its own; the code keeps the width for itself. */
 @media (min-width: 1560px) {
-  .layout { grid-template-columns: 200px minmax(0, 1fr) 300px }
-  .layout.collapsed { grid-template-columns: 48px minmax(0, 1fr) 300px }
-  .summary { display: block; grid-column: 3; grid-row: 1; position: sticky; top: calc(var(--top) + 20px) }
-  .peek-row { display: none }
-  /* The code tab keeps the width for itself, and the summary in its card. */
-  .layout.wide { grid-template-columns: 200px minmax(0, 1fr) }
-  .layout.wide.collapsed { grid-template-columns: 48px minmax(0, 1fr) }
-  .wide .summary { display: none }
-  .wide .peek-row { display: flex }
+  .layout:not(.wide) { grid-template-columns: 220px minmax(0, 1fr) 300px }
+  .layout.collapsed:not(.wide) { grid-template-columns: 56px minmax(0, 1fr) 300px }
+  .layout:not(.wide) .summary { display: block; grid-column: 3; grid-row: 1; position: sticky; top: calc(var(--top) + 8px) }
+  .layout:not(.wide) .peek { display: none }
 }
-/* Reading code: no section column, and one line of header. */
-.layout.wide, .layout.wide.collapsed { grid-template-columns: minmax(0, 1fr); gap: 0 }
-.layout.wide .content { grid-column: 1 }
-.slim { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; margin: -6px 0 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line-soft) }
-.crumbs.inline { display: inline-flex; gap: 6px; margin: 0; font-size: .86rem }
-.slim .name { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 1.35rem; font-weight: 600; letter-spacing: -.02em; line-height: 1.2; font-variant-numeric: tabular-nums }
-.slim .name.live { box-shadow: inset 3px 0 0 var(--accent); padding-left: 9px }
-.slim .ring { font-size: .8em }
-.gist { min-width: 0; max-width: 40ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .88rem }
-.grow { flex: 1 }
-.sections { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel) }
-.sections a { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: calc(var(--r-md) - 2px); color: var(--muted); text-decoration: none; font: 500 .82rem var(--sans) }
-.sections a:hover { color: var(--text); background: var(--sunk) }
-.sections a.active { color: var(--text); background: var(--accent-soft) } .sections a.active mv-icon { color: var(--accent) }
-@media (max-width: 1280px) { .sections .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap } }
-.slim .actions { gap: 6px }
-/* The strip scrolls on a narrow screen: a fade, not a scrollbar, says there is more past an edge. */
+
+/* The section strip scrolls on a narrow screen: a fade, not a scrollbar, says there is more past an edge. */
 @property --fade-start { syntax: "<length>"; inherits: false; initial-value: 0px }
 @property --fade-end { syntax: "<length>"; inherits: false; initial-value: 0px }
 @keyframes reveal-fade-start { to { --fade-start: var(--fade-size) } }
 @keyframes hide-fade-end { from { --fade-end: var(--fade-size) } }
 @media (max-width: 860px) {
-  .layout, .layout.collapsed { grid-template-columns: minmax(0, 1fr); gap: 16px }
+  .layout, .layout.collapsed { grid-template-columns: minmax(0, 1fr); gap: 14px }
   .side, .content { grid-column: 1; grid-row: auto }
-  .side { position: static; flex-direction: row; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); padding-bottom: 6px }
+  .side { position: static; max-height: none; overflow: visible; margin: 0; gap: 10px }
   .collapse { display: none }
-  .side {
+  /* One compact block: name and state on a line, then the actions. */
+  .ident { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding-bottom: 10px }
+  .crumbs { flex-basis: 100% }
+  .title { flex: none } .name { font-size: 1.6rem }
+  .note { flex-basis: 100%; -webkit-line-clamp: 2; line-clamp: 2 }
+  .actions { margin-left: auto }
+  .collapsed .crumbs, .collapsed .note, .collapsed .meta, .collapsed .chip { display: revert }
+  .links { flex-direction: row; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); padding-bottom: 6px;
     --fade-size: 2.5rem; scroll-padding-inline: var(--fade-size);
     mask: linear-gradient(black, black) no-clip subtract,
       linear-gradient(to right, black, transparent) 0 0 / var(--fade-start) 100% no-repeat no-clip,
@@ -79,6 +84,11 @@
     animation-timeline: scroll(self inline);
     animation-range: 0 var(--fade-size), calc(100% - var(--fade-size)) 100%;
   }
-  .side a, .collapsed .side a { flex: none; white-space: nowrap; justify-content: flex-start; padding-inline: 12px }
-  .collapsed .label { position: static; width: auto; height: auto; clip-path: none }
+  .links a, .peek, .collapsed .links a, .collapsed .peek { flex: none; white-space: nowrap; justify-content: flex-start; padding-inline: 12px; margin: 0 }
+  .collapsed .label, .collapsed .lbl { position: static; width: auto; height: auto; clip-path: none }
 }
+/* The delete button is the shared popover's; in the panel it is the size of the
+   other actions, and in the rail an icon like them. */
+:host ::ng-deep .actions mv-remove-universe-popover > .btn { font-size: .8rem; padding: 4px 9px; min-height: 28px }
+:host ::ng-deep .collapsed .actions mv-remove-universe-popover > .btn { font-size: 0; gap: 0 }
+:host ::ng-deep .collapsed .actions mv-remove-universe-popover > .btn mv-icon { font-size: .8rem }

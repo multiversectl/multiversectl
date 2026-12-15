@@ -4,4 +4,12 @@ dl { margin: 0 0 12px; display: grid; gap: 4px }
 dl > div { display: flex; gap: 10px; justify-content: space-between } dt { color: var(--muted) } dd { margin: 0; text-align: right; overflow-wrap: anywhere }
 .update { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin-bottom: 14px }
 h2 { display: flex; align-items: center; gap: 10px }
-.project { gap: 6px 22px; margin: 0 0 18px } .project a { display: inline-flex; align-items: center; gap: 6px }
+.actions { gap: 8px 18px }
+.project { gap: 4px 16px; font-size: .9rem } .project a { display: inline-flex; align-items: center; gap: 6px }
+.tools summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; margin: 28px 0 10px }
+.tools summary::-webkit-details-marker { display: none }
+.tools summary::before { content: ''; width: 7px; height: 7px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform .15s }
+.tools[open] summary::before { transform: rotate(45deg) }
+.tools summary h2 { margin: 0 }
+.tools summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: var(--r-sm) }
+@media (prefers-reduced-motion: reduce) { .tools summary::before { transition: none } }

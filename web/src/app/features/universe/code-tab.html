@@ -43,7 +43,7 @@
     <mv-skeleton width="22rem" height="2.2rem" />
   }
   <span class="grow"></span>
-  <span class="muted small" title="The last time the clones asked their remotes, which is how old what is measured against them can be.">{{ age() }}</span>
+  <span class="muted small age" title="The last time the clones asked their remotes, which is how old what is measured against them can be.">{{ age() }}</span>
   <button type="button" class="btn small" (click)="agentsOpen.set(true)" aria-haspopup="dialog"
           [title]="agents.agents().length ? 'The agents working in this universe: send one a message or the comments waiting' : 'Reach the agents working in this universe'">
     <mv-icon name="agent" /> Agents
@@ -51,11 +51,11 @@
     @if (comments.waiting().length; as w) { <span class="cmt" [title]="w + ' comment' + (w === 1 ? '' : 's') + ' waiting for an answer'"><mv-icon name="comment" />{{ w }}</span> }
   </button>
   @if (store.universe(); as u) { <mv-copy [text]="u.dir" label="Folder" /> }
-  <button type="button" class="btn small" (click)="browser()?.open()" [disabled]="!browser()" title="Browse the diff full screen">
-    <mv-icon name="expand" /> Full view
+  <button type="button" class="btn small" (click)="browser()?.open()" [disabled]="!browser()" title="Browse the diff full screen" aria-label="Full view">
+    <mv-icon name="expand" /><span class="lbl">Full view</span>
   </button>
-  <button type="button" class="btn small" [disabled]="loading()" [attr.aria-busy]="loading()" title="Ask the remotes, then read the branches and their requests again" (click)="reread()">
-    <mv-icon name="refresh" /> Reread
+  <button type="button" class="btn small" [disabled]="loading()" [attr.aria-busy]="loading()" [title]="'Ask the remotes, then read the branches and their requests again' + (age() ? ' (' + age() + ')' : '')" aria-label="Reread" (click)="reread()">
+    <mv-icon name="refresh" /><span class="lbl">Reread</span>
   </button>
 </div>
 

@@ -1,17 +1,14 @@
-<header class="page-head">
-  <div>
-    <h1>Universes</h1>
-    <p>Every universe of every installed multiverse, and what is running in it.</p>
-  </div>
-</header>
-
-@if (fleet(); as f) {
-  @if (f.error) {
-    <mv-error [message]="f.error" />
-  } @else if (!f.multiverses.length) {
-    <mv-empty title="Nothing is installed yet">Install a multiverse to make universes in it: <mv-copy text="multiversectl start <owner/repo>" /></mv-empty>
-  } @else {
-    <div class="filters" role="search">
+<!-- One row: the title is the toolbar's label, so the universes start right under it. -->
+<header class="bar">
+  <h1 id="fleet-title">Universes</h1>
+  @if (total()) {
+    <span class="muted count" aria-live="polite">
+      @if (filtering()) { {{ shown() }} of {{ plural(total(), 'universe') }} }
+      @else { {{ plural(total(), 'universe') }} }
+    </span>
+  }
+  @if (fleet()?.multiverses?.length && !fleet()?.error) {
+    <div class="filters" role="search" aria-label="Filter universes">
       <div class="search">
         <mv-icon name="search" />
         <input #search type="search" name="q" placeholder="Search by number, branch or note" aria-label="Search universes" aria-keyshortcuts="/"
@@ -28,18 +25,21 @@
           <button type="button" [attr.aria-pressed]="stateFilter() === s.value" (click)="setState(s.value)">{{ s.label }}</button>
         }
       </div>
-      <span class="grow"></span>
-      <span class="muted count" aria-live="polite">
-        @if (filtering()) { {{ shown() }} of {{ plural(total(), 'universe') }} }
-        @else { {{ plural(total(), 'universe') }} }
-      </span>
       @if (filtering()) { <button type="button" class="btn small ghost" (click)="clear()"><mv-icon name="x" /> Clear filters</button> }
     </div>
+  }
+</header>
 
+@if (fleet(); as f) {
+  @if (f.error) {
+    <mv-error [message]="f.error" />
+  } @else if (!f.multiverses.length) {
+    <mv-empty title="Nothing is installed yet">Install a multiverse to make universes in it: <mv-copy text="multiversectl start <owner/repo>" /></mv-empty>
+  } @else {
     @for (g of groups(); track g.w.name) {
-      <section class="group" [attr.aria-label]="g.w.name">
+      <section class="group" [attr.aria-labelledby]="'g-' + g.w.name">
         <div class="group-head">
-          <h2><a [routerLink]="['/multiverse', g.w.name]">{{ g.w.name }}</a></h2>
+          <h2 [id]="'g-' + g.w.name"><a [routerLink]="['/multiverse', g.w.name]">{{ g.w.name }}</a></h2>
           <span class="muted">{{ plural(g.w.universes.length, 'universe') }}</span>
           <span class="grow"></span>
           <mv-multiverse-actions [name]="g.w.name" [create]="true" [update]="true" />

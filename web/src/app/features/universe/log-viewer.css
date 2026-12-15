@@ -1,12 +1,14 @@
-:host { display: block }
-.logs { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px }
-.bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap }
-.bar select { width: auto; min-width: 180px } .filter { max-width: 320px }
+/* Clear of the sticky top bar when the Logs button scrolls here. */
+:host { display: block; scroll-margin-top: calc(var(--top, 0px) + 12px) }
+.logs { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px }
+.bar { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap }
+.bar select { width: auto; min-width: 160px } .filter { flex: 0 1 260px; min-width: 140px }
 .state { display: inline-flex; align-items: center; gap: 7px; font-size: .84rem }
-.switch { display: inline-flex; align-items: center; gap: 6px; font-size: .88rem; color: var(--muted); cursor: pointer }
+.acts { display: inline-flex; gap: 2px }
 .small { font-size: .82rem } .pick { margin: 0 }
 .viewport { position: relative }
-.out { height: min(52vh, 520px); overflow: auto; background: var(--sunk); border: 1px solid var(--line); border-radius: var(--r-md); padding: 8px 0; font-size: .82rem; line-height: 1.5 }
+/* As tall as the screen leaves room for, below the toolbar: a log is read in bulk. dvh, so a phone's toolbar does not hide the last lines. */
+.out { height: clamp(16rem, 100dvh - var(--top, 0px) - 9rem, 64rem); overflow: auto; background: var(--sunk); border: 1px solid var(--line); border-radius: var(--r-md); padding: 8px 0; font-size: .82rem; line-height: 1.5; overscroll-behavior: contain }
 .ll { display: flex; gap: 12px; padding: 0 12px; white-space: pre; width: max-content; min-width: 100% }
 .out.wrap .ll { white-space: pre-wrap; overflow-wrap: anywhere; width: auto }
 .ll:hover { background: var(--line-soft) }

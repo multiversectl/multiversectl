@@ -176,7 +176,13 @@ func TestDevUI(t *testing.T) {
 		t.Skip("set MVCTL_DEV_UI=1 to serve the example fleet")
 	}
 	b := demo{fake: demoFleet()}
-	err := Serve(context.Background(), b, Options{Addr: "127.0.0.1:7791", Version: "1.4.0", Token: "devtoken"},
+	opts := Options{Addr: "127.0.0.1:7791", Version: "1.4.0", Token: "devtoken"}
+	// MVCTL_DEV_UI_DIR serves a build of the web app from a folder (ng build's
+	// browser/ folder) instead of the one embedded: no rebuild of this test.
+	if dir := os.Getenv("MVCTL_DEV_UI_DIR"); dir != "" {
+		opts.App = os.DirFS(dir)
+	}
+	err := Serve(context.Background(), b, opts,
 		func(u string) { fmt.Println("example fleet on", u) })
 	if err != nil {
 		t.Fatal(err)

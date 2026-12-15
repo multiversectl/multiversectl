@@ -31,7 +31,8 @@ const CSS = `
   .reply .t { font-size: .86rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere }
   .foot { display: flex; align-items: center; gap: 6px; padding: 7px 10px; border-top: 1px solid var(--line-soft); flex-wrap: wrap }
   .foot .grow { flex: 1 }
-  textarea { width: 100%; min-height: 4.2em; resize: vertical; font: .86rem/1.45 var(--sans); padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); color: var(--text); box-sizing: border-box }
+  /* The box grows with what is written, up to a point, where it scrolls. */
+  textarea { width: 100%; field-sizing: content; min-block-size: 3lh; max-block-size: 16lh; resize: vertical; font: .86rem/1.45 var(--sans); padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); color: var(--text); box-sizing: border-box }
   textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px }
   .write { padding: 8px 10px; border-top: 1px solid var(--line-soft); display: flex; flex-direction: column; gap: 6px }
   .write .row { display: flex; gap: 6px; justify-content: flex-end; align-items: center; flex-wrap: wrap }
@@ -90,7 +91,7 @@ const CSS = `
               }
               @if (jumpable()) { <button type="button" class="btn small ghost" (click)="jump.emit()">Show in file</button> }
               <span class="grow"></span>
-              <button type="button" class="btn small ghost" [class.danger]="removing()" [disabled]="busy()" (click)="remove()" [title]="removing() ? 'Click again to delete' : 'Delete the comment'">
+              <button type="button" class="btn small ghost" [class.danger]="removing()" [disabled]="busy()" (click)="remove()" [title]="removing() ? 'Click again to delete' : 'Delete the comment'" [attr.aria-label]="removing() ? 'Delete the comment: click again to confirm' : 'Delete the comment'">
                 <mv-icon name="trash" /> {{ removing() ? 'Delete?' : '' }}
               </button>
             </div>

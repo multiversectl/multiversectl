@@ -18,3 +18,4 @@ select { font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-
 .small { font-size: .84rem }
 @media (max-width: 640px) { .field { grid-template-columns: minmax(0, 1fr) } .preview { margin-left: 0 } }
 .field .seg { justify-self: start }
+.preview:focus-visible, .snippet pre:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }

@@ -1,6 +1,8 @@
 <mv-modal #modal [title]="'New universe in ' + multiverse()" (closed)="closed.emit()">
   <form (submit)="submit($event)">
-    <div class="modes" role="radiogroup" aria-label="How to start">
+    <!-- Two choices side by side: both are read at once, and the form below starts higher. -->
+    <fieldset class="modes">
+      <legend>How to start</legend>
       <label class="radio">
         <input type="radio" name="mode" value="new" [checked]="mode() === 'new'" (change)="mode.set('new')" />
         <span><b>A fresh branch</b><small>Starts branches that do not exist yet, so it cannot clash with any</small></span>
@@ -9,34 +11,42 @@
         <input type="radio" name="mode" value="checkout" [checked]="mode() === 'checkout'" (change)="mode.set('checkout')" />
         <span><b>An existing branch</b><small>Checks out a branch that is already there, to work on or review it</small></span>
       </label>
-    </div>
+    </fieldset>
 
     @if (mode() === 'new') {
       <label class="field">
         <span>Number or name</span>
         <input type="text" name="name" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus placeholder="Next free number"
-               [value]="name()" (input)="name.set(val($event))" />
-        @if (skipped()) { <small>{{ skipped() }}</small> }
+               [attr.aria-describedby]="skipped() ? listId + '-skipped' : null" [value]="name()" (input)="name.set(val($event))" />
+        @if (skipped()) { <small [id]="listId + '-skipped'">{{ skipped() }}</small> }
       </label>
-      <label class="field">
-        <span>Start from (optional)</span>
-        <input type="text" name="base" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Default: each repository's default branch"
-               [value]="base()" (input)="base.set(val($event))" />
-      </label>
-      <label class="field">
-        <span>Name of the new branch (optional)</span>
-        <input type="text" name="branch" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Default: the number or name"
-               [value]="newBranch()" (input)="newBranch.set(val($event))" />
-      </label>
+      <!-- Rarely changed, so folded away; the defaults are what most universes want. -->
+      <details class="more">
+        <summary>Branch options <small>start point and branch name</small></summary>
+        <div class="pair">
+          <label class="field">
+            <span>Start from</span>
+            <input type="text" name="base" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Default branch"
+                   [attr.aria-describedby]="listId + '-base'" [value]="base()" (input)="base.set(val($event))" />
+            <small [id]="listId + '-base'">Empty: each repository's default branch</small>
+          </label>
+          <label class="field">
+            <span>New branch name</span>
+            <input type="text" name="branch" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="The number or name"
+                   [attr.aria-describedby]="listId + '-branch'" [value]="newBranch()" (input)="newBranch.set(val($event))" />
+            <small [id]="listId + '-branch'">Empty: the number or name</small>
+          </label>
+        </div>
+      </details>
     } @else {
       <label class="field">
         <span>Branch to check out</span>
         <input type="text" name="pick" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus placeholder="Start typing a branch"
-               [attr.list]="listId" [value]="pick()" (input)="pick.set(val($event))" />
+               [attr.list]="listId" [attr.aria-describedby]="listId + '-where'" [value]="pick()" (input)="pick.set(val($event))" />
         <datalist [id]="listId">
           @for (b of branches(); track b.name) { <option [value]="b.name">{{ b.repos.join(', ') }}</option> }
         </datalist>
-        <small class="hint">{{ where() }}</small>
+        <small class="hint" [id]="listId + '-where'" aria-live="polite">{{ where() }}</small>
       </label>
       <label class="field">
         <span>Name the universe (optional)</span>

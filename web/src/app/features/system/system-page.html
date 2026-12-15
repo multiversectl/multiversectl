@@ -1,22 +1,25 @@
 <div class="page-head">
   <div>
     <h1>System</h1>
-    <p>The versions of what this machine runs on, and whether it is set up to run universes.</p>
+    <p>What this machine runs on, and whether it is set up to run universes.</p>
   </div>
-  <button type="button" class="btn" (click)="load()" [disabled]="loading()" [attr.aria-busy]="loading()" title="Check the tools and the latest release again">
-    <mv-icon name="refresh" /> Check again
-  </button>
+  <div class="row actions">
+    @if (data(); as v) {
+      <nav class="project row" aria-label="multiversectl on GitHub">
+        <a [href]="v.links.repo" target="_blank" rel="noopener noreferrer"><mv-icon name="github" /> Repository</a>
+        <a [href]="v.links.releases" target="_blank" rel="noopener noreferrer"><mv-icon name="external" /> Releases</a>
+        <a [href]="v.links.issues" target="_blank" rel="noopener noreferrer"><mv-icon name="external" /> Report an issue</a>
+      </nav>
+    }
+    <button type="button" class="btn" (click)="load()" [disabled]="loading()" [attr.aria-busy]="loading()" title="Check the tools and the latest release again">
+      <mv-icon name="refresh" /> Check again
+    </button>
+  </div>
 </div>
 
 @if (error(); as message) {
   <mv-error [message]="message" />
 } @else if (data(); as v) {
-  <p class="project row">
-    <a [href]="v.links.repo" target="_blank" rel="noopener noreferrer"><mv-icon name="github" /> GitHub repository</a>
-    <a [href]="v.links.releases" target="_blank" rel="noopener noreferrer"><mv-icon name="external" /> All releases</a>
-    <a [href]="v.links.issues" target="_blank" rel="noopener noreferrer"><mv-icon name="external" /> Report an issue</a>
-  </p>
-
   <div class="grid cards">
     <section class="card">
       <h3>This server</h3>
@@ -62,12 +65,17 @@
     </section>
   </div>
 
-  <h2>
-    Tools
-    @if (missing().length) { <mv-badge tone="warn">{{ missing().length }} missing</mv-badge> }
-    @else { <mv-badge tone="ok"><mv-icon name="check" /> All found</mv-badge> }
-  </h2>
-  <mv-tools-table [tools]="v.tools" />
+  <!-- When every tool is found the table is reference, not news: it waits behind its heading. -->
+  <details class="tools" [open]="missing().length > 0">
+    <summary>
+      <h2>
+        Tools
+        @if (missing().length) { <mv-badge tone="warn">{{ missing().length }} missing</mv-badge> }
+        @else { <mv-badge tone="ok"><mv-icon name="check" /> All {{ v.tools.length }} found</mv-badge> }
+      </h2>
+    </summary>
+    <mv-tools-table [tools]="v.tools" />
+  </details>
 } @else {
   <div class="grid cards" aria-busy="true">
     @for (i of [1, 2, 3, 4]; track i) { <div class="card"><mv-skeleton width="45%" height="14px" /><br /><mv-skeleton width="30%" height="28px" /><br /><mv-skeleton height="14px" /></div> }
