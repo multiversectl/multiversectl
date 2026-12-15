@@ -94,5 +94,5 @@
 }
 
 @if (agentsOpen()) {
-  <mv-drawer title="Agents" [style.--drawer-w]="'52rem'" (closed)="agentsOpen.set(false)"><mv-agent-panel /></mv-drawer>
+  <mv-drawer title="Agents" width="52rem" (closed)="agentsOpen.set(false)"><mv-agent-panel /></mv-drawer>
 }

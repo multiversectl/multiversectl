@@ -2,14 +2,17 @@ package server
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"fmt"
 	"io"
 	"net/http"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/coder/websocket"
 )
@@ -23,58 +26,69 @@ import (
 // closes the socket. A read-only server starts none: a language server runs code
 // (gopls runs go list, which can run the build's tools).
 
-// languageServers are the servers tried for each language, first found first.
-var languageServers = map[string][][]string{
-	"go":         {{"gopls"}},
-	"typescript": {{"typescript-language-server", "--stdio"}},
-	"javascript": {{"typescript-language-server", "--stdio"}},
-	"python":     {{"pyright-langserver", "--stdio"}, {"basedpyright-langserver", "--stdio"}, {"pylsp"}},
-	"rust":       {{"rust-analyzer"}},
-	"c":          {{"clangd"}},
-	"cpp":        {{"clangd"}},
-	"java":       {{"jdtls"}},
-	"ruby":       {{"ruby-lsp"}},
-	"php":        {{"intelephense", "--stdio"}},
-	"yaml":       {{"yaml-language-server", "--stdio"}},
-	"json":       {{"vscode-json-language-server", "--stdio"}},
-	"css":        {{"vscode-css-language-server", "--stdio"}},
-	"html":       {{"vscode-html-language-server", "--stdio"}},
-	"bash":       {{"bash-language-server", "start"}},
+// languageServer is how a language's files are served: the id the protocol
+// names it by, and the servers tried, first found first.
+type languageServer struct {
+	id      string
+	servers [][]string
+}
+
+var (
+	typescript = [][]string{{"typescript-language-server", "--stdio"}}
+	python     = [][]string{{"pyright-langserver", "--stdio"}, {"basedpyright-langserver", "--stdio"}, {"pylsp"}}
+	clang      = [][]string{{"clangd"}}
+)
+
+// languageServers are the languages the editor can have a server for, by
+// file extension. The page asks with the file's path, so this is the only list.
+var languageServers = map[string]languageServer{
+	".go": {"go", [][]string{{"gopls"}}},
+	".ts": {"typescript", typescript}, ".mts": {"typescript", typescript}, ".cts": {"typescript", typescript}, ".tsx": {"typescriptreact", typescript},
+	".js": {"javascript", typescript}, ".mjs": {"javascript", typescript}, ".cjs": {"javascript", typescript}, ".jsx": {"javascriptreact", typescript},
+	".py": {"python", python}, ".rs": {"rust", [][]string{{"rust-analyzer"}}},
+	".c": {"c", clang}, ".h": {"c", clang}, ".cc": {"cpp", clang}, ".cpp": {"cpp", clang}, ".hpp": {"cpp", clang},
+	".java": {"java", [][]string{{"jdtls"}}}, ".rb": {"ruby", [][]string{{"ruby-lsp"}}}, ".php": {"php", [][]string{{"intelephense", "--stdio"}}},
+	".yaml": {"yaml", [][]string{{"yaml-language-server", "--stdio"}}}, ".yml": {"yaml", [][]string{{"yaml-language-server", "--stdio"}}},
+	".json": {"json", [][]string{{"vscode-json-language-server", "--stdio"}}},
+	".css":  {"css", [][]string{{"vscode-css-language-server", "--stdio"}}}, ".scss": {"scss", [][]string{{"vscode-css-language-server", "--stdio"}}},
+	".html": {"html", [][]string{{"vscode-html-language-server", "--stdio"}}},
+	".sh":   {"shellscript", [][]string{{"bash-language-server", "start"}}}, ".bash": {"shellscript", [][]string{{"bash-language-server", "start"}}},
 }
 
 // lookPath is exec.LookPath; tests replace it.
 var lookPath = exec.LookPath
 
-// languageServer is the command for a language, or why there is none.
-func languageServer(lang string) ([]string, error) {
-	cands, ok := languageServers[lang]
+// serverFor is the command for a file and its language's id, or why there is none.
+func serverFor(path string) (cmd []string, id string, err error) {
+	ext := strings.ToLower(filepath.Ext(path))
+	ls, ok := languageServers[ext]
 	if !ok {
-		return nil, fmt.Errorf("no language server is known for %s", lang)
+		return nil, "", fmt.Errorf("no language server is known for %s files", cmp.Or(ext, "these"))
 	}
 	var names []string
-	for _, c := range cands {
+	for _, c := range ls.servers {
 		if p, err := lookPath(c[0]); err == nil {
-			return append([]string{p}, c[1:]...), nil
+			return append([]string{p}, c[1:]...), ls.id, nil
 		}
 		names = append(names, c[0])
 	}
-	return nil, fmt.Errorf("no language server for %s is installed: install %s", lang, strings.Join(names, " or "))
+	return nil, "", fmt.Errorf("no language server for %s is installed: install %s", ls.id, strings.Join(names, " or "))
 }
 
 // lsp answers GET with whether a server is there for the language, and a
 // websocket upgrade by running it.
 func (s *Server) lsp(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	project, universe, repo, lang := q.Get("multiverse"), q.Get("universe"), q.Get("repo"), q.Get("lang")
+	project, universe, repo, path := q.Get("multiverse"), q.Get("universe"), q.Get("repo"), q.Get("path")
 	if s.o.ReadOnly {
 		fail(w, http.StatusForbidden, "this server is read-only: it runs no language server")
 		return
 	}
-	if project == "" || universe == "" || repo == "" || lang == "" {
-		fail(w, http.StatusBadRequest, "multiverse, universe, repo and lang are required")
+	if project == "" || universe == "" || repo == "" || path == "" {
+		fail(w, http.StatusBadRequest, "multiverse, universe, repo and path are required")
 		return
 	}
-	cmdline, err := languageServer(lang)
+	cmdline, langID, err := serverFor(path)
 	if err != nil {
 		fail(w, http.StatusNotFound, err.Error())
 		return
@@ -87,7 +101,7 @@ func (s *Server) lsp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
-		reply(w, map[string]any{"server": cmdline[0], "root": dir})
+		reply(w, map[string]any{"server": filepath.Base(cmdline[0]), "root": dir, "languageId": langID})
 		return
 	}
 	conn, err := websocket.Accept(w, r, nil)
@@ -97,7 +111,7 @@ func (s *Server) lsp(w http.ResponseWriter, r *http.Request) {
 	defer conn.CloseNow()
 	conn.SetReadLimit(32 << 20)
 	if err := runLanguageServer(r.Context(), conn, dir, cmdline); err != nil {
-		conn.Close(websocket.StatusInternalError, clip(err.Error(), 120))
+		conn.Close(websocket.StatusInternalError, closeReason(err.Error()))
 		return
 	}
 	conn.Close(websocket.StatusNormalClosure, "")
@@ -188,9 +202,15 @@ func readLSP(br *bufio.Reader) ([]byte, error) {
 	return msg, err
 }
 
-func clip(s string, n int) string {
-	if len(s) > n {
-		return s[:n]
+// closeReason is a reason a websocket close frame can carry: at most 123
+// bytes, cut at a character.
+func closeReason(s string) string {
+	n := 120
+	if len(s) <= n {
+		return s
 	}
-	return s
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n]
 }

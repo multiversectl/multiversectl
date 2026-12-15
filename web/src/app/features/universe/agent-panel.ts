@@ -3,7 +3,9 @@ import { RouterLink } from '@angular/router';
 import { Events } from '../../core/events.service';
 import { AgentScreen, AgentView } from '../../core/models';
 import { AgoPipe } from '../../shared/ui/ago.pipe';
-import { Badge } from '../../shared/ui/badge';
+import { AgentAvatar } from '../../shared/ui/agent-avatar';
+import { Badge, Tone } from '../../shared/ui/badge';
+import { plural } from '../../core/util';
 import { Icon } from '../../shared/ui/icon';
 import { AgentChat } from './agent-chat';
 import { CodeAgents } from './code-agents';
@@ -19,7 +21,7 @@ import { UniverseStore } from './universe.store';
  */
 @Component({
   selector: 'mv-agent-panel',
-  imports: [Icon, Badge, RouterLink, AgoPipe, AgentChat],
+  imports: [Icon, Badge, RouterLink, AgoPipe, AgentChat, AgentAvatar],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (agents.view()?.error || agents.error(); as e) { <p class="warn">{{ e }}</p> }
@@ -28,7 +30,7 @@ import { UniverseStore } from './universe.store';
       @if (chosen(); as a) {
         <button type="button" class="current" (click)="choosing.set(!choosing())" [attr.aria-expanded]="choosing()" aria-controls="agent-list"
                 [title]="choosing() ? 'Close the list' : 'Pick another agent'">
-          <span class="av" [attr.data-tool]="a.tool" aria-hidden="true">{{ (a.tool || 'a').charAt(0) }}</span>
+          <mv-agent-avatar [tool]="a.tool" />
           <span class="who"><b>{{ a.tool || 'agent' }}</b>@if (a.as || a.name) { <span class="muted">{{ a.as || a.name }}</span> }</span>
           @if (a.state) { <mv-badge [tone]="tone(a)">{{ a.state }}</mv-badge> }
           @if (a.bound) {
@@ -52,11 +54,11 @@ import { UniverseStore } from './universe.store';
     @if (choosing()) {
       <div class="choose" id="agent-list">
         <input #q type="search" class="search" placeholder="Search by tool, name, folder or state" aria-label="Search the agents"
-               [value]="query()" (input)="query.set(q.value)" (keydown)="listKeys($event)" />
+               [value]="query()" (input)="query.set(q.value); hot.set(0)" (keydown)="listKeys($event)" />
         <ul role="listbox" aria-label="Agents">
           @for (a of found(); track a.id; let i = $index) {
             <li role="option" [attr.aria-selected]="a.id === chosen()?.id" [class.hot]="i === hot()" (click)="choose(a)" (mouseenter)="hot.set(i)">
-              <span class="av" [attr.data-tool]="a.tool" aria-hidden="true">{{ (a.tool || 'a').charAt(0) }}</span>
+              <mv-agent-avatar [tool]="a.tool" />
               <b>{{ a.tool || 'agent' }}</b>
               <span class="muted name">{{ a.as || a.name }}</span>
               @if (a.queued?.length) { <span class="q" [title]="a.queued!.length + ' waiting'">{{ a.queued!.length }}</span> }
@@ -80,7 +82,7 @@ import { UniverseStore } from './universe.store';
           <span class="label">{{ screenFrom() === 'terminal' ? 'Its terminal' : 'Conversation' }}</span>
           <button type="button" class="btn small ghost icon" (click)="readScreen()" [disabled]="screenLoading()" [attr.aria-busy]="screenLoading()" title="Read it again" aria-label="Read the conversation again"><mv-icon name="refresh" /></button>
         </div>
-        <div #screenEl class="screen" [class.chat]="screen()?.from === 'conversation'" tabindex="0" role="log" [attr.aria-label]="screenFrom() === 'terminal' ? 'The agent’s terminal, lately' : 'The conversation, lately'" aria-live="off" (scroll)="scrolled()">
+        <div #screenEl class="screen" [class.chat]="screenFrom() === 'conversation'" tabindex="0" role="log" [attr.aria-label]="screenFrom() === 'terminal' ? 'The agent’s terminal, lately' : 'The conversation, lately'" aria-live="off" (scroll)="scrolled()">
           @if (screen(); as sc) {
             @if (sc.from === 'conversation') {
               <mv-agent-chat [turns]="sc.turns ?? []" [tool]="a.tool ?? ''" [working]="a.state === 'working'" />
@@ -116,7 +118,7 @@ import { UniverseStore } from './universe.store';
           <button type="button" class="btn small primary" (click)="send(false)" [disabled]="!text().trim() || sending() || events.readOnly()"><mv-icon name="send" /> {{ willQueue(a) ? 'Queue' : 'Send' }}</button>
           <button type="button" class="btn small" (click)="send(true)" [disabled]="!comments.waiting().length || sending() || events.readOnly()"
                   [title]="comments.waiting().length ? 'Send the comments nobody has answered yet, with the message above if there is one' : 'No comment is waiting for an answer'">
-            <mv-icon name="comment" /> Send {{ comments.waiting().length || '' }} waiting comment{{ comments.waiting().length === 1 ? '' : 's' }}
+            <mv-icon name="comment" /> Send {{ comments.waiting().length ? plural(comments.waiting().length, 'waiting comment') : 'waiting comments' }}
           </button>
           @if (result(); as r) { <span class="result" [class.bad]="r.bad" role="status">{{ r.text }}</span> }
           @if (a.delivery === 'stop') {
@@ -143,9 +145,6 @@ import { UniverseStore } from './universe.store';
     .who .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
     .dir { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; font-size: .76rem; color: var(--muted) }
     .count { flex: none; font-size: .76rem }
-    .av { flex: none; display: inline-grid; place-items: center; inline-size: 1.4rem; block-size: 1.4rem; border-radius: 50%; font: 600 .7rem/1 var(--sans); text-transform: uppercase;
-      --tone: var(--accent); color: var(--tone); background: color-mix(in oklab, var(--tone) 18%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--tone) 45%, transparent) }
-    .av[data-tool='claude'] { --tone: var(--warn) } .av[data-tool='codex'] { --tone: var(--info) }
     .bound { display: inline-flex; align-items: center; gap: .2rem; color: var(--ok); font-weight: 500; flex: none; font-size: .78rem }
     .guess { flex: none; font-style: italic; font-size: .78rem; color: var(--muted) }
     .src { flex: none; padding: 0 .3rem; border: 1px solid var(--line); border-radius: var(--r-sm, .25rem); font-size: .7rem; color: var(--muted) }
@@ -201,6 +200,7 @@ export class AgentPanel {
     const list = this.agents.agents();
     return list.find((a) => a.id === this.pick()) ?? list.find((a) => a.focused) ?? list[0] ?? null;
   });
+  protected readonly plural = plural;
   protected readonly anyBound = computed(() => this.agents.agents().some((a) => a.bound));
 
   protected readonly choosing = signal(false);
@@ -218,7 +218,7 @@ export class AgentPanel {
   protected readonly screen = signal<AgentScreen | null>(null);
   protected readonly screenError = signal('');
   protected readonly screenLoading = signal(false);
-  protected readonly screenFrom = signal<'conversation' | 'terminal'>('conversation');
+  protected readonly screenFrom = computed(() => this.screen()?.from ?? 'conversation');
   private readonly screenEl = viewChild<ElementRef<HTMLElement>>('screenEl');
   private readonly search = viewChild<ElementRef<HTMLInputElement>>('q');
   /** Whether the reader is at the end of the screen, where new text keeps them. */
@@ -227,8 +227,6 @@ export class AgentPanel {
   constructor() {
     // Opening the panel is asking who is there now.
     void this.agents.read();
-    effect(() => { if (!this.chosen()) this.pick.set(null); });
-    effect(() => { this.query(); untracked(() => this.hot.set(0)); });
     // The list opened: the search takes the keys.
     effect(() => this.search()?.nativeElement.focus());
     // A new agent chosen: read its screen afresh, from its end.
@@ -236,17 +234,7 @@ export class AgentPanel {
       const id = this.chosen()?.id;
       untracked(() => { this.screen.set(null); this.screenError.set(''); this.atEnd = true; if (id) void this.readScreen(); });
     });
-    // While it works, follow it, and notice when it stops: what waits for it
-    // then goes, when it can be handed over from here.
-    let was = '';
-    effect(() => {
-      const a = this.chosen();
-      const now = a ? `${a.id}:${a.state}` : '';
-      untracked(() => {
-        if (a && was === `${a.id}:working` && a.state !== 'working' && a.delivery === 'now' && a.queued?.length) void this.flush(a);
-        was = now;
-      });
-    });
+    // While it works, follow it: the server hands it what waits when it stops.
     const timer = setInterval(() => {
       if (this.chosen()?.state !== 'working' || document.visibilityState !== 'visible') return;
       void this.readScreen();
@@ -277,7 +265,6 @@ export class AgentPanel {
       const r = await this.agents.screen(a.id);
       if (this.chosen()?.id !== a.id) return;
       this.screen.set(r.from === 'terminal' ? { ...r, text: (r.text ?? '').replace(/\s+$/, '') } : r);
-      this.screenFrom.set(r.from);
       this.screenError.set('');
       if (this.atEnd) queueMicrotask(() => requestAnimationFrame(() => { const el = this.screenEl()?.nativeElement; if (el) el.scrollTop = el.scrollHeight; }));
     } catch (e) {
@@ -304,7 +291,7 @@ export class AgentPanel {
     return dir && a.dir.startsWith(dir) ? '.' + a.dir.slice(dir.length) : a.dir;
   }
 
-  protected tone(a: AgentView): 'ok' | 'warn' | 'info' | 'mute' {
+  protected tone(a: AgentView): Tone {
     return a.state === 'working' ? 'info' : a.state === 'blocked' ? 'warn' : a.state === 'idle' || a.state === 'done' ? 'ok' : 'mute';
   }
 
@@ -327,8 +314,8 @@ export class AgentPanel {
     if (!waiting && !this.text().trim()) return;
     await this.act(async () => {
       const r = await this.agents.send(a.id, this.text().trim(), waiting);
-      const n = this.comments.waiting().length, who = a.tool || 'the agent';
-      const what = waiting ? `${n} comment${n === 1 ? '' : 's'}` : 'the message';
+      const who = a.tool || 'the agent';
+      const what = waiting ? plural(this.comments.waiting().length, 'comment') : 'the message';
       this.text.set('');
       return r.queued ? `Queued ${what}.` : `Sent ${what} to ${who}.`;
     });
@@ -336,7 +323,7 @@ export class AgentPanel {
 
   protected flush(a: AgentView): Promise<void> {
     const n = a.queued?.length ?? 0;
-    return this.act(async () => { await this.agents.flush(a.id); return `Sent ${n} message${n === 1 ? '' : 's'} to ${a.tool || 'the agent'}, as one.`; });
+    return this.act(async () => { await this.agents.flush(a.id); return `Sent ${plural(n, 'message')} to ${a.tool || 'the agent'}, as one.`; });
   }
 
   protected unqueue(a: AgentView, id: string): Promise<void> {

@@ -27,14 +27,14 @@ func TestALanguageServersMessagesAreReadByTheirLength(t *testing.T) {
 // The page's messages reach the server framed, and its answers come back
 // unframed: cat, which says back what it is told, stands in for one.
 func TestTheEditorTalksToALanguageServerThroughTheSocket(t *testing.T) {
-	languageServers["echo"] = [][]string{{"cat"}}
-	defer delete(languageServers, "echo")
+	languageServers[".echo"] = languageServer{"echo", [][]string{{"cat"}}}
+	defer delete(languageServers, ".echo")
 	s, _ := serve(t, &fake{}, Options{})
 	ts := httptest.NewServer(s.Handler())
 	defer ts.Close()
-	base := ts.URL + "/api/universe/lsp?multiverse=acme&universe=3&repo=api&lang="
+	base := ts.URL + "/api/universe/lsp?multiverse=acme&universe=3&repo=api&path=x"
 
-	req, _ := http.NewRequest(http.MethodGet, base+"cobol", nil)
+	req, _ := http.NewRequest(http.MethodGet, base+".cobol", nil)
 	req.Header = signedIn()
 	if res, err := http.DefaultClient.Do(req); err != nil || res.StatusCode != http.StatusNotFound {
 		t.Errorf("an unknown language: %v %v", res.StatusCode, err)
@@ -42,7 +42,7 @@ func TestTheEditorTalksToALanguageServerThroughTheSocket(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	c, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(base, "http")+"echo", &websocket.DialOptions{HTTPHeader: signedIn()})
+	c, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(base, "http")+".echo", &websocket.DialOptions{HTTPHeader: signedIn()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func TestAReadOnlyServerRunsNoLanguageServer(t *testing.T) {
 	s, _ := serve(t, &fake{}, Options{ReadOnly: true})
 	ts := httptest.NewServer(s.Handler())
 	defer ts.Close()
-	req, _ := http.NewRequest(http.MethodGet, ts.URL+"/api/universe/lsp?multiverse=acme&universe=3&repo=api&lang=go", nil)
+	req, _ := http.NewRequest(http.MethodGet, ts.URL+"/api/universe/lsp?multiverse=acme&universe=3&repo=api&path=main.go", nil)
 	req.Header = signedIn()
 	if res, err := http.DefaultClient.Do(req); err != nil || res.StatusCode != http.StatusForbidden {
 		t.Errorf("read-only: %v %v", res.StatusCode, err)

@@ -62,8 +62,6 @@ export class CodeComments {
   private readonly store = inject(UniverseStore);
 
   readonly all = signal<readonly CommentView[]>([]);
-  /** Whether the first read has come back, so "no comments" is not said too early. */
-  readonly loaded = signal(false);
 
   /** The open ones, per repository, for the counter on its tab. */
   readonly openByRepo = computed(() => {
@@ -86,7 +84,7 @@ export class CodeComments {
   constructor() {
     effect(() => {
       this.store.query();
-      untracked(() => { this.all.set([]); this.loaded.set(false); void this.read(); });
+      untracked(() => { this.all.set([]); void this.read(); });
     });
     const timer = setInterval(() => { if (!document.hidden) void this.read(); }, EVERY_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
@@ -112,7 +110,6 @@ export class CodeComments {
       const next = v.comments ?? [];
       // Nothing redrawn when nothing changed: a reply being typed keeps its box.
       if (JSON.stringify(next) !== JSON.stringify(this.all())) this.all.set(next);
-      this.loaded.set(true);
     } catch {
       // The code is readable without them; the next read tries again.
     }
@@ -148,8 +145,7 @@ export class CodeComments {
     // The last line's ending, when the replaced lines were the file's last, is what the file had.
     const text = lines.map((l, i) => l + (i < lines.length - 1 ? (ends[i] ?? eol) : '')).join('');
     await this.api.post('universe/file', { ...q, text, sha256: now.sha256 ?? '' });
-    await this.write({ action: 'reply', id: c.id, text: 'Applied the suggestion.', by: PAGE_AUTHOR });
-    await this.write({ action: 'resolve', id: c.id, by: PAGE_AUTHOR });
+    await this.write({ action: 'reply', id: c.id, text: 'Applied the suggestion.', by: PAGE_AUTHOR, resolve: true });
     this.fileChanged.set({ repo: c.repo, path: c.path, n: (this.fileChanged()?.n ?? 0) + 1 });
   }
 

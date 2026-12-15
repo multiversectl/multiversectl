@@ -582,6 +582,8 @@ type commentRequest struct {
 	Quote      string `json:"quote,omitempty"`
 	Text       string `json:"text,omitempty"`
 	By         string `json:"by,omitempty"`
+	// Resolve, on a reply, settles the comment in the same write.
+	Resolve bool `json:"resolve,omitempty"`
 }
 
 // saveRequest is a file's new text, and the version of it the edit began from.
@@ -623,27 +625,24 @@ type queuedView struct {
 	At   string `json:"at"`
 }
 
-// agentsView is a universe's agents, and the bridge that found them ("" for
-// none, when the page offers to choose one).
+// agentsView is a universe's agents.
 type agentsView struct {
-	Bridge string      `json:"bridge"`
 	Agents []agentView `json:"agents"`
 	Error  string      `json:"error,omitempty"`
 }
 
-// promptRequest sends a message to one of a universe's agents: the text, or,
-// with Comments, the comments named (all those waiting when the list is empty).
+// promptRequest sends a message to one of a universe's agents: the text, and
+// with Waiting the comments waiting for an answer.
 // Action "unqueue" takes back the queued message Message; "flush" sends the
 // agent what is queued for it now.
 type promptRequest struct {
-	Action     string   `json:"action,omitempty"`
-	Message    string   `json:"message,omitempty"`
-	Multiverse string   `json:"multiverse"`
-	Universe   string   `json:"universe"`
-	ID         string   `json:"id"`
-	Text       string   `json:"text,omitempty"`
-	Comments   []string `json:"comments,omitempty"`
-	Waiting    bool     `json:"waiting,omitempty"`
+	Action     string `json:"action,omitempty"`
+	Message    string `json:"message,omitempty"`
+	Multiverse string `json:"multiverse"`
+	Universe   string `json:"universe"`
+	ID         string `json:"id"`
+	Text       string `json:"text,omitempty"`
+	Waiting    bool   `json:"waiting,omitempty"`
 }
 
 // settingsView is the machine's settings the page can change.

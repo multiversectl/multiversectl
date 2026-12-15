@@ -84,7 +84,7 @@ func (l Local) Self(_ context.Context) (app.Agent, bool) {
 		return app.Agent{ID: "claude:" + sid, Session: sid, Tool: "claude", Dir: wd}, true
 	}
 	if tid := l.Getenv("CODEX_THREAD_ID"); tid != "" {
-		a := app.Agent{ID: "codex:" + tid, Session: tid, Tool: "codex"}
+		a := app.Agent{ID: "codex:" + tid, Session: tid, Tool: "codex", Promptable: true}
 		if path := l.codexRollout(tid); path != "" {
 			a.Dir, a.State = rolloutHead(path).cwd, rolloutState(path)
 		}
@@ -122,12 +122,12 @@ func (l Local) Conversation(_ context.Context, id string, limit int) ([]app.Turn
 	return out, nil
 }
 
-func (l Local) Prompt(ctx context.Context, id, text string) (bool, error) {
+func (l Local) Prompt(ctx context.Context, id, text string) error {
 	tool, sid, _ := strings.Cut(id, ":")
 	if tool == "codex" {
-		return true, l.Run(ctx, "codex", "queue", "--thread", sid, "--message="+text)
+		return l.Run(ctx, "codex", "queue", "--thread", sid, "--message="+text)
 	}
-	return false, nil // Claude Code takes nothing from outside: its stop hook will
+	return fmt.Errorf("%s takes nothing from outside mid-session: its stop hook hands it what waits", tool)
 }
 
 /* ---- Claude Code ------------------------------------------------------ */
@@ -164,11 +164,8 @@ func (l Local) claudeAgents() []app.Agent {
 }
 
 func claudeState(s string) string {
-	switch s {
-	case "busy":
+	if s == "busy" {
 		return "working"
-	case "":
-		return ""
 	}
 	return s
 }
@@ -255,16 +252,30 @@ func (l Local) codexHome() string {
 	return filepath.Join(l.Home, ".codex")
 }
 
+type rollout struct {
+	path string
+	at   time.Time
+}
+
 // codexRollouts are the rollouts of the last few days, newest first.
-func (l Local) codexRollouts() []string {
+func (l Local) codexRollouts() []rollout {
+	var files []rollout
+	for _, day := range l.codexDays("rollout-*.jsonl") {
+		files = append(files, rollout{day, modTime(day)})
+	}
+	sort.Slice(files, func(i, j int) bool { return files[i].at.After(files[j].at) })
+	return files
+}
+
+// codexDays are the files matching pattern in the last few days' folders.
+func (l Local) codexDays(pattern string) []string {
 	var files []string
 	now := l.Now()
 	for d := 0; d < 3; d++ {
 		day := now.AddDate(0, 0, -d)
-		m, _ := filepath.Glob(filepath.Join(l.codexHome(), "sessions", day.Format("2006"), day.Format("01"), day.Format("02"), "rollout-*.jsonl"))
+		m, _ := filepath.Glob(filepath.Join(l.codexHome(), "sessions", day.Format("2006"), day.Format("01"), day.Format("02"), pattern))
 		files = append(files, m...)
 	}
-	sort.Slice(files, func(i, j int) bool { return modTime(files[i]).After(modTime(files[j])) })
 	return files
 }
 
@@ -272,10 +283,8 @@ func (l Local) codexRollout(tid string) string {
 	if tid == "" || strings.ContainsAny(tid, `/\*?[`) {
 		return ""
 	}
-	for _, f := range l.codexRollouts() {
-		if strings.HasSuffix(f, "-"+tid+".jsonl") {
-			return f
-		}
+	if m := l.codexDays("rollout-*-" + tid + ".jsonl"); len(m) > 0 {
+		return m[0]
 	}
 	m, _ := filepath.Glob(filepath.Join(l.codexHome(), "sessions", "*", "*", "*", "rollout-*-"+tid+".jsonl"))
 	if len(m) > 0 {
@@ -299,7 +308,8 @@ func (l Local) codexAgents() []app.Agent {
 		left[c]++
 	}
 	out := []app.Agent{}
-	for _, f := range l.codexRollouts() {
+	for _, r := range l.codexRollouts() {
+		f := r.path
 		if known && len(left) == 0 {
 			break
 		}
@@ -315,10 +325,10 @@ func (l Local) codexAgents() []app.Agent {
 			if left[h.cwd] == 0 {
 				delete(left, h.cwd)
 			}
-		} else if l.Now().Sub(modTime(f)) > 30*time.Minute {
+		} else if l.Now().Sub(r.at) > 30*time.Minute {
 			break
 		}
-		out = append(out, app.Agent{ID: "codex:" + h.id, Session: h.id, Tool: "codex", Dir: h.cwd, State: rolloutState(f)})
+		out = append(out, app.Agent{ID: "codex:" + h.id, Session: h.id, Tool: "codex", Dir: h.cwd, State: rolloutState(f), Promptable: true})
 	}
 	return out
 }

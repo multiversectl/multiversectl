@@ -161,3 +161,15 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .content > * > h2:first-child, .content > * > :first-child > h2:first-child { margin-top: 0; }
 /* Whatever is focused or linked to lands clear of a pinned bar. */
 html { scroll-padding-top: calc(var(--top, 0px) + .5rem); }
+
+/* highlight.js tokens, in the page's palette: the diff, the file, the agent's chat. */
+.hljs-comment, .hljs-quote { color: var(--faint); font-style: italic }
+.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-doctag { color: var(--s9, var(--info)) }
+.hljs-string, .hljs-regexp, .hljs-addition { color: var(--ok) }
+.hljs-number, .hljs-symbol, .hljs-bullet { color: var(--warn) }
+.hljs-title, .hljs-name, .hljs-section, .hljs-title.function_ { color: var(--accent) }
+.hljs-attr, .hljs-attribute, .hljs-variable, .hljs-template-variable { color: var(--info) }
+.hljs-type, .hljs-built_in, .hljs-class .hljs-title { color: var(--s7, var(--accent)) }
+.hljs-meta, .hljs-meta .hljs-keyword { color: var(--muted) }
+.hljs-deletion { color: var(--bad) }
+.hljs-emphasis { font-style: italic } .hljs-strong { font-weight: 600 }

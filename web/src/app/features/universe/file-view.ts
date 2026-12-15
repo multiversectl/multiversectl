@@ -45,21 +45,7 @@ import { highlightAll, languageOf } from './highlight';
     .md hr { border: 0; border-top: 1px solid var(--line); margin: 1.6em 0 }
     .md table { border-collapse: collapse; font-size: .9em } .md th, .md td { border: 1px solid var(--line); padding: .375rem .625rem; text-align: left }
     .md th { background: var(--sunk); font-weight: 600 }
-    .md img { max-width: 100% }
-
-    /* highlight.js tokens in the panel's palette, as the diff view does it. */
-    :host ::ng-deep .hljs-comment, :host ::ng-deep .hljs-quote { color: var(--faint); font-style: italic }
-    :host ::ng-deep .hljs-keyword, :host ::ng-deep .hljs-selector-tag,
-    :host ::ng-deep .hljs-literal, :host ::ng-deep .hljs-doctag { color: var(--s9, var(--info)) }
-    :host ::ng-deep .hljs-string, :host ::ng-deep .hljs-regexp, :host ::ng-deep .hljs-addition { color: var(--ok) }
-    :host ::ng-deep .hljs-number, :host ::ng-deep .hljs-symbol, :host ::ng-deep .hljs-bullet { color: var(--warn) }
-    :host ::ng-deep .hljs-title, :host ::ng-deep .hljs-name,
-    :host ::ng-deep .hljs-section, :host ::ng-deep .hljs-title\\.function_ { color: var(--accent) }
-    :host ::ng-deep .hljs-attr, :host ::ng-deep .hljs-attribute,
-    :host ::ng-deep .hljs-variable, :host ::ng-deep .hljs-template-variable { color: var(--info) }
-    :host ::ng-deep .hljs-type, :host ::ng-deep .hljs-built_in, :host ::ng-deep .hljs-class .hljs-title { color: var(--s7, var(--accent)) }
-    :host ::ng-deep .hljs-meta, :host ::ng-deep .hljs-meta .hljs-keyword { color: var(--muted) }
-    :host ::ng-deep .hljs-emphasis { font-style: italic } :host ::ng-deep .hljs-strong { font-weight: 600 }`,
+    .md img { max-width: 100% }`,
 })
 export class FileViewer {
   readonly content = input<string>('');

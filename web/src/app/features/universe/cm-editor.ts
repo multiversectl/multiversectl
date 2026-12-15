@@ -70,22 +70,10 @@ const look = EditorView.theme({
   '.cm-diagnostic-info, .cm-diagnostic-hint': { borderLeftColor: 'var(--info)' },
 });
 
-/** The language id a language server expects for a file, or null when none would be asked for. */
-export function serverLanguage(path: string): { lang: string; id: string } | null {
-  const ext = path.toLowerCase().split('.').pop() ?? '';
-  const m: Record<string, [string, string]> = {
-    go: ['go', 'go'], ts: ['typescript', 'typescript'], mts: ['typescript', 'typescript'], cts: ['typescript', 'typescript'], tsx: ['typescript', 'typescriptreact'],
-    js: ['javascript', 'javascript'], mjs: ['javascript', 'javascript'], cjs: ['javascript', 'javascript'], jsx: ['javascript', 'javascriptreact'],
-    py: ['python', 'python'], rs: ['rust', 'rust'], c: ['c', 'c'], h: ['c', 'c'], cc: ['cpp', 'cpp'], cpp: ['cpp', 'cpp'], hpp: ['cpp', 'cpp'],
-    java: ['java', 'java'], rb: ['ruby', 'ruby'], php: ['php', 'php'], yaml: ['yaml', 'yaml'], yml: ['yaml', 'yaml'], json: ['json', 'json'],
-    css: ['css', 'css'], scss: ['css', 'scss'], html: ['html', 'html'], sh: ['bash', 'shellscript'], bash: ['bash', 'shellscript'],
-  };
-  const hit = m[ext];
-  return hit ? { lang: hit[0], id: hit[1] } : null;
-}
-
 /** A websocket as the LSP client's transport: one JSON message a frame, as the server sends them. */
-function socketTransport(url: string, onClose: (why: string) => void): Promise<Transport> {
+type Socket = Transport & { close(): void };
+
+function socketTransport(url: string, onClose: (why: string) => void): Promise<Socket> {
   return new Promise((resolve, reject) => {
     let handlers: ((m: string) => void)[] = [];
     const sock = new WebSocket(url);
@@ -97,7 +85,7 @@ function socketTransport(url: string, onClose: (why: string) => void): Promise<T
       subscribe: (h) => { handlers.push(h); },
       unsubscribe: (h) => { handlers = handlers.filter((x) => x !== h); },
       close: () => sock.close(),
-    } as Transport & { close(): void });
+    });
   });
 }
 
@@ -113,10 +101,12 @@ export interface EditorOptions {
 }
 
 export interface LanguageServer {
-  /** The websocket's address, with the universe and repository in it. */
+  /** The websocket's address, with the universe, repository and file in it. */
   url: string;
   /** The checkout's folder: the workspace's root. */
   root: string;
+  /** What the protocol calls the file's language. */
+  languageId: string;
 }
 
 /** An editor in a box, and what can be done to it. */
@@ -126,7 +116,7 @@ export class CodeMirrorEditor {
   /** The language's grammar: it arrives after the editor, loaded on its own. */
   private readonly grammar = new Compartment();
   private client: LSPClient | null = null;
-  private transport: (Transport & { close(): void }) | null = null;
+  private transport: Socket | null = null;
   language = '';
 
   constructor(private readonly o: EditorOptions) {
@@ -177,13 +167,11 @@ export class CodeMirrorEditor {
 
   /** Connects a language server for the file; rejects with why it could not. */
   async connect(server: LanguageServer, onClose: (why: string) => void): Promise<void> {
-    const lang = serverLanguage(this.o.path);
-    if (!lang) throw new Error('No language server is known for this kind of file.');
-    const transport = (await socketTransport(server.url, onClose)) as Transport & { close(): void };
+    const transport = await socketTransport(server.url, onClose);
     this.transport = transport;
     const root = 'file://' + server.root.replace(/\/$/, '');
     this.client = new LSPClient({ rootUri: root, extensions: languageServerExtensions() }).connect(transport);
-    this.view.dispatch({ effects: this.lsp.reconfigure(languageServerSupport(this.client, `${root}/${this.o.path}`, lang.id)) });
+    this.view.dispatch({ effects: this.lsp.reconfigure(languageServerSupport(this.client, `${root}/${this.o.path}`, server.languageId)) });
   }
 
   disconnect(): void {

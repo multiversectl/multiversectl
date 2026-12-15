@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/multiversectl/multiversectl/internal/domain"
 )
@@ -74,8 +73,8 @@ func TestOnlyAUniversesOwnAgentsAreReached(t *testing.T) {
 		t.Errorf("UniverseAt: %q %q", s.UniverseAt(dir), s.UniverseAt(s.Multiverse))
 	}
 	s.Agents = nil
-	if _, err := s.UniverseAgents(context.Background(), "3"); !errors.Is(err, ErrNoBridge) {
-		t.Errorf("without a bridge: %v", err)
+	if got, err := s.UniverseAgents(context.Background(), "3"); err != nil || len(got) != 0 {
+		t.Errorf("with no source: %v %v", got, err)
 	}
 }
 
@@ -209,12 +208,12 @@ func (f *fakeSessions) Self(context.Context) (Agent, bool)      { return f.self,
 func (f *fakeSessions) Conversation(_ context.Context, id string, _ int) ([]Turn, error) {
 	return []Turn{{Role: "user", Text: "transcript of " + id}, {Role: "user", Text: MessagesPrompt([]Message{{Text: "hi"}})}}, nil
 }
-func (f *fakeSessions) Prompt(_ context.Context, id, text string) (bool, error) {
+func (f *fakeSessions) Prompt(_ context.Context, id, text string) error {
 	if !strings.HasPrefix(id, "codex:") {
-		return false, nil
+		return errors.New("not promptable")
 	}
 	f.sent = append(f.sent, id+": "+text)
-	return true, nil
+	return nil
 }
 
 // inboxStore keeps messages in memory beside the bindings.
@@ -254,7 +253,7 @@ func TestAgentsDirectlyAndThroughTheBridge(t *testing.T) {
 	s.Store = store
 	direct := &fakeSessions{agents: []Agent{
 		{ID: "claude:s1", Session: "s1", Tool: "claude", Dir: dir, State: "idle"},
-		{ID: "codex:t1", Session: "t1", Tool: "codex", Dir: dir},
+		{ID: "codex:t1", Session: "t1", Tool: "codex", Dir: dir, Promptable: true},
 		{ID: "claude:far", Session: "far", Tool: "claude", Dir: "/elsewhere"},
 	}}
 	s.Sessions = direct
@@ -304,7 +303,7 @@ func TestAgentsDirectlyAndThroughTheBridge(t *testing.T) {
 			t.Fatalf("a working agent: queued=%v %v %v", q, b.sent, err)
 		}
 	}
-	if queued, _ := s.QueuedMessages("3", "claude:s1"); len(queued) != 3 || queued[1].Text != "second" {
+	if queued, _ := s.QueuedFor("3", "claude:s1"); len(queued["claude:s1"]) != 3 || queued["claude:s1"][1].Text != "second" {
 		t.Fatalf("queued: %+v", queued)
 	}
 	if err := s.UnqueueMessage("3", "claude:s1", "2"); err != nil {
@@ -319,7 +318,7 @@ func TestAgentsDirectlyAndThroughTheBridge(t *testing.T) {
 		t.Fatal("not queued while working")
 	}
 	b.agents[0].State = "idle"
-	if err := s.DeliverWhenFree(ctx, "3", "claude:s1", time.Millisecond); err != nil || len(b.sent) != 2 || !strings.HasSuffix(b.sent[1], "fourth") {
+	if still, err := s.FlushIdle(ctx, "3", []string{"claude:s1", "codex:t1"}); err != nil || len(still) != 0 || len(b.sent) != 2 || !strings.HasSuffix(b.sent[1], "fourth") {
 		t.Errorf("delivered when free: %v %v", b.sent, err)
 	}
 	if q, err := s.PromptAgent(ctx, "3", "claude:s1", "now"); err != nil || q || len(b.sent) != 3 || b.sent[2] != "w1:p1: now" {

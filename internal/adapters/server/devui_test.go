@@ -53,7 +53,7 @@ func (d demo) SaveFile(ctx context.Context, r saveRequest) (fileContentView, err
 // be tried; a message to them is only logged.
 func (d demo) Agents(_ context.Context, _, universe string) (agentsView, error) {
 	if universe != "3" {
-		return agentsView{Bridge: "multiversectl-herdr", Agents: []agentView{}}, nil
+		return agentsView{Agents: []agentView{}}, nil
 	}
 	demoMu.Lock()
 	defer demoMu.Unlock()
@@ -65,7 +65,7 @@ func (d demo) Agents(_ context.Context, _, universe string) (agentsView, error) 
 	for i := range list {
 		list[i].Queued = demoQueue[list[i].ID]
 	}
-	return agentsView{Bridge: "multiversectl-herdr", Agents: list}, nil
+	return agentsView{Agents: list}, nil
 }
 
 // The demo's queue: what a message to a busy agent, or to Claude Code, waits in.
@@ -105,7 +105,7 @@ func (d demo) AgentScreen(_ context.Context, _, _, id string, _ int) (app.Screen
 }
 
 func (d demo) PromptAgent(_ context.Context, r promptRequest) (bool, error) {
-	fmt.Printf("prompt %s %s %s: waiting=%v comments=%v %q\n", r.Universe, r.ID, r.Action, r.Waiting, r.Comments, r.Text)
+	fmt.Printf("prompt %s %s %s: waiting=%v %q\n", r.Universe, r.ID, r.Action, r.Waiting, r.Text)
 	demoMu.Lock()
 	defer demoMu.Unlock()
 	q := demoQueue[r.ID]

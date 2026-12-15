@@ -926,6 +926,10 @@ type Agent struct {
 	// Pane is the bridge's id for an agent AgentSessions found too: messages
 	// go through the bridge, which types them in at once.
 	Pane string `json:"pane,omitempty"`
+	// Promptable says its own session takes a message mid-session (Codex's
+	// queue); one that does not hears from outside only through a pane, or at
+	// its stop hook.
+	Promptable bool `json:"promptable,omitempty"`
 	// Via says who sees it: "bridge", "direct", or both.
 	Via []string `json:"via,omitempty"`
 	// Bound is set when the agent said it works in the universe (see
@@ -944,10 +948,9 @@ type AgentSessions interface {
 	Self(ctx context.Context) (Agent, bool)
 	// Conversation is the agent's conversation, its last limit turns.
 	Conversation(ctx context.Context, id string, limit int) ([]Turn, error)
-	// Prompt hands the agent a message now when its tool allows it, and says
-	// false when the tool offers no way in: the message must wait for the
-	// agent to look (see AgentInbox).
-	Prompt(ctx context.Context, id, text string) (bool, error)
+	// Prompt hands a Promptable agent a message now; for one that is not, it
+	// is an error (its messages wait in the AgentInbox).
+	Prompt(ctx context.Context, id, text string) error
 }
 
 // Turn is one step of an agent's conversation: what the person said, what the

@@ -131,10 +131,10 @@ func TestCodexTakesAMessageAndClaudeWaits(t *testing.T) {
 		ran = append(ran, name+" "+strings.Join(args, " "))
 		return nil
 	}
-	if ok, err := l.Prompt(context.Background(), "codex:t1", "go on"); !ok || err != nil || len(ran) != 1 || ran[0] != "codex queue --thread t1 --message=go on" {
-		t.Errorf("codex: %v %v %v", ok, ran, err)
+	if err := l.Prompt(context.Background(), "codex:t1", "go on"); err != nil || len(ran) != 1 || ran[0] != "codex queue --thread t1 --message=go on" {
+		t.Errorf("codex: %v %v", ran, err)
 	}
-	if ok, err := l.Prompt(context.Background(), "claude:s1", "go on"); ok || err != nil || len(ran) != 1 {
-		t.Errorf("claude: %v %v %v", ok, ran, err)
+	if err := l.Prompt(context.Background(), "claude:s1", "go on"); err == nil || len(ran) != 1 {
+		t.Errorf("claude: %v %v", ran, err)
 	}
 }

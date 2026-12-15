@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/multiversectl/multiversectl/internal/domain"
@@ -24,7 +25,7 @@ import (
 // only ever start one of the integrations made for it.
 
 // ErrNoBridge says no agent bridge is configured.
-var ErrNoBridge = errors.New("nothing here can reach the agents: choose an agent bridge in the web view's settings, or `multiversectl agents bridge <program>`")
+var ErrNoBridge = errors.New("no agent bridge is chosen: choose one in the web view's settings, or `multiversectl agents bridge <program>`")
 
 // BridgePrefix is what a bridge program's name starts with.
 const BridgePrefix = "multiversectl-"
@@ -41,32 +42,26 @@ func ValidBridge(program string) error {
 	return nil
 }
 
-// noAgents says neither way to reach an agent is there.
-func (s *Service) noAgents() bool {
-	return (s.Agents == nil || s.Agents.Program() == "") && s.Sessions == nil
-}
+// bridged says an agent bridge is chosen.
+func (s *Service) bridged() bool { return s.Agents != nil && s.Agents.Program() != "" }
 
 // allAgents are the agents on the machine, as both sources see them: one
 // agent seen by both (the same session) is one entry, with the session's id
 // and the bridge's pane. An error from one source is returned beside what the
 // other found.
 func (s *Service) allAgents(ctx context.Context) ([]Agent, error) {
+	// The two sources are asked at once: the bridge is a program to start.
 	var direct, bridged []Agent
-	var errs []error
+	var directErr, bridgeErr error
+	var wg sync.WaitGroup
 	if s.Sessions != nil {
-		list, err := s.Sessions.Agents(ctx)
-		if err != nil {
-			errs = append(errs, err)
-		}
-		direct = list
+		wg.Go(func() { direct, directErr = s.Sessions.Agents(ctx) })
 	}
-	if s.Agents != nil && s.Agents.Program() != "" {
-		list, err := s.Agents.Agents(ctx)
-		if err != nil {
-			errs = append(errs, err)
-		}
-		bridged = list
+	if s.bridged() {
+		wg.Go(func() { bridged, bridgeErr = s.Agents.Agents(ctx) })
 	}
+	wg.Wait()
+	errs := []error{directErr, bridgeErr}
 	out := make([]Agent, 0, len(direct)+len(bridged))
 	bySession := map[string]int{}
 	for _, a := range direct {
@@ -99,13 +94,14 @@ func (s *Service) allAgents(ctx context.Context) ([]Agent, error) {
 // (bound, first) and those running inside its folder. When one source fails,
 // what the other found is returned with the error.
 func (s *Service) UniverseAgents(ctx context.Context, name string) ([]Agent, error) {
-	if s.noAgents() {
-		return nil, ErrNoBridge
-	}
 	st, err := s.Resolve(name)
 	if err != nil {
 		return nil, err
 	}
+	return s.universeAgentsOf(ctx, st)
+}
+
+func (s *Service) universeAgentsOf(ctx context.Context, st domain.UniverseState) ([]Agent, error) {
 	all, srcErr := s.allAgents(ctx)
 	bound := map[string]Binding{}
 	if bs, ok := s.Store.(BindingStore); ok {
@@ -124,7 +120,7 @@ func (s *Service) UniverseAgents(ctx context.Context, name string) ([]Agent, err
 		if ok {
 			a.Bound = &b
 			mine = append(mine, a)
-		} else if a.Dir != "" && inside(realDir(s, a.Dir), dir) {
+		} else if a.Dir != "" && within(realDir(s, a.Dir), dir) {
 			near = append(near, a)
 		}
 	}
@@ -139,7 +135,7 @@ func (s *Service) self(ctx context.Context) (Agent, error) {
 			return a, nil
 		}
 	}
-	if s.Agents != nil && s.Agents.Program() != "" {
+	if s.bridged() {
 		a, err := s.Agents.Self(ctx)
 		if err != nil {
 			return Agent{}, fmt.Errorf("which agent is this? %w", err)
@@ -245,15 +241,31 @@ func (s *Service) AgentScreen(ctx context.Context, name, id string, limit int) (
 // FromWebView says whether a prompt is one this package wrote for the web view:
 // comments waiting, or a message sent from the page.
 func FromWebView(text string) bool {
-	t := strings.TrimSpace(text)
-	return strings.HasPrefix(t, "The user left a comment on the code of universe") ||
-		strings.HasPrefix(t, "The user left ") && strings.Contains(t, " comments on the code of universe") ||
-		strings.HasPrefix(t, "The user sent you a message from the multiversectl web view") ||
-		strings.HasPrefix(t, "The user sent you ") && strings.Contains(t, " messages from the multiversectl web view")
+	head, _, _ := strings.Cut(strings.TrimSpace(text), "\n")
+	return strings.HasPrefix(head, webComments) && strings.Contains(head, onTheCode) ||
+		strings.HasPrefix(head, webMessages) && strings.Contains(head, fromWebView)
 }
 
+// How the prompts written for an agent from the web view begin, so that
+// FromWebView knows them in a transcript: the first line starts with one of
+// the two and says where from.
+const (
+	webMessages = "The user sent you "
+	fromWebView = " from the multiversectl web view"
+	webComments = "The user left "
+	onTheCode   = " on the code of universe "
+)
+
 func (s *Service) universeAgent(ctx context.Context, name, id string) (Agent, error) {
-	agents, err := s.UniverseAgents(ctx, name)
+	st, err := s.Resolve(name)
+	if err != nil {
+		return Agent{}, err
+	}
+	return s.agentIn(ctx, st, id)
+}
+
+func (s *Service) agentIn(ctx context.Context, st domain.UniverseState, id string) (Agent, error) {
+	agents, err := s.universeAgentsOf(ctx, st)
 	for _, a := range agents {
 		if a.ID == id {
 			return a, nil
@@ -262,26 +274,22 @@ func (s *Service) universeAgent(ctx context.Context, name, id string) (Agent, er
 	if err != nil {
 		return Agent{}, err
 	}
-	return Agent{}, fmt.Errorf("no agent %s is working in universe %s: %w", id, name, domain.ErrNotFound)
+	return Agent{}, fmt.Errorf("no agent %s is working in universe %s: %w", id, st.Name, domain.ErrNotFound)
 }
 
 // Reachable says whether a message can be handed to the agent now: through
-// the bridge's pane, or Codex's own queue. Claude Code alone takes nothing
-// from outside mid-session.
+// the bridge's pane, or its own session when that takes one (Codex's queue).
+// Otherwise it waits for the agent's stop hook (Claude Code on its own).
 func (s *Service) Reachable(a Agent) bool {
-	return (a.Pane != "" && s.Agents != nil && s.Agents.Program() != "") ||
-		(s.Sessions != nil && slices.Contains(a.Via, "direct") && strings.HasPrefix(a.ID, "codex:"))
+	return (a.Pane != "" && s.bridged()) || (a.Promptable && s.Sessions != nil)
 }
 
 // deliver hands the agent text now.
 func (s *Service) deliver(ctx context.Context, a Agent, text string) error {
-	if a.Pane != "" && s.Agents != nil && s.Agents.Program() != "" {
+	if a.Pane != "" && s.bridged() {
 		return s.Agents.Prompt(ctx, a.Pane, text)
 	}
-	if _, err := s.Sessions.Prompt(ctx, a.ID, text); err != nil {
-		return err
-	}
-	return nil
+	return s.Sessions.Prompt(ctx, a.ID, text)
 }
 
 // PromptAgent sends text to one of a universe's agents, and only to one of
@@ -289,23 +297,30 @@ func (s *Service) deliver(ctx context.Context, a Agent, text string) error {
 // can be reached gets it at once; otherwise — it is working, or it is Claude
 // Code with nothing in between — the message waits in the universe's queue,
 // and queued says so. What waits goes as one message, the next time the agent
-// can take it (see FlushMessages and the stop hook).
+// can take it (see FlushIdle and the stop hook).
 func (s *Service) PromptAgent(ctx context.Context, name, id, text string) (queued bool, err error) {
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return false, domain.Invalid("a message needs something to say")
 	}
-	a, err := s.universeAgent(ctx, name, id)
+	st, err := s.Resolve(name)
 	if err != nil {
 		return false, err
 	}
-	waiting, _ := s.QueuedMessages(name, a.ID)
+	a, err := s.agentIn(ctx, st, id)
+	if err != nil {
+		return false, err
+	}
+	inbox, keeps := s.Store.(AgentInbox)
+	var waiting []Message
+	if keeps {
+		waiting, _ = inbox.Messages(st.ID, a.ID)
+	}
 	if s.Reachable(a) && a.State != "working" && len(waiting) == 0 {
 		return false, s.deliver(ctx, a, text)
 	}
-	inbox, st, err := s.inbox(name)
-	if err != nil {
-		return false, err
+	if !keeps {
+		return false, errors.New("this store keeps no messages")
 	}
 	return true, inbox.QueueMessage(st.ID, Message{Agent: a.ID, Text: text, At: time.Now().UTC()})
 }
@@ -319,13 +334,19 @@ func (s *Service) inbox(name string) (AgentInbox, domain.UniverseState, error) {
 	return inbox, st, err
 }
 
-// QueuedMessages are the messages waiting for one of a universe's agents.
-func (s *Service) QueuedMessages(name, agent string) ([]Message, error) {
+// QueuedFor are the messages waiting for some of a universe's agents, by agent.
+func (s *Service) QueuedFor(name string, agents ...string) (map[string][]Message, error) {
 	inbox, st, err := s.inbox(name)
 	if err != nil {
 		return nil, err
 	}
-	return inbox.Messages(st.ID, agent)
+	out := map[string][]Message{}
+	for _, a := range agents {
+		if ms, err := inbox.Messages(st.ID, a); err == nil && len(ms) > 0 {
+			out[a] = ms
+		}
+	}
+	return out, nil
 }
 
 // UnqueueMessage takes a message back before the agent gets it.
@@ -337,47 +358,55 @@ func (s *Service) UnqueueMessage(name, agent, msg string) error {
 	return inbox.DropMessage(st.ID, agent, msg)
 }
 
-// DeliverWhenFree waits, looking every so often, until the agent stops working
-// and hands it what is queued; it gives up when the agent is gone, cannot be
-// reached, or ctx ends. Nothing queued is nothing to do.
-func (s *Service) DeliverWhenFree(ctx context.Context, name, id string, every time.Duration) error {
-	t := time.NewTicker(every)
-	defer t.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-t.C:
-		}
-		a, err := s.universeAgent(ctx, name, id)
-		if err != nil {
-			return err
-		}
-		if !s.Reachable(a) {
-			return nil
-		}
-		if a.State != "working" {
-			_, err := s.FlushMessages(ctx, name, id)
-			return err
-		}
-	}
-}
-
-// FlushMessages hands an agent what waits for it, as one message, when it can
-// be reached; sent is how many went. Taken before they are sent, they are put
-// back if sending fails.
+// FlushMessages hands an agent what waits for it now, as one message; sent is
+// how many went.
 func (s *Service) FlushMessages(ctx context.Context, name, id string) (sent int, err error) {
-	a, err := s.universeAgent(ctx, name, id)
+	inbox, st, err := s.inbox(name)
+	if err != nil {
+		return 0, err
+	}
+	a, err := s.agentIn(ctx, st, id)
 	if err != nil {
 		return 0, err
 	}
 	if !s.Reachable(a) {
 		return 0, domain.Invalid("%s takes messages only when it stops, through its stop hook", a.Tool)
 	}
+	return s.flush(ctx, inbox, st, a)
+}
+
+// FlushIdle hands what waits to those of the agents named that stopped
+// working, reading the universe's agents once; waiting are the ones still
+// worth looking at again (working, with messages for them).
+func (s *Service) FlushIdle(ctx context.Context, name string, ids []string) (waiting []string, err error) {
 	inbox, st, err := s.inbox(name)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
+	agents, err := s.universeAgentsOf(ctx, st)
+	if err != nil && len(agents) == 0 {
+		return ids, err // the sources failed: try again later
+	}
+	var errs []error
+	for _, id := range ids {
+		i := slices.IndexFunc(agents, func(a Agent) bool { return a.ID == id })
+		if i < 0 || !s.Reachable(agents[i]) {
+			continue // gone, or only its stop hook reaches it
+		}
+		if agents[i].State == "working" {
+			waiting = append(waiting, id)
+			continue
+		}
+		if _, err := s.flush(ctx, inbox, st, agents[i]); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return waiting, errors.Join(errs...)
+}
+
+// flush takes what waits for the agent and hands it over as one message; what
+// fails to go is put back.
+func (s *Service) flush(ctx context.Context, inbox AgentInbox, st domain.UniverseState, a Agent) (int, error) {
 	ms, err := inbox.TakeMessages(st.ID, a.ID)
 	if err != nil || len(ms) == 0 {
 		return 0, err
@@ -417,10 +446,10 @@ func (s *Service) TakeMessages(agent string) ([]Message, error) {
 // it was written, several as a list, in the order they were sent.
 func MessagesPrompt(ms []Message) string {
 	if len(ms) == 1 {
-		return "The user sent you a message from the multiversectl web view:\n\n" + strings.TrimSpace(ms[0].Text)
+		return webMessages + "a message" + fromWebView + ":\n\n" + strings.TrimSpace(ms[0].Text)
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "The user sent you %d messages from the multiversectl web view:\n", len(ms))
+	fmt.Fprintf(&b, "%s%d messages%s:\n", webMessages, len(ms), fromWebView)
 	for _, m := range ms {
 		b.WriteString("\n- " + strings.ReplaceAll(strings.TrimSpace(m.Text), "\n", "\n  "))
 	}
@@ -432,9 +461,9 @@ func MessagesPrompt(ms []Message) string {
 func CommentsPrompt(universe string, cs []domain.Comment) string {
 	var b strings.Builder
 	if len(cs) == 1 {
-		fmt.Fprintf(&b, "The user left a comment on the code of universe %s, waiting for you:\n", universe)
+		fmt.Fprintf(&b, "%sa comment%s%s, waiting for you:\n", webComments, onTheCode, universe)
 	} else {
-		fmt.Fprintf(&b, "The user left %d comments on the code of universe %s, waiting for you:\n", len(cs), universe)
+		fmt.Fprintf(&b, "%s%d comments%s%s, waiting for you:\n", webComments, len(cs), onTheCode, universe)
 	}
 	for _, c := range cs {
 		if c.Task() {
@@ -505,10 +534,6 @@ func (s *Service) UniverseAt(dir string) string {
 		return ""
 	}
 	return st.Name
-}
-
-func inside(path, dir string) bool {
-	return path == dir || strings.HasPrefix(path, dir+string(filepath.Separator))
 }
 
 // realDir is p with its links resolved, as far as it exists: a folder not made

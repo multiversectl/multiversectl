@@ -60,17 +60,3 @@
 .thr mv-comment-thread, .thr mv-comment-composer { max-width: 57.5rem }
 .top { position: sticky; left: 0; width: 100cqw; box-sizing: border-box; padding: .25rem 0 .375rem; border-bottom: 1px solid var(--line-soft); margin-bottom: .25rem }
 
-/* highlight.js, in the panel's own palette, as everywhere else. */
-:host ::ng-deep .hljs-comment, :host ::ng-deep .hljs-quote { color: var(--faint); font-style: italic }
-:host ::ng-deep .hljs-keyword, :host ::ng-deep .hljs-selector-tag,
-:host ::ng-deep .hljs-literal, :host ::ng-deep .hljs-doctag { color: var(--s9, var(--info)) }
-:host ::ng-deep .hljs-string, :host ::ng-deep .hljs-regexp, :host ::ng-deep .hljs-addition { color: var(--ok) }
-:host ::ng-deep .hljs-number, :host ::ng-deep .hljs-symbol, :host ::ng-deep .hljs-bullet { color: var(--warn) }
-:host ::ng-deep .hljs-title, :host ::ng-deep .hljs-name,
-:host ::ng-deep .hljs-section, :host ::ng-deep .hljs-title.function_ { color: var(--accent) }
-:host ::ng-deep .hljs-attr, :host ::ng-deep .hljs-attribute,
-:host ::ng-deep .hljs-variable, :host ::ng-deep .hljs-template-variable { color: var(--info) }
-:host ::ng-deep .hljs-type, :host ::ng-deep .hljs-built_in, :host ::ng-deep .hljs-class .hljs-title { color: var(--s7, var(--accent)) }
-:host ::ng-deep .hljs-meta, :host ::ng-deep .hljs-meta .hljs-keyword { color: var(--muted) }
-:host ::ng-deep .hljs-deletion { color: var(--bad) }
-:host ::ng-deep .hljs-emphasis { font-style: italic } :host ::ng-deep .hljs-strong { font-weight: 600 }

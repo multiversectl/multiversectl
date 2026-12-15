@@ -1340,7 +1340,7 @@ func TestAReadOnlyServerWritesNoNote(t *testing.T) {
 // A universe's agents are listed, and one is sent the comments waiting for it;
 // neither is offered on a read-only server, nor without the CSRF header.
 func TestAgentsAreListedAndPrompted(t *testing.T) {
-	f := &fake{agents: agentsView{Bridge: "multiversectl-herdr", Agents: []agentView{{ID: "w1:p2", Tool: "claude", Dir: "/m/universes/1/api"}}}}
+	f := &fake{agents: agentsView{Agents: []agentView{{ID: "w1:p2", Tool: "claude", Dir: "/m/universes/1/api"}}}}
 	_, h := serve(t, f, Options{})
 	rec := do(t, h, "GET", "/api/universe/agents?multiverse=acme&universe=1", "", nil)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"w1:p2"`) {

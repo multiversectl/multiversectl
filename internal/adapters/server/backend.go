@@ -10,7 +10,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -138,13 +137,17 @@ type Services struct {
 	// a page cannot show, so the server collects it per request; stdout and
 	// stderr are where the commands it runs print, nil to drop them.
 	At func(out app.Output, stdout, stderr io.Writer, root, manifest string) (*app.Service, error)
+	// deliveries hands queued messages to agents when they stop working.
+	deliveries *deliveries
 }
 
 var _ Backend = Services{}
 
 // NewServices wires the Backend.
 func NewServices(c *app.Catalogs, machine *app.Service, at func(out app.Output, stdout, stderr io.Writer, root, manifest string) (*app.Service, error)) Services {
-	return Services{Catalogs: c, Machine: machine, At: at, mu: &sync.Mutex{}}
+	sv := Services{Catalogs: c, Machine: machine, At: at, mu: &sync.Mutex{}}
+	sv.deliveries = &deliveries{waiting: map[deliveryKey]bool{}, service: sv.service}
+	return sv
 }
 
 func (s Services) Status(ctx context.Context, fetch bool) (app.StatusReport, error) {
@@ -530,7 +533,11 @@ func (s Services) Comment(ctx context.Context, r commentRequest) ([]commentView,
 		_, err = svc.AddComment(ctx, r.Universe, app.NewComment{Repo: r.Repo, Path: r.Path, Start: r.Start, End: r.End,
 			Side: r.Side, Quote: r.Quote, Text: r.Text, By: r.By})
 	case "reply":
-		_, err = svc.ReplyComment(ctx, r.Universe, r.ID, r.Text, r.By, nil)
+		var settle *bool
+		if r.Resolve {
+			settle = &r.Resolve
+		}
+		_, err = svc.ReplyComment(ctx, r.Universe, r.ID, r.Text, r.By, settle)
 	case "resolve", "reopen":
 		_, err = svc.ResolveComment(ctx, r.Universe, r.ID, r.By, r.Action == "resolve")
 	case "rm":
@@ -550,13 +557,17 @@ func (s Services) Agents(ctx context.Context, multiverse, universe string) (agen
 	if err != nil {
 		return v, err
 	}
-	v.Bridge, _ = svc.AgentBridgeOf()
 	list, err := svc.UniverseAgents(ctx, universe)
 	if err != nil {
 		// A source could not answer (the terminal manager is not running): say
 		// so on the page, beside what the other found, rather than failing it.
 		v.Error = err.Error()
 	}
+	ids := make([]string, len(list))
+	for i, a := range list {
+		ids[i] = a.ID
+	}
+	queued, _ := svc.QueuedFor(universe, ids...)
 	for _, a := range list {
 		av := agentView{ID: a.ID, Name: a.Name, Tool: a.Tool, State: a.State, Dir: a.Dir, Focused: a.Focused, Via: a.Via, Delivery: "stop"}
 		if svc.Reachable(a) {
@@ -565,8 +576,7 @@ func (s Services) Agents(ctx context.Context, multiverse, universe string) (agen
 		if a.Bound != nil {
 			av.Bound, av.As, av.BoundAt = true, a.Bound.As, a.Bound.At.Format(time.RFC3339)
 		}
-		ms, _ := svc.QueuedMessages(universe, a.ID)
-		for _, m := range ms {
+		for _, m := range queued[a.ID] {
 			av.Queued = append(av.Queued, queuedView{ID: m.ID, Text: m.Text, At: m.At.Format(time.RFC3339)})
 		}
 		v.Agents = append(v.Agents, av)
@@ -598,14 +608,8 @@ func (s Services) PromptAgent(ctx context.Context, r promptRequest) (bool, error
 		return false, domain.Invalid("unknown action %q: unqueue or flush", r.Action)
 	}
 	text := r.Text
-	if r.Waiting || len(r.Comments) > 0 {
-		var cs []domain.Comment
-		if r.Waiting {
-			cs, err = svc.WaitingComments(r.Universe)
-		} else {
-			cs, err = svc.Comments(r.Universe, app.CommentFilter{})
-			cs = slices.DeleteFunc(cs, func(c domain.Comment) bool { return !slices.Contains(r.Comments, c.ID) })
-		}
+	if r.Waiting {
+		cs, err := svc.WaitingComments(r.Universe)
 		if err != nil {
 			return false, err
 		}
@@ -619,28 +623,9 @@ func (s Services) PromptAgent(ctx context.Context, r promptRequest) (bool, error
 	}
 	queued, err := svc.PromptAgent(ctx, r.Universe, r.ID, text)
 	if queued && err == nil {
-		deliverLater(svc, r.Multiverse, r.Universe, r.ID)
+		s.deliveries.wait(r.Multiverse, r.Universe, r.ID)
 	}
 	return queued, err
-}
-
-// waitingToDeliver are the agents a goroutine is already waiting on.
-var waitingToDeliver sync.Map
-
-// deliverLater hands an agent what is queued for it once it stops working,
-// from the server, so a message sent from a page that is closed since still
-// arrives. One wait per agent; none for an agent only its stop hook reaches.
-func deliverLater(svc *app.Service, multiverse, universe, id string) {
-	key := multiverse + "\x00" + universe + "\x00" + id
-	if _, busy := waitingToDeliver.LoadOrStore(key, true); busy {
-		return
-	}
-	go func() {
-		defer waitingToDeliver.Delete(key)
-		ctx, cancel := context.WithTimeout(context.Background(), 12*time.Hour)
-		defer cancel()
-		_ = svc.DeliverWhenFree(ctx, universe, id, 5*time.Second)
-	}()
 }
 
 func (s Services) Settings() settingsView {

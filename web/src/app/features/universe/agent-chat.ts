@@ -1,6 +1,8 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { Marked } from 'marked';
 import { AgentTurn } from '../../core/models';
+import { AgentAvatar } from '../../shared/ui/agent-avatar';
 import { Icon } from '../../shared/ui/icon';
 import { highlightAll, languageOf } from './highlight';
 
@@ -66,10 +68,11 @@ function toolIcon(name: string): string {
  */
 @Component({
   selector: 'mv-agent-chat',
-  imports: [Icon],
+  imports: [Icon, AgentAvatar, NgTemplateOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @for (b of blocks(); track $index; let last = $last) {
+    <ng-template #step let-t><li [class.failed]="t.failed"><mv-icon [name]="icon(t)" /><b>{{ t.tool }}</b><span class="mono" [title]="t.text ?? ''">{{ t.text }}</span>@if (t.failed) { <span class="bad">failed</span> }</li></ng-template>
+    @for (b of shown(); track $index; let last = $last) {
       @switch (b.who) {
         @case ('user') {
           <div class="turn me">
@@ -95,7 +98,7 @@ function toolIcon(name: string): string {
         }
         @default {
           <div class="turn ag">
-            <div class="meta"><span class="avatar" [attr.data-tool]="tool()" aria-hidden="true">{{ initial() }}</span><b>{{ tool() || 'agent' }}</b>@if (b.at) { <time [attr.datetime]="b.at">{{ time(b.at) }}</time> }</div>
+            <div class="meta"><mv-agent-avatar [tool]="tool()" /><b>{{ tool() || 'agent' }}</b>@if (b.at) { <time [attr.datetime]="b.at">{{ time(b.at) }}</time> }</div>
             <div class="body">
               @for (p of b.parts; track $index; let lastPart = $last) {
                 @if (p.kind === 'md') {
@@ -108,15 +111,11 @@ function toolIcon(name: string): string {
                         @if (p.failed) { <span class="bad">· {{ p.failed }} failed</span> }
                         <span class="peek mono">{{ p.tools[p.tools.length - 1].tool }} {{ p.tools[p.tools.length - 1].text }}</span>
                       </summary>
-                      <ul>@for (t of p.tools; track $index) {
-                        <li [class.failed]="t.failed"><mv-icon [name]="icon(t)" /><b>{{ t.tool }}</b><span class="mono" [title]="t.text ?? ''">{{ t.text }}</span>@if (t.failed) { <span class="bad">failed</span> }</li>
-                      }</ul>
+                      <ul>@for (t of p.tools; track $index) { <ng-container *ngTemplateOutlet="step; context: { $implicit: t }" /> }</ul>
                     </details>
                   } @else {
                     <ul class="steps">
-                      @for (t of p.tools; track $index) {
-                        <li [class.failed]="t.failed"><mv-icon [name]="icon(t)" /><b>{{ t.tool }}</b><span class="mono" [title]="t.text ?? ''">{{ t.text }}</span>@if (t.failed) { <span class="bad">failed</span> }</li>
-                      }
+                      @for (t of p.tools; track $index) { <ng-container *ngTemplateOutlet="step; context: { $implicit: t }" /> }
                     </ul>
                   }
                 }
@@ -128,9 +127,6 @@ function toolIcon(name: string): string {
       }
     } @empty {
       <p class="empty">Nothing said yet.</p>
-    }
-    @if (working() && blocks().length && blocks()[blocks().length - 1].who !== 'agent') {
-      <div class="turn ag"><div class="meta"><span class="avatar" [attr.data-tool]="tool()" aria-hidden="true">{{ initial() }}</span><b>{{ tool() || 'agent' }}</b></div><div class="typing" role="status" aria-label="Working"><i></i><i></i><i></i></div></div>
     }`,
   styles: `
     :host { display: flex; flex-direction: column; gap: .875rem; font-size: .875rem; line-height: 1.55; color: var(--text) }
@@ -141,7 +137,6 @@ function toolIcon(name: string): string {
 
     /* The person: on the right, in the accent's tint. */
     .me { align-items: flex-end }
-    .me .meta { flex-direction: row }
     .bubble { max-width: min(34rem, 88%); padding: .5rem .8rem; border-radius: 1rem 1rem .3rem 1rem;
       background: color-mix(in oklab, var(--accent) 16%, var(--panel)); border: 1px solid color-mix(in oklab, var(--accent) 35%, transparent) }
     .web { max-width: min(34rem, 92%); margin: 0; padding: .5rem .75rem; border-radius: .75rem .75rem .3rem .75rem; border: 1px dashed color-mix(in oklab, var(--info) 55%, transparent);
@@ -150,10 +145,6 @@ function toolIcon(name: string): string {
     details.web pre { margin: .5rem 0 0; white-space: pre-wrap; font: inherit }
 
     /* The agent: on the left, its answers as documents under its name. */
-    .avatar { display: inline-grid; place-items: center; inline-size: 1.4rem; block-size: 1.4rem; border-radius: 50%; font: 600 .7rem/1 var(--sans); text-transform: uppercase;
-      --tone: var(--accent); color: var(--tone); background: color-mix(in oklab, var(--tone) 18%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--tone) 45%, transparent) }
-    .avatar[data-tool='claude'] { --tone: var(--warn) }
-    .avatar[data-tool='codex'] { --tone: var(--info) }
     .body { display: flex; flex-direction: column; gap: .5rem; padding-left: 1.8rem; min-width: 0; max-width: 100% }
     .body > * { min-width: 0; max-width: 100% }
 
@@ -195,16 +186,6 @@ function toolIcon(name: string): string {
     .md ::ng-deep hr { border: 0; border-top: 1px solid var(--line); margin: .75rem 0 }
     .bubble.md ::ng-deep :not(pre) > code { background: color-mix(in oklab, var(--accent) 10%, var(--sunk)) }
 
-    /* highlight.js tokens, as the file view colours them. */
-    .md ::ng-deep .hljs-comment, .md ::ng-deep .hljs-quote { color: var(--faint); font-style: italic }
-    .md ::ng-deep .hljs-keyword, .md ::ng-deep .hljs-selector-tag, .md ::ng-deep .hljs-literal { color: var(--s9, var(--info)) }
-    .md ::ng-deep .hljs-string, .md ::ng-deep .hljs-regexp, .md ::ng-deep .hljs-addition { color: var(--ok) }
-    .md ::ng-deep .hljs-number, .md ::ng-deep .hljs-symbol, .md ::ng-deep .hljs-bullet { color: var(--warn) }
-    .md ::ng-deep .hljs-title, .md ::ng-deep .hljs-name, .md ::ng-deep .hljs-section { color: var(--accent) }
-    .md ::ng-deep .hljs-attr, .md ::ng-deep .hljs-attribute, .md ::ng-deep .hljs-variable { color: var(--info) }
-    .md ::ng-deep .hljs-type, .md ::ng-deep .hljs-built_in { color: var(--s7, var(--accent)) }
-    .md ::ng-deep .hljs-meta, .md ::ng-deep .hljs-deletion { color: var(--muted) }
-
     /* Working: three dots, still for those who ask for less motion. */
     .typing { display: inline-flex; gap: .25rem; padding: .35rem .1rem }
     .typing i { inline-size: .4rem; block-size: .4rem; border-radius: 50%; background: var(--muted); animation: blink 1.2s infinite ease-in-out }
@@ -219,7 +200,6 @@ export class AgentChat {
   readonly tool = input<string>('');
   readonly working = input(false);
 
-  protected readonly initial = computed(() => (this.tool() || 'a').charAt(0));
 
   protected readonly blocks = computed<Block[]>(() => {
     const out: Block[] = [];
@@ -241,6 +221,12 @@ export class AgentChat {
       }
     }
     return out;
+  });
+
+  /** The blocks, and an empty turn of the agent's while it works on what was said last. */
+  protected readonly shown = computed<Block[]>(() => {
+    const b = this.blocks();
+    return this.working() && b.length && b[b.length - 1].who !== 'agent' ? [...b, { who: 'agent', parts: [] }] : b;
   });
 
   protected icon(t: AgentTurn): string { return toolIcon(t.tool ?? ''); }

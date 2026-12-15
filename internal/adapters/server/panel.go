@@ -67,13 +67,8 @@ func (s *Server) notes(w http.ResponseWriter, r *http.Request) {
 		// A note is prose, so this one request may be longer than the rest;
 		// what a journal takes is domain.NoteLimit, and the slack is the
 		// envelope around it.
-		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, domain.NoteLimit+maxReqBody)).Decode(&req); err != nil {
-			var tooLarge *http.MaxBytesError
-			if errors.As(err, &tooLarge) {
-				fail(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("that note is too long: a note is at most %d characters", domain.NoteLimit))
-				return
-			}
-			fail(w, http.StatusBadRequest, "a note to add, change or remove is required")
+		if !decodeBody(w, r, &req, domain.NoteLimit, "a note to add, change or remove is required",
+			fmt.Sprintf("that note is too long: a note is at most %d characters", domain.NoteLimit)) {
 			return
 		}
 		project, universe = cmp.Or(req.Multiverse, project), cmp.Or(req.Universe, universe)
@@ -279,18 +274,32 @@ func (f *flushWriter) Write(p []byte) (int, error) {
 	return n, err
 }
 
-// jsonText is how many bytes of JSON a byte of text can take at most: a
-// control character is written \u0000. The limits on the text itself are kept
-// where it is used, after decoding.
-const jsonText = 6
+// decodeBody reads a POST's JSON into v, for at most text bytes of text in it:
+// JSON can take six bytes for one (a control character is written \u0000),
+// and the envelope its own. The limits on the text itself are kept where it is
+// used, after decoding. A body too large is a 413 saying tooLarge, one that
+// is not JSON a 400 saying required; false means the answer is written.
+func decodeBody(w http.ResponseWriter, r *http.Request, v any, text int, required, tooLarge string) bool {
+	err := json.NewDecoder(http.MaxBytesReader(w, r.Body, int64(6*text+maxReqBody))).Decode(v)
+	if err == nil {
+		return true
+	}
+	var big *http.MaxBytesError
+	if errors.As(err, &big) {
+		fail(w, http.StatusRequestEntityTooLarge, tooLarge)
+	} else {
+		fail(w, http.StatusBadRequest, required)
+	}
+	return false
+}
 
 // saveFile is the editor's write: a POST, so the guard has refused it already
 // on a read-only server and without the CSRF header. A file that moved on
 // since the editor read it is a conflict, answered with what it is now.
 func (s *Server) saveFile(w http.ResponseWriter, r *http.Request) {
 	var req saveRequest
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, jsonText*app.MaxFileBytes+maxReqBody)).Decode(&req); err != nil {
-		fail(w, http.StatusBadRequest, "a file and its new text are required (at most "+strconv.Itoa(app.MaxFileBytes)+" bytes)")
+	if !decodeBody(w, r, &req, app.MaxFileBytes, "a file and its new text are required",
+		"that file is too large to save here: at most "+strconv.Itoa(app.MaxFileBytes)+" bytes") {
 		return
 	}
 	if req.Multiverse == "" || req.Universe == "" || req.Repo == "" || req.File == "" {
@@ -301,9 +310,7 @@ func (s *Server) saveFile(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	v, err := s.b.SaveFile(ctx, req)
 	if errors.Is(err, app.ErrFileChanged) {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusConflict)
-		_ = json.NewEncoder(w).Encode(map[string]any{"error": err.Error(), "current": v})
+		failWith(w, http.StatusConflict, map[string]any{"error": err.Error(), "current": v})
 		return
 	}
 	if err != nil {
@@ -320,8 +327,8 @@ func (s *Server) comments(w http.ResponseWriter, r *http.Request) {
 	var req commentRequest
 	write := r.Method == http.MethodPost
 	if write {
-		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, jsonText*(domain.NoteLimit+domain.CommentQuoteLimit)+maxReqBody)).Decode(&req); err != nil {
-			fail(w, http.StatusBadRequest, "a comment to add or change is required, at most "+strconv.Itoa(domain.NoteLimit)+" characters")
+		if !decodeBody(w, r, &req, domain.NoteLimit+domain.CommentQuoteLimit, "a comment to add or change is required",
+			"that comment is too long: at most "+strconv.Itoa(domain.NoteLimit)+" characters") {
 			return
 		}
 		project, universe = cmp.Or(req.Multiverse, project), cmp.Or(req.Universe, universe)
@@ -367,15 +374,15 @@ func (s *Server) agents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req promptRequest
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, domain.NoteLimit+maxReqBody)).Decode(&req); err != nil {
-		fail(w, http.StatusBadRequest, "a message for an agent is required")
+	if !decodeBody(w, r, &req, domain.NoteLimit, "a message for an agent is required",
+		"that message is too long: at most "+strconv.Itoa(domain.NoteLimit)+" characters") {
 		return
 	}
 	if req.Multiverse == "" || req.Universe == "" || req.ID == "" {
 		fail(w, http.StatusBadRequest, "multiverse, universe and the agent's id are required")
 		return
 	}
-	if req.Action == "" && strings.TrimSpace(req.Text) == "" && !req.Waiting && len(req.Comments) == 0 {
+	if req.Action == "" && strings.TrimSpace(req.Text) == "" && !req.Waiting {
 		fail(w, http.StatusBadRequest, "a message for an agent is required")
 		return
 	}
@@ -419,8 +426,7 @@ func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var v settingsView
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxReqBody)).Decode(&v); err != nil {
-		fail(w, http.StatusBadRequest, "settings are required")
+	if !decodeBody(w, r, &v, 0, "settings are required", "settings are required") {
 		return
 	}
 	got, err := s.b.SetSettings(v)

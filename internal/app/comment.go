@@ -110,11 +110,7 @@ func (s *Service) AddComment(ctx context.Context, name string, in NewComment) (d
 		}
 		quote = quote[:cut]
 	}
-	made := domain.Comment{By: strings.TrimSpace(in.By), Repo: in.Repo, Path: path, Start: in.Start, End: end, Side: side, Quote: quote, Text: text}
-	if in.Start == 0 {
-		made.End = 0
-	}
-	return s.createComment(st, made)
+	return s.createComment(st, domain.Comment{By: strings.TrimSpace(in.By), Repo: in.Repo, Path: path, Start: in.Start, End: end, Side: side, Quote: quote, Text: text})
 }
 
 // createComment stores a comment under the next free id.

@@ -58,12 +58,7 @@ func (r runner) commentsWaitingCmd() *cobra.Command {
 			if in.Active && len(msgs) == 0 {
 				return nil // this stop already came from our answer: let the agent rest
 			}
-			name := ""
-			if len(args) == 1 {
-				name = args[0]
-			} else if wd, err := os.Getwd(); err == nil {
-				name = s.UniverseAt(wd)
-			}
+			name := universeHere(s, args)
 			var list []domain.Comment
 			if name != "" && !in.Active {
 				var err error
@@ -177,6 +172,18 @@ func (r runner) bridgeCmd() *cobra.Command {
 	return cmd
 }
 
+// universeHere is the universe named, else the one the current folder is in
+// ("" for none).
+func universeHere(s *app.Service, args []string) string {
+	if len(args) == 1 {
+		return args[0]
+	}
+	if wd, err := os.Getwd(); err == nil {
+		return s.UniverseAt(wd)
+	}
+	return ""
+}
+
 // bindCmd is an agent saying which universe it works in, so the web view lists
 // it there for certain and a message from the page reaches the right session.
 func (r runner) bindCmd() *cobra.Command {
@@ -208,12 +215,7 @@ func (r runner) bindCmd() *cobra.Command {
 				r.out.OK("unbound")
 				return nil
 			}
-			name := ""
-			if len(args) == 1 {
-				name = args[0]
-			} else if wd, err := os.Getwd(); err == nil {
-				name = s.UniverseAt(wd)
-			}
+			name := universeHere(s, args)
 			if name == "" {
 				return fmt.Errorf("the current directory is in no universe of this multiverse: name one")
 			}

@@ -18,8 +18,6 @@ export class CodeAgents {
   readonly error = signal('');
   readonly loading = signal(false);
   readonly agents = computed(() => this.view()?.agents ?? []);
-  /** Whether a bridge is chosen at all; null until the first answer. */
-  readonly bridged = computed(() => (this.view() ? !!this.view()!.bridge : null));
 
   constructor() {
     effect(() => {

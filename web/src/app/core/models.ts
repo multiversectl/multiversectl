@@ -131,7 +131,7 @@ export interface Op {
 }
 export interface Hello { version: string; commit?: string; date?: string; readOnly?: boolean; ops: Op[] }
 
-/** A coding agent the agent bridge sees working in a universe. */
+/** A coding agent working in a universe, as its own session or the agent bridge sees it. */
 export interface AgentView {
   id: string;
   name?: string;
@@ -172,10 +172,8 @@ export interface AgentScreen {
 }
 
 export interface AgentsView {
-  /** The bridge program, '' when none is chosen. */
-  bridge: string;
   agents: AgentView[];
-  /** Why the bridge could not list them, when it could not. */
+  /** Why a source could not list them, when one could not. */
   error?: string;
 }
 

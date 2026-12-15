@@ -14,7 +14,7 @@ const LIGHT_DISMISS = typeof HTMLDialogElement !== 'undefined' && 'closedBy' in 
   imports: [Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <dialog #dlg class="drawer" closedby="any" [attr.aria-label]="title()" (close)="closed.emit()" (click)="backdrop($event)">
+    <dialog #dlg class="drawer" closedby="any" [style.width]="'min(' + width() + ', 100vw)'" [attr.aria-label]="title()" (close)="closed.emit()" (click)="backdrop($event)">
       <header>
         <h2>{{ title() }}</h2>
         <button type="button" class="btn small icon ghost" (click)="close()" aria-label="Close"><mv-icon name="x" /></button>
@@ -22,7 +22,7 @@ const LIGHT_DISMISS = typeof HTMLDialogElement !== 'undefined' && 'closedBy' in 
       <div class="body"><ng-content /></div>
     </dialog>`,
   styles: `
-    dialog { position: fixed; inset: 0 0 0 auto; margin: 0; width: min(var(--drawer-w, 25rem), 100vw); height: 100dvh; max-height: none; padding: 0; border: 0; border-left: 1px solid var(--line);
+    dialog { position: fixed; inset: 0 0 0 auto; margin: 0; height: 100dvh; max-height: none; padding: 0; border: 0; border-left: 1px solid var(--line);
       background: var(--panel); color: var(--text); animation: slide .18s ease-out }
     dialog::backdrop { background: rgb(8 12 16 / .5); overflow: hidden; overscroll-behavior: contain }
     dialog:modal { overscroll-behavior: contain }
@@ -35,6 +35,8 @@ const LIGHT_DISMISS = typeof HTMLDialogElement !== 'undefined' && 'closedBy' in 
 })
 export class Drawer {
   readonly title = input.required<string>();
+  /** How wide it opens, any CSS length; never wider than the window. */
+  readonly width = input('25rem');
   readonly closed = output<void>();
   private readonly dlg = viewChild.required<ElementRef<HTMLDialogElement>>('dlg');
 

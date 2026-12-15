@@ -65,18 +65,21 @@ export class CodeEditor {
   protected readonly cursor = signal({ line: 1, col: 1, selected: 0 });
   protected readonly server = signal<{ state: '' | 'connecting' | 'on' | 'off'; name?: string; detail?: string }>({ state: '' });
   private editor: CodeMirrorEditor | null = null;
+  /** The text the editor last gave out. */
+  private emitted = '';
 
   constructor() {
-    const destroyed = signal(false);
-    inject(DestroyRef).onDestroy(() => { destroyed.set(true); this.editor?.destroy(); });
+    let destroyed = false;
+    inject(DestroyRef).onDestroy(() => { destroyed = true; this.editor?.destroy(); });
     effect(() => {
       const el = this.host().nativeElement;
       const lines = untracked(this.value).split('\n').length;
       el.style.setProperty('--lines', String(lines));
-      untracked(() => void this.open(el, () => destroyed()));
+      untracked(() => void this.open(el, () => destroyed));
     });
-    // Text set from outside — a save that came back, a suggestion applied — goes into the editor.
-    effect(() => { const v = this.value(); this.editor?.setText(v); });
+    // Text set from outside — a save that came back, a suggestion applied — goes
+    // into the editor; what the editor itself just said is not read back.
+    effect(() => { const v = this.value(); if (v !== this.emitted) this.editor?.setText(v); });
     // The language server follows the setting.
     effect(() => {
       const on = this.prefs.languageServers();
@@ -89,7 +92,7 @@ export class CodeEditor {
     if (gone()) return;
     this.editor = new CodeMirrorEditor({
       parent: el, doc: this.value(), path: this.path(), nonce: this.nonce ?? undefined,
-      onChange: (text) => this.value.set(text),
+      onChange: (text) => { this.emitted = text; this.value.set(text); },
       onSave: () => this.save.emit(),
       onCursor: (line, col, selected) => this.cursor.set({ line, col, selected }),
     });
@@ -104,18 +107,17 @@ export class CodeEditor {
     if (!ed) return;
     ed.disconnect();
     if (!on) { this.server.set({ state: '' }); return; }
-    const { serverLanguage } = await import('./cm-editor');
-    const lang = serverLanguage(this.path());
-    if (!lang || !this.repo()) { this.server.set({ state: 'off', detail: 'No language server for this kind of file' }); return; }
-    const q = { ...this.store.query(), repo: this.repo(), lang: lang.lang };
+    if (!this.repo()) return;
+    const q = { ...this.store.query(), repo: this.repo(), path: this.path() };
     this.server.set({ state: 'connecting' });
     try {
-      const info = await this.api.get<{ server: string; root: string }>('universe/lsp', q);
-      const name = info.server.split('/').pop() ?? info.server;
+      // The server knows which languages have a server, and which is installed.
+      const info = await this.api.get<{ server: string; root: string; languageId: string }>('universe/lsp', q);
+      const name = info.server;
       this.server.set({ state: 'connecting', name });
       const url = new URL('/api/universe/lsp?' + new URLSearchParams(q), location.href);
       url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
-      await ed.connect({ url: url.href, root: info.root }, (why) => {
+      await ed.connect({ url: url.href, root: info.root, languageId: info.languageId }, (why) => {
         if (this.editor === ed) this.server.set({ state: 'off', detail: why });
       });
       this.server.set({ state: 'on', name, detail: `${name}, running in ${info.root}` });
