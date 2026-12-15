@@ -43,7 +43,7 @@
 /* One file at a time, under a bar that stays in sight while it is read. The
    bar is one row where the window is wide enough: the file on the left, how it
    is shown on the right; the two halves wrap onto two rows only when they must. */
-.pane { min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); scroll-margin-top: calc(var(--top) + var(--stick, 0px) - 1px); overflow: clip }
+.pane { min-width: 0; background: var(--sunk); border: 1px solid var(--line); border-radius: var(--r-lg); scroll-margin-top: calc(var(--top) + var(--stick, 0px) - 1px); overflow: clip }
 .filebar { position: sticky; top: calc(var(--top) + var(--stick, 0px)); z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 5px 10px 5px 12px; background: var(--panel); border-bottom: 1px solid var(--line); border-radius: var(--r-lg) var(--r-lg) 0 0 }
 .fileline, .tools, .editbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; row-gap: 6px }
 .fileline { flex: 1 1 22rem; min-width: 0; flex-wrap: nowrap }
