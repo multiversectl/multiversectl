@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/multiversectl/multiversectl/internal/app"
 	"github.com/multiversectl/multiversectl/internal/domain"
 )
 
@@ -40,5 +41,35 @@ func TestCommentsAreADirectoryOfFiles(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(root, "universes", "3", ownDir, commentsDir)); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("the comments outlived their universe: %v", err)
+	}
+}
+
+// An agent's binding is a file of its own, its id made safe for a file name.
+func TestBindingsAreKeptPerAgent(t *testing.T) {
+	s := saved(t, t.TempDir(), "3")
+	if bs, err := s.Bindings("3"); err != nil || bs != nil {
+		t.Fatalf("none yet is no error: %v %v", bs, err)
+	}
+	at := time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC)
+	for _, b := range []app.Binding{{Agent: "w1:p1", Tool: "claude", As: "tax", At: at}, {Agent: "w1_p1", At: at.Add(time.Minute)}} {
+		if err := s.SaveBinding("3", b); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.SaveBinding("3", app.Binding{Agent: "w1:p1", Tool: "claude", As: "tax again", At: at}); err != nil {
+		t.Fatal(err)
+	}
+	bs, err := s.Bindings("3")
+	if err != nil || len(bs) != 2 || bs[0].Agent != "w1:p1" || bs[0].As != "tax again" || bs[1].Agent != "w1_p1" {
+		t.Fatalf("read back %+v %v", bs, err)
+	}
+	if err := s.DeleteBinding("3", "w1:p1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteBinding("3", "never"); err != nil {
+		t.Errorf("deleting none: %v", err)
+	}
+	if bs, _ := s.Bindings("3"); len(bs) != 1 || bs[0].Agent != "w1_p1" {
+		t.Errorf("after delete: %+v", bs)
 	}
 }

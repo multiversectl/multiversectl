@@ -169,6 +169,11 @@ func (f *fake) PromptAgent(_ context.Context, r promptRequest) error {
 	return f.err
 }
 
+func (f *fake) AgentScreen(_ context.Context, multiverse, universe, id string, lines int) (string, error) {
+	f.ask(fmt.Sprintf("screen:%s:%s:%s:%d", multiverse, universe, id, lines))
+	return "> hello", f.err
+}
+
 func (f *fake) Settings() settingsView { return f.settings }
 
 func (f *fake) SetSettings(v settingsView) (settingsView, error) {
@@ -1345,6 +1350,23 @@ func TestAgentsAreListedAndPrompted(t *testing.T) {
 	}
 	_, ro := serve(t, &fake{}, Options{ReadOnly: true})
 	if rec := do(t, ro, "POST", "/api/universe/agents", body, actionHeaders); rec.Code != http.StatusForbidden {
+		t.Errorf("read-only: %d", rec.Code)
+	}
+}
+
+// The page reads an agent's screen; a read-only server shows none.
+func TestAnAgentsScreenIsRead(t *testing.T) {
+	f := &fake{}
+	_, h := serve(t, f, Options{})
+	rec := do(t, h, "GET", "/api/universe/agents/screen?multiverse=acme&universe=1&id=w1:p2&lines=80", "", nil)
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"text":"\u003e hello"`) || !strings.Contains(f.asks(), "screen:acme:1:w1:p2:80") {
+		t.Fatalf("screen: %d %s %s", rec.Code, rec.Body, f.asks())
+	}
+	if rec := do(t, h, "GET", "/api/universe/agents/screen?multiverse=acme&universe=1", "", nil); rec.Code != http.StatusBadRequest {
+		t.Errorf("without an agent: %d", rec.Code)
+	}
+	_, ro := serve(t, &fake{}, Options{ReadOnly: true})
+	if rec := do(t, ro, "GET", "/api/universe/agents/screen?multiverse=acme&universe=1&id=w1:p2", "", nil); rec.Code != http.StatusForbidden {
 		t.Errorf("read-only: %d", rec.Code)
 	}
 }

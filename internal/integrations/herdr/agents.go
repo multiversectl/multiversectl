@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"os"
 	"strings"
 )
 
@@ -65,6 +66,63 @@ func (p Plugin) Prompt(_ context.Context, id string, in io.Reader) error {
 	defer c.Close()
 	_, err = c.Call("agent.prompt", map[string]any{"target": id, "text": msg})
 	return err
+}
+
+// Self is the agent in the pane this process runs in: herdr gives every
+// process in a pane its id as HERDR_PANE_ID, and an agent's commands inherit it.
+func (p Plugin) Self(_ context.Context) (Agent, error) {
+	pane := os.Getenv("HERDR_PANE_ID")
+	if pane == "" {
+		return Agent{}, fmt.Errorf("not in a herdr pane: HERDR_PANE_ID is not set")
+	}
+	c, err := Dial(p.Socket)
+	if err != nil {
+		return Agent{}, err
+	}
+	defer c.Close()
+	a := Agent{ID: pane}
+	if raw, err := c.Call("agent.get", map[string]any{"target": pane}); err == nil {
+		if recs := Records(raw, "agent_status"); len(recs) > 0 {
+			rec := recs[0]
+			a.Name, a.Tool, a.State, a.Dir = str(rec, "name"), str(rec, "display_agent", "agent"), status(rec["agent_status"]), Cwd(rec)
+		}
+	}
+	if a.Dir == "" {
+		a.Dir, _ = os.Getwd()
+	}
+	return a, nil
+}
+
+// Read is the recent text of the agent's terminal, without colours: the
+// conversation as the person would read it in the pane.
+func (p Plugin) Read(_ context.Context, id string, lines int) (string, error) {
+	c, err := Dial(p.Socket)
+	if err != nil {
+		return "", err
+	}
+	defer c.Close()
+	params := map[string]any{"target": id, "source": "recent", "format": "text", "strip_ansi": true}
+	if lines > 0 {
+		params["lines"] = lines
+	}
+	raw, err := c.Call("agent.read", params)
+	if err != nil {
+		return "", err
+	}
+	// truncated is what only a read's record carries.
+	for _, rec := range Records(raw, "truncated") {
+		return str(rec, "text"), nil
+	}
+	return "", fmt.Errorf("herdr agent.read: no text in the answer")
+}
+
+// WriteSelf prints Self as JSON, for the bridge contract.
+func (p Plugin) WriteSelf(ctx context.Context) error {
+	a, err := p.Self(ctx)
+	if err != nil {
+		return err
+	}
+	return json.NewEncoder(p.Out).Encode(a)
 }
 
 // WriteAgents prints the agents as the JSON list the bridge contract wants.

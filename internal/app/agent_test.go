@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -13,6 +14,19 @@ import (
 type fakeBridge struct {
 	agents []Agent
 	sent   []string
+	self   string
+}
+
+func (b *fakeBridge) Self(context.Context) (Agent, error) {
+	for _, a := range b.agents {
+		if a.ID == b.self {
+			return a, nil
+		}
+	}
+	return Agent{}, errors.New("not in a pane")
+}
+func (b *fakeBridge) Read(_ context.Context, id string, _ int) (string, error) {
+	return "screen of " + id, nil
 }
 
 func (b *fakeBridge) Program() string                         { return "multiversectl-test" }
@@ -120,5 +134,63 @@ func TestCommentsPromptExplainsASuggestion(t *testing.T) {
 	}
 	if msg := CommentsPrompt("3", []domain.Comment{plain, sugg}); !strings.Contains(msg, "suggestion block is the text proposed") || !strings.Contains(msg, "x := 2") {
 		t.Errorf("prompt:\n%s", msg)
+	}
+}
+
+// bindingStore keeps bindings in memory beside a test store.
+type bindingStore struct {
+	*commentStore
+	b map[string][]Binding
+}
+
+func (s *bindingStore) Bindings(id string) ([]Binding, error) { return s.b[id], nil }
+func (s *bindingStore) SaveBinding(id string, b Binding) error {
+	s.b[id] = append(s.b[id], b)
+	return nil
+}
+func (s *bindingStore) DeleteBinding(id, agent string) error {
+	s.b[id] = slices.DeleteFunc(s.b[id], func(b Binding) bool { return b.Agent == agent })
+	return nil
+}
+
+// An agent that binds itself is the universe's for certain, listed first and
+// wherever it runs; the page can read its screen, and no other agent's.
+func TestABoundAgentIsTheUniversesWhereverItRuns(t *testing.T) {
+	s, cs, dir := codeUniverse(t)
+	store := &bindingStore{commentStore: cs, b: map[string][]Binding{"elsewhere": {{Agent: "far"}}}}
+	s.Store = store
+	b := &fakeBridge{self: "far", agents: []Agent{
+		{ID: "in", Tool: "claude", Dir: dir},
+		{ID: "far", Tool: "codex", Dir: "/somewhere/else"},
+		{ID: "out", Tool: "codex", Dir: "/out"},
+	}}
+	s.Agents = b
+	ctx := context.Background()
+	a, err := s.BindAgent(ctx, "3", " tax column ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.ID != "far" || a.Bound == nil || a.Bound.As != "tax column" {
+		t.Fatalf("bound %+v", a)
+	}
+	got, err := s.UniverseAgents(ctx, "3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[0].ID != "far" || got[0].Bound == nil || got[1].ID != "in" || got[1].Bound != nil {
+		t.Fatalf("agents of universe 3: %+v", got)
+	}
+	if text, err := s.AgentScreen(ctx, "3", "far", 0); err != nil || text != "screen of far" {
+		t.Errorf("screen: %q %v", text, err)
+	}
+	if _, err := s.AgentScreen(ctx, "3", "out", 0); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("the screen of an agent elsewhere: %v", err)
+	}
+	if err := s.UnbindAgent(ctx); err != nil || len(store.b["3"]) != 0 {
+		t.Errorf("unbind: %v %v", store.b, err)
+	}
+	b.self = "nobody"
+	if _, err := s.BindAgent(ctx, "3", ""); err == nil {
+		t.Error("bound an agent the bridge could not name")
 	}
 }

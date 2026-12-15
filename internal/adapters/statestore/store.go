@@ -2,6 +2,7 @@ package statestore
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -394,4 +395,67 @@ func (s *Store) SaveComment(id string, c domain.Comment) error {
 		return fmt.Errorf("write comment %s of universe %s: %w", c.ID, id, err)
 	}
 	return nil
+}
+
+// Agent bindings: a file to an agent under .multiverse/agents, named after its
+// id made safe for a file name.
+const agentsDir = "agents"
+
+func (s *Store) bindingPath(id, agent string) string {
+	safe := strings.Map(func(r rune) rune {
+		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r == '_' {
+			return r
+		}
+		return '_'
+	}, agent)
+	// The hash keeps two ids that read alike once made safe ("w1:p1", "w1_p1") apart.
+	sum := sha256.Sum256([]byte(agent))
+	return filepath.Join(s.ownPath(id), agentsDir, fmt.Sprintf("%s-%x.json", safe, sum[:4]))
+}
+
+// Bindings are the agents that said they work in the universe.
+func (s *Store) Bindings(id string) ([]app.Binding, error) {
+	dir := filepath.Join(s.ownPath(id), agentsDir)
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read the agents of universe %s: %w", id, err)
+	}
+	out := []app.Binding{}
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".json") {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(dir, e.Name()))
+		if err != nil {
+			return nil, err
+		}
+		var b app.Binding
+		if json.Unmarshal(data, &b) == nil && b.Agent != "" {
+			out = append(out, b)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].At.Before(out[j].At) })
+	return out, nil
+}
+
+func (s *Store) SaveBinding(id string, b app.Binding) error {
+	data, err := json.Marshal(b)
+	if err != nil {
+		return err
+	}
+	if err := s.makeOwnDir(id, filepath.Join(s.ownPath(id), agentsDir)); err != nil {
+		return err
+	}
+	return writeAtomic(s.bindingPath(id, b.Agent), data)
+}
+
+func (s *Store) DeleteBinding(id, agent string) error {
+	err := os.Remove(s.bindingPath(id, agent))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return err
 }

@@ -153,6 +153,64 @@ func (r runner) bridgeCmd() *cobra.Command {
 }
 
 // hookCmd prints how to make an agent read its comments whenever it stops.
+// bindCmd is an agent saying which universe it works in, so the web view lists
+// it there for certain and a message from the page reaches the right session.
+func (r runner) bindCmd() *cobra.Command {
+	var as string
+	var off bool
+	cmd := &cobra.Command{
+		Use:               "bind [universe]",
+		ValidArgsFunction: r.completeUniverse,
+		Short:             "Say, from an agent's own session, which universe it works in",
+		Long: "Run by a coding agent from its own terminal: the agent bridge tells which agent\n" +
+			"it is, and the universe (the one the current directory is in, when none is named)\n" +
+			"records it. The web view then lists it there as bound — certain, where an agent\n" +
+			"found only by its folder is a guess — and messages sent from the page reach it.\n" +
+			"An agent is bound to one universe at a time. Needs an agent bridge\n" +
+			"(`multiversectl agents bridge`).",
+		Example: "  multiversectl agents bind\n" +
+			"  multiversectl agents bind 3 --as \"tax column\"\n" +
+			"  multiversectl agents bind --off",
+		Args: cobra.MaximumNArgs(1),
+	}
+	cmd.Flags().StringVar(&as, "as", "", "what the agent is doing there, shown beside it")
+	cmd.Flags().BoolVar(&off, "off", false, "unbind this agent from its universe")
+	cmd.RunE = func(cmd *cobra.Command, args []string) error {
+		return r.withService(func(ctx context.Context, s *app.Service) error {
+			if off {
+				if err := s.UnbindAgent(ctx); err != nil {
+					return err
+				}
+				r.out.OK("unbound")
+				return nil
+			}
+			name := ""
+			if len(args) == 1 {
+				name = args[0]
+			} else if wd, err := os.Getwd(); err == nil {
+				name = s.UniverseAt(wd)
+			}
+			if name == "" {
+				return fmt.Errorf("the current directory is in no universe of this multiverse: name one")
+			}
+			a, err := s.BindAgent(ctx, name, as)
+			if err != nil {
+				return err
+			}
+			if wantsJSON(cmd) {
+				return writeCompactJSON(cmd.OutOrStdout(), map[string]any{"universe": name, "agent": a})
+			}
+			who := a.Tool
+			if who == "" {
+				who = "agent"
+			}
+			r.out.OK("%s %s is bound to universe %s", who, a.ID, name)
+			return nil
+		})(cmd, args)
+	}
+	return cmd
+}
+
 func (r runner) hookCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "hook",

@@ -45,7 +45,7 @@ func (r runner) agentsCmd() *cobra.Command {
 		Args:    cobra.NoArgs,
 		RunE:    func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
-	cmd.AddCommand(r.skillCmd(), r.bridgeCmd(), r.hookCmd())
+	cmd.AddCommand(r.skillCmd(), r.bridgeCmd(), r.hookCmd(), r.bindCmd())
 	return cmd
 }
 

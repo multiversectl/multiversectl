@@ -890,12 +890,18 @@ func (e *Busy) Error() string {
 // recognises — so a person can send one a message from the web view. The core
 // knows only this contract; the bridge (multiversectl-herdr, for one) is a
 // program of its own: `<bridge> agents` prints the agents as a JSON array of
-// Agent, and `<bridge> prompt <id>` submits standard input to one as a prompt.
+// Agent, and `<bridge> prompt <id>` submits standard input to one as a prompt;
+// `<bridge> self` prints the Agent the calling process runs in, and
+// `<bridge> read <id>` what its terminal shows lately.
 type AgentBridge interface {
 	// Program is the bridge configured, "" when there is none.
 	Program() string
 	Agents(ctx context.Context) ([]Agent, error)
 	Prompt(ctx context.Context, id, text string) error
+	// Self is the agent this process was started by: how an agent names itself.
+	Self(ctx context.Context) (Agent, error)
+	// Read is the recent text of the agent's terminal, the last lines lines of it.
+	Read(ctx context.Context, id string, lines int) (string, error)
 	// Candidates are the programs on PATH that could be the bridge.
 	Candidates() []string
 }
@@ -913,4 +919,26 @@ type Agent struct {
 	Dir string `json:"dir"`
 	// Focused is the one the person is looking at.
 	Focused bool `json:"focused,omitempty"`
+	// Bound is set when the agent said it works in the universe (see
+	// BindAgent); the bridge never sets it.
+	Bound *Binding `json:"bound,omitempty"`
+}
+
+// Binding is an agent's word that it works in a universe: certain where its
+// folder is only a guess, since an agent can run anywhere and cd anywhere.
+type Binding struct {
+	// Agent is the bridge's id for it.
+	Agent string `json:"agent"`
+	Tool  string `json:"tool,omitempty"`
+	// As is what it says it is doing there, if it said.
+	As string    `json:"as,omitempty"`
+	At time.Time `json:"at"`
+}
+
+// BindingStore keeps the bindings of each universe, one file to an agent. The
+// state store is one; a Store that is not has no bindings.
+type BindingStore interface {
+	Bindings(id string) ([]Binding, error)
+	SaveBinding(id string, b Binding) error
+	DeleteBinding(id, agent string) error
 }

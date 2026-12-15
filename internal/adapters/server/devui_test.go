@@ -52,9 +52,37 @@ func (d demo) Agents(_ context.Context, _, universe string) (agentsView, error) 
 		return agentsView{Bridge: "multiversectl-herdr", Agents: []agentView{}}, nil
 	}
 	return agentsView{Bridge: "multiversectl-herdr", Agents: []agentView{
-		{ID: "w2:p1", Tool: "claude", Name: "tax column", State: "idle", Dir: "/demo/universes/3/api", Focused: true},
+		{ID: "w2:p1", Tool: "claude", Name: "tax column", State: "idle", Dir: "/demo/universes/3/api", Focused: true, Bound: true, As: "keeping the tax column", BoundAt: time.Now().Add(-40 * time.Minute).UTC().Format(time.RFC3339)},
 		{ID: "w2:p3", Tool: "codex", State: "working", Dir: "/demo/universes/3/ui"},
 	}}, nil
+}
+
+func (d demo) AgentScreen(_ context.Context, _, _, id string, _ int) (string, error) {
+	if id == "w2:p3" {
+		return "› Make the invoice list show the tax column\n\n• Reading ui/src/invoices/list.tsx\n• Editing ui/src/invoices/list.tsx (+18 -4)\n\n  Working (1m 12s • esc to interrupt)\n", nil
+	}
+	return `> Add a tax column to invoices, kept apart from the net amount.
+
+● I'll split total into net and tax on the Invoice model.
+
+● Update(api/invoices/models.py)
+  ⎿  Updated api/invoices/models.py with 3 additions and 1 removal
+
+● Bash(python manage.py makemigrations invoices)
+  ⎿  Migrations for 'invoices':
+       0007_invoice_net_tax.py
+
+● The model now keeps net and tax; total is their sum. The migration
+  fills tax with 0 for the invoices already issued.
+
+> Comment c1 on api/invoices/models.py:20-21: should tax be nullable?
+
+● No: the migration fills it with 0, so the total reads the same.
+  Added a test for it in test_tax.py.
+
+  Bash(multiversectl universe comments reply 3 c1 --by claude "…")
+  ⎿  replied to c1
+`, nil
 }
 
 func (d demo) PromptAgent(_ context.Context, r promptRequest) error {

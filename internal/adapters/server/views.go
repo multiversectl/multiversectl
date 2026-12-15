@@ -602,6 +602,11 @@ type agentView struct {
 	State   string `json:"state,omitempty"`
 	Dir     string `json:"dir"`
 	Focused bool   `json:"focused,omitempty"`
+	// Bound says the agent itself said it works here (`multiversectl agents
+	// bind`), As what it said it does; otherwise it is here by its folder.
+	Bound   bool   `json:"bound,omitempty"`
+	As      string `json:"as,omitempty"`
+	BoundAt string `json:"boundAt,omitempty"`
 }
 
 // agentsView is a universe's agents, and the bridge that found them ("" for

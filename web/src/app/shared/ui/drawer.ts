@@ -22,7 +22,7 @@ const LIGHT_DISMISS = typeof HTMLDialogElement !== 'undefined' && 'closedBy' in 
       <div class="body"><ng-content /></div>
     </dialog>`,
   styles: `
-    dialog { position: fixed; inset: 0 0 0 auto; margin: 0; width: min(25rem, 100vw); height: 100dvh; max-height: none; padding: 0; border: 0; border-left: 1px solid var(--line);
+    dialog { position: fixed; inset: 0 0 0 auto; margin: 0; width: min(var(--drawer-w, 25rem), 100vw); height: 100dvh; max-height: none; padding: 0; border: 0; border-left: 1px solid var(--line);
       background: var(--panel); color: var(--text); animation: slide .18s ease-out }
     dialog::backdrop { background: rgb(8 12 16 / .5); overflow: hidden; overscroll-behavior: contain }
     dialog:modal { overscroll-behavior: contain }

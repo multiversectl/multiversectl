@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/multiversectl/multiversectl/internal/domain"
 )
@@ -36,7 +37,8 @@ func ValidBridge(program string) error {
 	return nil
 }
 
-// UniverseAgents are the agents running inside a universe's folder.
+// UniverseAgents are a universe's agents: those that said they work in it
+// (bound, first) and those running inside its folder.
 func (s *Service) UniverseAgents(ctx context.Context, name string) ([]Agent, error) {
 	if s.Agents == nil || s.Agents.Program() == "" {
 		return nil, ErrNoBridge
@@ -49,14 +51,112 @@ func (s *Service) UniverseAgents(ctx context.Context, name string) ([]Agent, err
 	if err != nil {
 		return nil, err
 	}
-	dir := realDir(s, s.UniverseOf(st).Dir())
-	out := []Agent{}
-	for _, a := range all {
-		if a.Dir != "" && inside(realDir(s, a.Dir), dir) {
-			out = append(out, a)
+	bound := map[string]Binding{}
+	if bs, ok := s.Store.(BindingStore); ok {
+		list, _ := bs.Bindings(st.ID)
+		for _, b := range list {
+			bound[b.Agent] = b
 		}
 	}
-	return out, nil
+	dir := realDir(s, s.UniverseOf(st).Dir())
+	var mine, near []Agent
+	for _, a := range all {
+		if b, ok := bound[a.ID]; ok {
+			a.Bound = &b
+			mine = append(mine, a)
+		} else if a.Dir != "" && inside(realDir(s, a.Dir), dir) {
+			near = append(near, a)
+		}
+	}
+	return append(append([]Agent{}, mine...), near...), nil
+}
+
+// BindAgent records that the agent running this process works in the universe,
+// as what (as, optional): the web view then knows it for certain rather than by
+// its folder. An agent is bound to one universe at a time, so binding it here
+// unbinds it anywhere else.
+func (s *Service) BindAgent(ctx context.Context, name, as string) (Agent, error) {
+	bs, ok := s.Store.(BindingStore)
+	if s.Agents == nil || s.Agents.Program() == "" {
+		return Agent{}, ErrNoBridge
+	}
+	if !ok {
+		return Agent{}, errors.New("this store keeps no agent bindings")
+	}
+	st, err := s.Resolve(name)
+	if err != nil {
+		return Agent{}, err
+	}
+	me, err := s.Agents.Self(ctx)
+	if err != nil {
+		return Agent{}, fmt.Errorf("which agent is this? %w", err)
+	}
+	if me.ID == "" {
+		return Agent{}, errors.New("the bridge cannot tell which agent this is: run it from the agent's own terminal")
+	}
+	if err := s.unbind(bs, me.ID); err != nil {
+		return Agent{}, err
+	}
+	b := Binding{Agent: me.ID, Tool: me.Tool, As: strings.TrimSpace(as), At: time.Now().UTC()}
+	if err := bs.SaveBinding(st.ID, b); err != nil {
+		return Agent{}, err
+	}
+	me.Bound = &b
+	return me, nil
+}
+
+// UnbindAgent undoes BindAgent for the agent running this process.
+func (s *Service) UnbindAgent(ctx context.Context) error {
+	bs, ok := s.Store.(BindingStore)
+	if s.Agents == nil || s.Agents.Program() == "" {
+		return ErrNoBridge
+	}
+	if !ok {
+		return nil
+	}
+	me, err := s.Agents.Self(ctx)
+	if err != nil {
+		return fmt.Errorf("which agent is this? %w", err)
+	}
+	return s.unbind(bs, me.ID)
+}
+
+func (s *Service) unbind(bs BindingStore, agent string) error {
+	all, err := s.Store.List()
+	if err != nil {
+		return err
+	}
+	for _, st := range all {
+		if err := bs.DeleteBinding(st.ID, agent); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// AgentScreen is what one of a universe's agents shows in its terminal lately:
+// its side of the conversation, as the person would see it there.
+func (s *Service) AgentScreen(ctx context.Context, name, id string, lines int) (string, error) {
+	if _, err := s.universeAgent(ctx, name, id); err != nil {
+		return "", err
+	}
+	if lines <= 0 || lines > 2000 {
+		lines = 400
+	}
+	return s.Agents.Read(ctx, id, lines)
+}
+
+func (s *Service) universeAgent(ctx context.Context, name, id string) (Agent, error) {
+	agents, err := s.UniverseAgents(ctx, name)
+	if err != nil {
+		return Agent{}, err
+	}
+	for _, a := range agents {
+		if a.ID == id {
+			return a, nil
+		}
+	}
+	return Agent{}, fmt.Errorf("no agent %s is working in universe %s: %w", id, name, domain.ErrNotFound)
 }
 
 // PromptAgent sends text to one of a universe's agents, and only to one of
@@ -66,16 +166,10 @@ func (s *Service) PromptAgent(ctx context.Context, name, id, text string) error 
 	if text == "" {
 		return domain.Invalid("a message needs something to say")
 	}
-	agents, err := s.UniverseAgents(ctx, name)
-	if err != nil {
+	if _, err := s.universeAgent(ctx, name, id); err != nil {
 		return err
 	}
-	for _, a := range agents {
-		if a.ID == id {
-			return s.Agents.Prompt(ctx, id, text)
-		}
-	}
-	return fmt.Errorf("no agent %s is working in universe %s: %w", id, name, domain.ErrNotFound)
+	return s.Agents.Prompt(ctx, id, text)
 }
 
 // CommentsPrompt is what an agent is told about comments waiting for it: enough

@@ -139,6 +139,11 @@ export interface AgentView {
   state?: string;
   dir: string;
   focused?: boolean;
+  /** It said itself that it works here (`multiversectl agents bind`), not only by its folder. */
+  bound?: boolean;
+  /** What it said it is doing here. */
+  as?: string;
+  boundAt?: string;
 }
 
 export interface AgentsView {

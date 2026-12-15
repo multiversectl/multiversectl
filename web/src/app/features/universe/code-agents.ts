@@ -41,6 +41,12 @@ export class CodeAgents {
     }
   }
 
+  /** The recent text of an agent's terminal: its side of the conversation. */
+  async screen(id: string, lines = 400): Promise<string> {
+    const r = await this.api.get<{ text: string }>('universe/agents/screen', { ...this.store.query(), id, lines: String(lines) });
+    return r.text;
+  }
+
   /** Sends text, or the comments waiting (with the text before them, if any). */
   send(id: string, text: string, waiting = false): Promise<unknown> {
     return this.api.post('universe/agents', { ...this.store.query(), id, text, waiting });

@@ -137,6 +137,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/universe/file", s.file)
 	mux.HandleFunc("/api/universe/comments", s.comments)
 	mux.HandleFunc("/api/universe/agents", s.agents)
+	mux.HandleFunc("/api/universe/agents/screen", s.agentScreen)
 	mux.HandleFunc("/api/settings", s.settings)
 	mux.HandleFunc("/api/pair", s.pairNew)
 	mux.HandleFunc("/api/stats", s.fleetStats)

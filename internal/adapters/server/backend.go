@@ -85,6 +85,8 @@ type Backend interface {
 	Comment(ctx context.Context, r commentRequest) ([]commentView, error)
 	Agents(ctx context.Context, multiverse, universe string) (agentsView, error)
 	PromptAgent(ctx context.Context, r promptRequest) error
+	// AgentScreen is the recent text of one of a universe's agents' terminal.
+	AgentScreen(ctx context.Context, multiverse, universe, id string, lines int) (string, error)
 	Settings() settingsView
 	SetSettings(v settingsView) (settingsView, error)
 	Logs(ctx context.Context, multiverse, universe, appKey, service string, tail int, follow bool, w io.Writer) error
@@ -554,9 +556,21 @@ func (s Services) Agents(ctx context.Context, multiverse, universe string) (agen
 		return v, nil
 	}
 	for _, a := range list {
-		v.Agents = append(v.Agents, agentView(a))
+		av := agentView{ID: a.ID, Name: a.Name, Tool: a.Tool, State: a.State, Dir: a.Dir, Focused: a.Focused}
+		if a.Bound != nil {
+			av.Bound, av.As, av.BoundAt = true, a.Bound.As, a.Bound.At.Format(time.RFC3339)
+		}
+		v.Agents = append(v.Agents, av)
 	}
 	return v, nil
+}
+
+func (s Services) AgentScreen(ctx context.Context, multiverse, universe, id string, lines int) (string, error) {
+	svc, err := s.service(multiverse)
+	if err != nil {
+		return "", err
+	}
+	return svc.AgentScreen(ctx, universe, id, lines)
 }
 
 func (s Services) PromptAgent(ctx context.Context, r promptRequest) error {

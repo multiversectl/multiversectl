@@ -376,6 +376,31 @@ func (s *Server) agents(w http.ResponseWriter, r *http.Request) {
 	reply(w, map[string]any{"sent": true})
 }
 
+// agentScreen is what one of a universe's agents shows in its terminal lately:
+// the conversation, read where it happens. Only a universe's own agents, and
+// not on a read-only server, which may be shown to others: a terminal holds
+// whatever passed through it.
+func (s *Server) agentScreen(w http.ResponseWriter, r *http.Request) {
+	if s.o.ReadOnly {
+		fail(w, http.StatusForbidden, "this server is read-only: it does not show the agents' terminals")
+		return
+	}
+	ctx, cancel := s.ctx(r)
+	defer cancel()
+	q := r.URL.Query()
+	if q.Get("multiverse") == "" || q.Get("universe") == "" || q.Get("id") == "" {
+		fail(w, http.StatusBadRequest, "multiverse, universe and the agent's id are required")
+		return
+	}
+	lines, _ := strconv.Atoi(q.Get("lines"))
+	text, err := s.b.AgentScreen(ctx, q.Get("multiverse"), q.Get("universe"), q.Get("id"), lines)
+	if err != nil {
+		failErr(w, err)
+		return
+	}
+	reply(w, map[string]any{"text": text})
+}
+
 // settings reads (GET) or changes (POST) the machine's settings.
 func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {

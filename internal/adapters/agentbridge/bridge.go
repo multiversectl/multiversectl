@@ -1,6 +1,7 @@
 // Package agentbridge runs the configured agent bridge program (see
 // app.AgentBridge): `<bridge> agents` for the agents, `<bridge> prompt <id>`
-// with the text on standard input to send one a message.
+// with the text on standard input to send one a message, `<bridge> self` for
+// the agent the caller runs in, `<bridge> read <id>` for its terminal's text.
 package agentbridge
 
 import (
@@ -12,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -77,6 +79,25 @@ func (b Bridge) Agents(ctx context.Context) ([]app.Agent, error) {
 func (b Bridge) Prompt(ctx context.Context, id, text string) error {
 	_, err := b.run(ctx, text, "prompt", "--", id)
 	return err
+}
+
+// Self asks the bridge which agent this process runs in: the bridge inherits
+// the agent's environment, which is how a terminal manager tells its panes apart.
+func (b Bridge) Self(ctx context.Context) (app.Agent, error) {
+	out, err := b.run(ctx, "", "self")
+	if err != nil {
+		return app.Agent{}, err
+	}
+	var a app.Agent
+	if err := json.Unmarshal(out, &a); err != nil {
+		return app.Agent{}, fmt.Errorf("%s self: not a JSON agent: %w", b.Program(), err)
+	}
+	return a, nil
+}
+
+func (b Bridge) Read(ctx context.Context, id string, lines int) (string, error) {
+	out, err := b.run(ctx, "", "read", "--lines", strconv.Itoa(lines), "--", id)
+	return string(out), err
 }
 
 // Candidates are the multiversectl-* programs on PATH, multiversectl-server

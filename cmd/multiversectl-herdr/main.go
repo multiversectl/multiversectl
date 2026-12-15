@@ -30,6 +30,8 @@ usage:
   multiversectl-herdr popup [--no-wait]   the focused pane's universe, then multiversectl status, until enter
   multiversectl-herdr agents    the coding agents in herdr's panes, as JSON (multiversectl's agent bridge)
   multiversectl-herdr prompt <pane>   send standard input to the agent in a pane as a prompt
+  multiversectl-herdr self      the agent in the pane this runs in, as JSON (what an agent binds itself with)
+  multiversectl-herdr read [--lines N] <pane>   the recent text of the agent's terminal
   multiversectl-herdr debug     write what herdr passes the plugin to debug.json in its state directory
   multiversectl-herdr version
 
@@ -56,6 +58,7 @@ func main() {
 	noWait := cmd.Bool("no-wait", false, "popup: exit without waiting for enter")
 	mv := cmd.String("m", "", "open: the multiverse the universe is in, when two have one of that name")
 	all := cmd.Bool("all", false, "open: every universe")
+	lines := cmd.Int("lines", 400, "read: how many of the last lines")
 	if flag.NArg() > 0 {
 		_ = cmd.Parse(flag.Args()[1:])
 	}
@@ -82,6 +85,17 @@ func main() {
 			os.Exit(2)
 		}
 		err = p.Prompt(ctx, cmd.Arg(0), os.Stdin)
+	case "self":
+		err = p.WriteSelf(ctx)
+	case "read":
+		if cmd.NArg() != 1 {
+			fmt.Fprintln(os.Stderr, "multiversectl-herdr read: name the pane")
+			os.Exit(2)
+		}
+		var text string
+		if text, err = p.Read(ctx, cmd.Arg(0), *lines); err == nil {
+			fmt.Print(text)
+		}
 	case "debug":
 		err = p.Debug()
 	case "version":

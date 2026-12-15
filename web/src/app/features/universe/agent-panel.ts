@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Events } from '../../core/events.service';
 import { AgentView } from '../../core/models';
+import { AgoPipe } from '../../shared/ui/ago.pipe';
 import { Badge } from '../../shared/ui/badge';
 import { Icon } from '../../shared/ui/icon';
 import { CodeAgents } from './code-agents';
@@ -15,7 +16,7 @@ import { UniverseStore } from './universe.store';
  */
 @Component({
   selector: 'mv-agent-panel',
-  imports: [Icon, Badge, RouterLink],
+  imports: [Icon, Badge, RouterLink, AgoPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (agents.bridged() === false) {
@@ -35,14 +36,35 @@ import { UniverseStore } from './universe.store';
           @for (a of agents.agents(); track a.id) {
             <label class="agent" [class.on]="a.id === chosen()?.id">
               <input type="radio" name="agent" [value]="a.id" [checked]="a.id === chosen()?.id" (change)="pick.set(a.id)" />
-              <span class="who"><b>{{ a.tool || 'agent' }}</b>@if (a.name) { <span class="muted">· {{ a.name }}</span> }</span>
+              <span class="who"><b>{{ a.tool || 'agent' }}</b>@if (a.as || a.name) { <span class="muted">· {{ a.as || a.name }}</span> }</span>
               @if (a.state) { <mv-badge [tone]="tone(a)">{{ a.state }}</mv-badge> }
-              <span class="where muted mono" [title]="a.dir">{{ where(a) }}</span>
+              <span class="where muted">
+                @if (a.bound) {
+                  <span class="bound" [title]="'It said it works in this universe ' + (a.boundAt | ago)"><mv-icon name="link" /> bound</span>
+                } @else {
+                  <span class="guess" title="Running in this universe's folders; it has not said it works here">by folder</span>
+                }
+                <span class="mono" [title]="a.dir">{{ where(a) }}</span>
+              </span>
             </label>
           }
         </div>
       } @else if (agents.view() && !agents.loading()) {
         <p class="muted">No agent is running in this universe's folders. Start one in a terminal there, then look again.</p>
+      }
+      @if (agents.agents().length && !anyBound()) {
+        <p class="muted small">To be sure which agent is which, an agent can say where it works: <code>multiversectl agents bind</code> from its session (the skill tells it to).</p>
+      }
+
+      @if (chosen(); as a) {
+        @if (!events.readOnly()) {
+          <div class="head screen-head">
+            <h3>Its terminal</h3>
+            <button type="button" class="btn small ghost icon" (click)="readScreen()" [disabled]="screenLoading()" [attr.aria-busy]="screenLoading()" title="Read it again" aria-label="Read the terminal again"><mv-icon name="refresh" /></button>
+          </div>
+          <pre #screenEl class="screen" tabindex="0" aria-label="The agent's terminal, lately" aria-live="off" (scroll)="scrolled()">{{ screen() || (screenLoading() ? 'Reading…' : screenError() || 'Nothing on its screen yet.') }}</pre>
+          @if (a.state === 'working') { <p class="muted small">Read again every few seconds while it works.</p> }
+        }
       }
 
       @if (chosen(); as a) {
@@ -70,13 +92,21 @@ import { UniverseStore } from './universe.store';
       padding: .5rem .625rem; border: 1px solid var(--line); border-radius: var(--r-md); cursor: pointer }
     .agent.on { border-color: var(--accent); background: var(--accent-soft) }
     .agent input { grid-area: r; accent-color: var(--accent) }
-    .who { grid-area: who; min-width: 0 } .where { grid-area: where; font-size: .76rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+    .who { grid-area: who; min-width: 0 } .where { grid-area: where; font-size: .76rem }
     .lbl { display: block; font-weight: 500; margin-bottom: .25rem }
     textarea { width: 100%; box-sizing: border-box; font: inherit; padding: .5rem .625rem; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); color: var(--text); resize: vertical;
       field-sizing: content; min-block-size: 4lh; max-block-size: 18lh }
     .row { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .5rem }
     .result { margin: .625rem 0 0; font-size: .86rem; color: var(--ok) } .result.bad { color: var(--bad) }
-    .warn { color: var(--warn) } .small { font-size: .84rem }`,
+    .warn { color: var(--warn) } .small { font-size: .84rem }
+    .where { display: flex; gap: .5rem; align-items: center; min-width: 0 }
+    .where .mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+    .bound { display: inline-flex; align-items: center; gap: .2rem; color: var(--ok); font-weight: 500; flex: none }
+    .guess { flex: none; font-style: italic }
+    .screen-head { margin-top: .25rem }
+    .screen { margin: 0 0 .75rem; padding: .625rem .75rem; max-block-size: 45vh; overflow: auto; background: var(--sunk); color: var(--text);
+      border: 1px solid var(--line); border-radius: var(--r-md); font: calc(var(--code-size, .875rem) * .9)/1.45 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere }
+    .screen:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }`,
 })
 export class AgentPanel {
   protected readonly agents = inject(CodeAgents);
@@ -95,10 +125,52 @@ export class AgentPanel {
     return list.find((a) => a.id === this.pick()) ?? list.find((a) => a.focused) ?? list[0] ?? null;
   });
 
+  protected readonly anyBound = computed(() => this.agents.agents().some((a) => a.bound));
+
+  /** The chosen agent's terminal, lately: its side of the conversation. */
+  protected readonly screen = signal('');
+  protected readonly screenError = signal('');
+  protected readonly screenLoading = signal(false);
+  private readonly screenEl = viewChild<ElementRef<HTMLPreElement>>('screenEl');
+  /** Whether the reader is at the end of the screen, where new text keeps them. */
+  private atEnd = true;
+
   constructor() {
     // Opening the panel is asking who is there now.
     void this.agents.read();
     effect(() => { if (!this.chosen()) this.pick.set(null); });
+    // A new agent chosen: read its screen afresh, from its end.
+    effect(() => {
+      const id = this.chosen()?.id;
+      untracked(() => { this.screen.set(''); this.screenError.set(''); this.atEnd = true; if (id) void this.readScreen(); });
+    });
+    // While it works, follow it; asked of a terminal manager, so only while the panel is open.
+    const timer = setInterval(() => {
+      if (this.chosen()?.state === 'working' && document.visibilityState === 'visible') void this.readScreen();
+    }, 4000);
+    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+  }
+
+  protected async readScreen(): Promise<void> {
+    const a = this.chosen();
+    if (!a || this.events.readOnly() || this.screenLoading()) return;
+    this.screenLoading.set(true);
+    try {
+      const text = (await this.agents.screen(a.id)).replace(/\s+$/, '');
+      if (this.chosen()?.id !== a.id) return;
+      this.screen.set(text);
+      this.screenError.set('');
+      if (this.atEnd) queueMicrotask(() => requestAnimationFrame(() => { const el = this.screenEl()?.nativeElement; if (el) el.scrollTop = el.scrollHeight; }));
+    } catch (e) {
+      this.screenError.set(e instanceof Error ? e.message : String(e));
+    } finally {
+      this.screenLoading.set(false);
+    }
+  }
+
+  protected scrolled(): void {
+    const el = this.screenEl()?.nativeElement;
+    if (el) this.atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
   }
 
   protected where(a: AgentView): string {
@@ -124,6 +196,8 @@ export class AgentPanel {
       const n = this.comments.waiting().length;
       this.result.set({ bad: false, text: waiting ? `Sent ${n} comment${n === 1 ? '' : 's'} to ${a.tool || 'the agent'}.` : `Sent to ${a.tool || 'the agent'}.` });
       this.text.set('');
+      this.atEnd = true;
+      setTimeout(() => void this.readScreen(), 1500);
     } catch (e) {
       this.result.set({ bad: true, text: e instanceof Error ? e.message : String(e) });
     } finally {

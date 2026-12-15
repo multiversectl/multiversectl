@@ -317,3 +317,32 @@ func TestAgentsAndPrompt(t *testing.T) {
 		t.Error("an empty prompt was sent")
 	}
 }
+
+// An agent names itself by the pane it runs in, and its screen is read as text.
+func TestSelfAndRead(t *testing.T) {
+	f := &fakeHerdr{results: map[string]any{
+		"agent.get":  map[string]any{"agent": map[string]any{"pane_id": "w1:p1", "agent": "claude", "agent_status": "working", "cwd": "/m/acme/universes/3", "name": "tax"}},
+		"agent.read": map[string]any{"type": "pane_read", "read": map[string]any{"pane_id": "w1:p1", "workspace_id": "w1", "tab_id": "w1:t1", "source": "recent", "format": "text", "text": "> hi\n● hello", "revision": 3, "truncated": false}},
+	}}
+	var out bytes.Buffer
+	p := Plugin{Socket: f.serve(t), Out: &out}
+	t.Setenv("HERDR_PANE_ID", "w1:p1")
+	if err := p.WriteSelf(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	var a Agent
+	if err := json.Unmarshal(out.Bytes(), &a); err != nil || a.ID != "w1:p1" || a.Tool != "claude" || a.Dir != "/m/acme/universes/3" || a.State != "working" {
+		t.Errorf("self: %s %v", out.String(), err)
+	}
+	text, err := p.Read(context.Background(), "w1:p1", 50)
+	if err != nil || text != "> hi\n● hello" {
+		t.Errorf("read: %q %v", text, err)
+	}
+	if c := f.calls("agent.read"); len(c) != 1 || c[0]["target"] != "w1:p1" || c[0]["lines"] != float64(50) || c[0]["source"] != "recent" {
+		t.Errorf("agent.read = %v", c)
+	}
+	t.Setenv("HERDR_PANE_ID", "")
+	if _, err := p.Self(context.Background()); err == nil {
+		t.Error("named an agent outside any pane")
+	}
+}
