@@ -46,8 +46,8 @@ type SelfUpdateResult struct {
 	Herdr        bool
 	HerdrSkipped bool
 	HerdrErr     error
-	From   string
-	To     string
+	From         string
+	To           string
 	// Pending is a newer version whose binaries are still being attached to its
 	// release: nothing was updated because there is nothing to download yet,
 	// which is not the same as being up to date.
