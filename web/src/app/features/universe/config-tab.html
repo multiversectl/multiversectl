@@ -76,11 +76,11 @@
     @if (!d.changed) {
       <mv-empty title="Nothing has changed">The manifest is the one this universe was started with.</mv-empty>
     } @else {
-      <pre class="code diff" tabindex="0" aria-label="Changes since the universe was started">@for (l of changes(); track $index) {<span class="ln" [class.add]="l.op === '+'" [class.del]="l.op === '-'"><i class="no">{{ l.oldNo ?? '' }}</i><i class="no">{{ l.newNo ?? '' }}</i><b class="op">{{ l.op }}</b>{{ l.text }}
+      <pre class="code diff" tabindex="0" aria-label="Changes since the universe was started">@for (l of changes(); track $index; let i = $index) {<span class="ln" [class.add]="l.op === '+'" [class.del]="l.op === '-'"><i class="no">{{ l.oldNo ?? '' }}</i><i class="no">{{ l.newNo ?? '' }}</i><b class="op">{{ l.op }}</b>@if (colouredChanges()[i]; as h) {<span [innerHTML]="h"></span>} @else {{{ l.text }}}
 </span>}</pre>
     }
   } @else {
-    <pre class="code" tabindex="0" [attr.aria-label]="view() === 'started' ? 'The manifest it was started with' : 'The manifest now'">@for (l of lines(); track $index) {<span class="ln"><i class="no">{{ $index + 1 }}</i>{{ l }}
+    <pre class="code" tabindex="0" [attr.aria-label]="view() === 'started' ? 'The manifest it was started with' : 'The manifest now'">@for (l of lines(); track $index; let i = $index) {<span class="ln"><i class="no">{{ i + 1 }}</i>@if (colouredLines()[i]; as h) {<span [innerHTML]="h"></span>} @else {{{ l }}}
 </span>}</pre>
   }
 } @else {

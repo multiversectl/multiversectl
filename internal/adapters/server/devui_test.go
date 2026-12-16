@@ -271,7 +271,80 @@ func demoFleet() *fake {
 	stamped := func(ago time.Duration, by, text string, n int) noteView {
 		return noteView{ID: fmt.Sprintf("n%d", n), At: now.Add(-ago).Format(time.RFC3339), By: by, Text: text}
 	}
+	manifest := `# The invoice stack: the api, its ui, and billing.
+apiVersion: multiverse/v1alpha1
+kind: Multiverse
+metadata:
+  name: acme
+spec:
+  expose: local
+  domain: example.test
+  branch: u{{universe}}
+
+  repos:
+    - name: api
+      url: git@example.test:acme/api.git
+    - name: ui
+      url: git@example.test:acme/ui.git
+    - name: billing
+      url: git@example.test:acme/billing.git
+
+  apps:
+    - name: api
+      repo: api
+      build: true
+      secrets: [.env]
+      hosts:
+        - name: api
+          service: web
+          port: 8000
+    - name: ui
+      repo: ui
+      hosts:
+        - name: ui
+          service: app
+          port: 4200
+`
+	started := `# The invoice stack: the api, its ui, and billing.
+apiVersion: multiverse/v1alpha1
+kind: Multiverse
+metadata:
+  name: acme
+spec:
+  expose: local
+  domain: example.test
+  branch: u{{universe}}
+
+  repos:
+    - name: api
+      url: git@example.test:acme/api.git
+    - name: ui
+      url: git@example.test:acme/ui.git
+    - name: billing
+      url: git@example.test:acme/billing.git
+
+  apps:
+    - name: api
+      repo: api
+      build: true
+      hosts:
+        - name: api
+          service: web
+          port: 8000
+    - name: ui
+      repo: ui
+      hosts:
+        - name: ui
+          service: app
+          port: 4000
+`
+	sum := func(s string) string { h := sha256.Sum256([]byte(s)); return hex.EncodeToString(h[:]) }
 	return &fake{
+		// The configuration tab reads a manifest edited since the universe
+		// was started, so it has changes to show.
+		config: configView{Path: "/home/me/acme/multiverse.yaml", Source: "git@example.test:acme/stack.git", SHA256: sum(manifest),
+			Bytes: len(manifest), YAML: manifest, Problems: []string{}, Changed: true, Snapshot: started,
+			StartedWith: &configRecordView{SHA256: sum(started), At: now.Add(-3 * time.Hour).Format(time.RFC3339), Version: "0.0.112"}},
 		// The invented fleet has notes too, or the Notes section is a permanent
 		// empty state in the one place the documentation looks. They read as
 		// notes should: what the next reader needs, not what the commits say.

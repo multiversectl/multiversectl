@@ -12,6 +12,7 @@ import { ErrorBox } from '../../shared/ui/error-box';
 import { Icon } from '../../shared/ui/icon';
 import { Skeleton } from '../../shared/ui/skeleton';
 import { Toasts } from '../../core/toast.service';
+import { highlightLine, highlightLines } from './highlight';
 import { DiffLine, diffLines } from './line-diff';
 import { UniverseStore } from './universe.store';
 
@@ -53,6 +54,16 @@ export class ConfigTab {
     const d = this.data();
     return d?.snapshot ? diffLines(d.snapshot, d.yaml) : [];
   });
+  /**
+   * Each line coloured as YAML, as HTML (escaped by the highlighter); '' leaves
+   * a line as text. The file is coloured as one, so a block scalar reads as the
+   * text it is; the changes, which are not one file, line by line.
+   */
+  protected readonly colouredLines = computed(() => {
+    const ls = this.lines();
+    return highlightLines(ls.join('\n'), 'yaml') ?? ls.map(() => '');
+  });
+  protected readonly colouredChanges = computed(() => this.changes().map((l) => highlightLine(l.text, 'yaml') ?? ''));
   protected readonly counts = computed(() => ({
     added: this.changes().filter((l) => l.op === '+').length,
     removed: this.changes().filter((l) => l.op === '-').length,
