@@ -93,6 +93,10 @@ type Backend interface {
 	// from its transcript, or its terminal's text.
 	AgentScreen(ctx context.Context, multiverse, universe, id string, limit int) (app.Screen, error)
 	Settings() settingsView
+	// AppOrder is the order chosen for a multiverse's apps and services;
+	// SetAppOrder keeps one, and an empty one forgets it.
+	AppOrder(multiverse string) (app.AppOrder, error)
+	SetAppOrder(multiverse string, o app.AppOrder) error
 	SetSettings(v settingsView) (settingsView, error)
 	Logs(ctx context.Context, multiverse, universe, appKey, service string, tail int, follow bool, w io.Writer) error
 	// FleetStats reads every running container of one multiverse, or of all.
@@ -646,6 +650,14 @@ func (s Services) SetSettings(v settingsView) (settingsView, error) {
 		return settingsView{}, err
 	}
 	return s.Settings(), nil
+}
+
+func (s Services) AppOrder(multiverse string) (app.AppOrder, error) {
+	return s.Machine.AppOrderOf(multiverse)
+}
+
+func (s Services) SetAppOrder(multiverse string, o app.AppOrder) error {
+	return s.Machine.SetAppOrder(multiverse, o)
 }
 
 // diffOf leaves out a change of nothing, so a page can ask whether there is one.

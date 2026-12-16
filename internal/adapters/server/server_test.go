@@ -46,6 +46,7 @@ type fake struct {
 	// hold, when set, makes Do wait on it, so an operation can be in progress.
 	hold     chan struct{}
 	config   configView
+	order    app.AppOrder
 	notes    []noteView
 	comments []commentView
 	agents   agentsView
@@ -183,6 +184,22 @@ func (f *fake) AgentScreen(_ context.Context, multiverse, universe, id string, l
 }
 
 func (f *fake) Settings() settingsView { return f.settings }
+
+func (f *fake) AppOrder(mv string) (app.AppOrder, error) {
+	if mv != "acme" {
+		return app.AppOrder{}, fmt.Errorf("no multiverse %q: %w", mv, domain.ErrNotFound)
+	}
+	return f.order, f.err
+}
+
+func (f *fake) SetAppOrder(mv string, o app.AppOrder) error {
+	f.ask("order:" + mv)
+	if f.err != nil {
+		return f.err
+	}
+	f.order = o
+	return nil
+}
 
 func (f *fake) SetSettings(v settingsView) (settingsView, error) {
 	f.ask("settings:" + v.AgentBridge)
@@ -1388,5 +1405,32 @@ func TestSettingsChooseTheBridge(t *testing.T) {
 	}
 	if rec := do(t, h, "GET", "/api/settings", "", nil); !strings.Contains(rec.Body.String(), `"multiversectl-herdr"`) {
 		t.Errorf("read: %s", rec.Body)
+	}
+}
+
+func TestAMultiversesOrderIsKeptAndReadBack(t *testing.T) {
+	f := &fake{}
+	_, h := serve(t, f, Options{})
+	rec := do(t, h, "GET", "/api/multiverse/order?multiverse=acme", "", nil)
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"apps":[]`) || !strings.Contains(rec.Body.String(), `"services":{}`) {
+		t.Fatalf("empty order: %d %s", rec.Code, rec.Body)
+	}
+	rec = do(t, h, "POST", "/api/multiverse/order?multiverse=acme", `{"apps":["ui","api"],"services":{"api":["db","web"]}}`, map[string]string{"X-Mvctl": "1"})
+	if rec.Code != 200 || len(f.order.Apps) != 2 || f.order.Services["api"][0] != "db" {
+		t.Fatalf("set: %d %s %+v", rec.Code, rec.Body, f.order)
+	}
+	rec = do(t, h, "GET", "/api/multiverse/order?multiverse=acme", "", nil)
+	if !strings.Contains(rec.Body.String(), `"apps":["ui","api"]`) {
+		t.Fatalf("read back: %s", rec.Body)
+	}
+	if rec = do(t, h, "GET", "/api/multiverse/order?multiverse=nope", "", nil); rec.Code != 404 {
+		t.Fatalf("unknown multiverse: %d", rec.Code)
+	}
+	if rec = do(t, h, "GET", "/api/multiverse/order", "", nil); rec.Code != 400 {
+		t.Fatalf("no multiverse: %d", rec.Code)
+	}
+	_, ro := serve(t, f, Options{ReadOnly: true})
+	if rec = do(t, ro, "POST", "/api/multiverse/order?multiverse=acme", `{"apps":["api"]}`, map[string]string{"X-Mvctl": "1"}); rec.Code == 200 {
+		t.Fatalf("read-only: %d", rec.Code)
 	}
 }

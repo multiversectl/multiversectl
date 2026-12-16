@@ -73,13 +73,16 @@ export class UniversePage {
 
   private readonly router = inject(Router);
   /**
-   * The code wants the width: a diff beside a file tree is cramped beside a
-   * summary column as well, and the summary is one click away in its card.
+   * The code and the overview want the width: a diff beside a file tree is
+   * cramped beside a summary column as well, and the overview already shows
+   * what the summary would (its addresses, pull requests and repositories),
+   * with its apps side by side where there is room. The summary is one click
+   * away in the side panel.
    */
   protected readonly wide = toSignal(this.router.events.pipe(
     filter((e) => e instanceof NavigationEnd),
     startWith(null),
-    map(() => /\/code(?:[?#]|$)/.test(this.router.url)),
+    map(() => /^\/universe\/[^/]+\/[^/?#]+(?:\/code)?(?:[?#]|$)/.test(this.router.url)),
   ), { initialValue: false });
 
   constructor() {

@@ -548,6 +548,17 @@ type MultiverseEntry struct {
 	// installed from a repository or file directly.
 	From   string `yaml:"from,omitempty"`
 	Source Origin `yaml:"source,omitempty"`
+
+	// Order is how the person put its apps, and the services of each, in the
+	// web view; every universe of the multiverse is shown in it.
+	Order *AppOrder `yaml:"order,omitempty"`
+}
+
+// AppOrder is an order chosen for a multiverse's apps and the services inside
+// each. What it does not name keeps its own place, after what it does.
+type AppOrder struct {
+	Apps     []string            `yaml:"apps,omitempty" json:"apps"`
+	Services map[string][]string `yaml:"services,omitempty" json:"services"`
 }
 
 // Config is where this machine keeps what it knows: the catalog it points at

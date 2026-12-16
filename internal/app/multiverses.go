@@ -112,6 +112,8 @@ func (s *Service) Multiverses() ([]MultiverseInfo, error) {
 // Forget removes a multiverse from this machine's list. Its files stay where
 // they are; only the tool stops knowing about it.
 func (s *Service) Forget(key string) error {
+	configMu.Lock()
+	defer configMu.Unlock()
 	cfg, err := s.Config.Load()
 	if err != nil {
 		return err

@@ -67,7 +67,7 @@ export class Reorder {
   private readonly injector = inject(Injector);
 
   private drag: {
-    item: HTMLElement; handle: HTMLElement; pointer: number; y0: number; y: number;
+    item: HTMLElement; handle: HTMLElement; pointer: number; x0: number; y0: number; x: number; y: number;
     scroller: Element; scroll0: number; from: number; to: number; frame: number; last: number;
   } | null = null;
   /** The item picked up from the keyboard, and the list's names as its moves have left them. */
@@ -105,7 +105,7 @@ export class Reorder {
     const scroller = scrollerOf(this.host);
     const from = list.indexOf(g.item);
     this.reorderStart.emit();
-    this.drag = { ...g, pointer: e.pointerId, y0: e.clientY, y: e.clientY, scroller, scroll0: scroller.scrollTop, from, to: from, frame: 0, last: performance.now() };
+    this.drag = { ...g, pointer: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, scroller, scroll0: scroller.scrollTop, from, to: from, frame: 0, last: performance.now() };
     for (const a of g.item.getAnimations()) a.finish();
     g.item.classList.add('lifted');
     document.documentElement.classList.add('reordering');
@@ -119,6 +119,7 @@ export class Reorder {
 
   private readonly onMove = (e: PointerEvent): void => {
     if (!this.drag || e.pointerId !== this.drag.pointer) return;
+    this.drag.x = e.clientX;
     this.drag.y = e.clientY;
     this.follow();
   };
@@ -132,23 +133,55 @@ export class Reorder {
     if (this.drag && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.finish(false); say('Move cancelled.'); }
   };
 
-  /** Puts the lifted item under the pointer and works out where it would land. */
+  /**
+   * Puts the lifted item under the pointer and works out where it would land.
+   * The list may be one column or a grid read row by row: the pointer picks
+   * a row, then a place in it — between the cards beside each other, or, in
+   * a single column, above or below the card's middle.
+   */
   private follow(): void {
     const d = this.drag!;
-    d.item.style.translate = `0 ${d.y - d.y0 + (d.scroller.scrollTop - d.scroll0)}px`;
     const others = this.items().filter((x) => x !== d.item);
+    const rects = others.map((x) => x.getBoundingClientRect());
     const box = this.host.getBoundingClientRect();
     const y = Math.min(Math.max(d.y, box.top), box.bottom);
-    let to = others.findIndex((x) => { const r = x.getBoundingClientRect(); return r.top + r.height / 2 > y; });
-    if (to < 0) to = others.length;
+    // Rows: the cards whose tops line up, in reading order.
+    const rows: number[][] = [];
+    rects.forEach((r, i) => {
+      const row = rows[rows.length - 1];
+      if (row && Math.abs(rects[row[0]].top - r.top) < 2) row.push(i); else rows.push([i]);
+    });
+    // A grid by its own columns, not by the cards left in place: with the
+    // lifted one out, two side by side leave one, which looks like a column.
+    const css = getComputedStyle(this.host);
+    const grid = css.display.endsWith('grid') && css.gridTemplateColumns.trim().split(/\s+/).length > 1;
+    d.item.style.translate = `${grid ? d.x - d.x0 : 0}px ${d.y - d.y0 + (d.scroller.scrollTop - d.scroll0)}px`;
+    const bottom = (row: number[]): number => Math.max(...row.map((i) => rects[i].bottom));
+    const row = rows.find((r, n) => y < (rows[n + 1] ? (bottom(r) + rects[rows[n + 1][0]].top) / 2 : Infinity)) ?? rows[rows.length - 1];
+    let to: number;
+    if (grid) {
+      const past = row.find((i) => d.x < rects[i].left + rects[i].width / 2);
+      to = past ?? row[row.length - 1] + 1;
+    } else {
+      to = y < rects[row[0]].top + rects[row[0]].height / 2 ? row[0] : row[0] + 1;
+    }
     d.to = to;
     if (to === d.from) { this.host.removeAttribute('data-drop'); return; }
-    const prev = others[to - 1]?.getBoundingClientRect();
-    const next = others[to]?.getBoundingClientRect();
-    const at = prev && next ? (prev.bottom + next.top) / 2 : next ? next.top - 2 : prev!.bottom + 2;
-    this.host.style.setProperty('--drop-x', `${box.left}px`);
-    this.host.style.setProperty('--drop-w', `${box.width}px`);
-    this.host.style.setProperty('--drop-y', `${at}px`);
+    let line: { x: number; y: number; w: number; h: number };
+    if (grid) {
+      // An upright line in the gap before the card it goes before, or after the row's last.
+      const next = row.includes(to) ? rects[to] : null;
+      const r = next ?? rects[to - 1];
+      line = { x: next ? r.left - 6 : r.right + 4, y: r.top, w: 3, h: r.height };
+    } else {
+      const prev = rects[to - 1], next = rects[to];
+      const at = prev && next ? (prev.bottom + next.top) / 2 : next ? next.top - 2 : prev.bottom + 2;
+      line = { x: box.left, y: at - 1.5, w: box.width, h: 3 };
+    }
+    this.host.style.setProperty('--drop-x', `${line.x}px`);
+    this.host.style.setProperty('--drop-y', `${line.y}px`);
+    this.host.style.setProperty('--drop-w', `${line.w}px`);
+    this.host.style.setProperty('--drop-h', `${line.h}px`);
     this.host.setAttribute('data-drop', '');
   }
 
@@ -207,12 +240,12 @@ export class Reorder {
       this.reorderStart.emit();
       g.handle.setAttribute('aria-pressed', 'true');
       g.item.classList.add('grabbed');
-      say(`${this.name(g.item)} picked up, position ${keys.indexOf(this.name(g.item)) + 1} of ${keys.length}. Up and down arrows move it, Space drops it, Escape cancels.`);
-    } else if (this.grabbed?.item === g.item && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+      say(`${this.name(g.item)} picked up, position ${keys.indexOf(this.name(g.item)) + 1} of ${keys.length}. The arrows move it, Space drops it, Escape cancels.`);
+    } else if (this.grabbed?.item === g.item && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
       e.preventDefault();
       // Where it is, by the directive's own count: a move just made may not be drawn yet.
       const keys = this.grabbed.keys, key = this.name(g.item);
-      const at = keys.indexOf(key), to = at + (e.key === 'ArrowUp' ? -1 : 1);
+      const at = keys.indexOf(key), to = at + (e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 1);
       if (to < 0 || to >= keys.length) return;
       const m = moveTo(keys, key, to);
       this.grabbed.keys = moved(keys, m);

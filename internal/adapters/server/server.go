@@ -140,6 +140,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/universe/agents/screen", s.agentScreen)
 	mux.HandleFunc("/api/universe/lsp", s.lsp)
 	mux.HandleFunc("/api/settings", s.settings)
+	mux.HandleFunc("/api/multiverse/order", s.appOrder)
 	mux.HandleFunc("/api/pair", s.pairNew)
 	mux.HandleFunc("/api/stats", s.fleetStats)
 	mux.HandleFunc("/api/pulse", s.pulseEndpoint)

@@ -1,5 +1,6 @@
 import { ago, changeSize, isHttpUrl, landedHint } from '../../core/util';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Api } from '../../core/api.service';
 import { Events } from '../../core/events.service';
 import { Toasts } from '../../core/toast.service';
 import { Badge } from '../../shared/ui/badge';
@@ -40,6 +41,11 @@ function rowsOf(a: AppView): ServiceRow[] {
 interface Order { apps: string[]; services: Record<string, string[]> }
 const NO_ORDER: Order = { apps: [], services: {} };
 
+/** The order last known for each multiverse, so a page opened again shows it at once rather than after asking. */
+const known = new Map<string, Order>();
+/** Saves go out one after another, so the last one made is the one kept. */
+let saving: Promise<unknown> = Promise.resolve();
+
 /** Sorts by a chosen order: what it names first, as named; the rest after, in the order they came. */
 function inOrder<T>(xs: T[], key: (x: T) => string, order: readonly string[] | undefined): T[] {
   if (!order?.length) return xs;
@@ -60,11 +66,12 @@ export class OverviewTab {
   protected readonly u = this.store.universe;
   protected readonly reasons = computed(() => { const u = this.u(); return u ? reasonsFor(u, { containers: false }) : []; });
   /**
-   * The order the person dragged the apps and services into, kept in this
-   * browser for each multiverse: its universes have the same apps.
+   * The order the person dragged the apps and services into. It is kept on
+   * the machine, for the multiverse: every universe of it has the same apps,
+   * so each is shown in it, in any browser.
    */
   protected readonly order = signal<Order>(NO_ORDER);
-  private readonly orderKey = computed(() => `overview-order:${this.store.multiverse()}`);
+  private readonly api = inject(Api);
   /**
    * The order while an item is held: it starts as what is on screen, so
    * nothing re-sorts under the person's hand, takes the moves as they come,
@@ -123,12 +130,46 @@ export class OverviewTab {
   }
   protected resetOrder(): void { this.setOrder(NO_ORDER); }
 
+  /** Counts the orders set here, so an answer to a read made before one of them is not taken over it. */
+  private edits = 0;
+
   private setOrder(o: Order): void {
+    this.edits++;
     this.order.set(o);
+    known.set(this.store.multiverse(), o);
+    void this.saveOrder(this.store.multiverse(), o).catch((err: Error) => this.toasts.show(`The order is not kept: ${err.message}`, 'bad'));
+  }
+
+  private saveOrder(multiverse: string, o: Order): Promise<unknown> {
+    const next = saving.catch(() => undefined).then(() => this.api.post(`multiverse/order?multiverse=${encodeURIComponent(multiverse)}`, o));
+    saving = next;
+    return next;
+  }
+
+  /** Reads the multiverse's order; one kept by this browser before the machine kept it moves there, once. */
+  private async loadOrder(multiverse: string): Promise<void> {
+    if (!multiverse) return;
+    const key = `overview-order:${multiverse}`;
+    const edits = this.edits;
+    const mine = (): boolean => this.edits === edits && this.store.multiverse() === multiverse;
     try {
-      if (o === NO_ORDER) localStorage.removeItem(this.orderKey());
-      else localStorage.setItem(this.orderKey(), JSON.stringify(o));
-    } catch { /* private mode: the order lasts while the page is open */ }
+      let o = soundOrder(await this.api.get<unknown>('multiverse/order', { multiverse }));
+      const old = soundOrder(readStored(key));
+      if (old !== NO_ORDER && o === NO_ORDER) {
+        // Kept by this browser before the machine kept it: it moves there, and
+        // is let go of here only once it is there. A read-only page shows it.
+        o = old;
+        if (!this.events.readOnly() && mine()) {
+          await this.saveOrder(multiverse, old);
+          forget(key);
+        }
+      } else if (old !== NO_ORDER) {
+        forget(key); // the machine has one already, and it is the one shown
+      }
+      if (!mine()) return; // the person ordered them meanwhile: theirs stands
+      known.set(multiverse, o);
+      if (!this.held()) this.order.set(o);
+    } catch { /* the page orders them itself */ }
   }
   /** The apps whose stopped services are listed too. */
   protected readonly expanded = signal<ReadonlySet<string>>(new Set());
@@ -155,7 +196,7 @@ export class OverviewTab {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.confirmTimer));
-    effect(() => this.order.set(readOrder(this.orderKey())));
+    effect(() => { const mv = this.store.multiverse(); untracked(() => { this.order.set(known.get(mv) ?? NO_ORDER); void this.loadOrder(mv); }); });
   }
 
   /** Adds what the box says, and empties it only once the note is in. */
@@ -201,14 +242,22 @@ export class OverviewTab {
   }
 }
 
-/** The order kept for a multiverse, or none when nothing (or nothing sound) is kept. */
-function readOrder(key: string): Order {
-  try {
-    const o = JSON.parse(localStorage.getItem(key) ?? 'null') as Partial<Order> | null;
-    const names = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
-    if (!o || typeof o !== 'object') return NO_ORDER;
-    const services: Record<string, string[]> = {};
-    for (const [k, v] of Object.entries(o.services ?? {})) if (names(v)) services[k] = v;
-    return { apps: names(o.apps) ? o.apps : [], services };
-  } catch { return NO_ORDER; }
+function forget(key: string): void {
+  try { localStorage.removeItem(key); } catch { /* private mode */ }
+}
+
+/** What this browser kept, before the machine kept the order. */
+function readStored(key: string): unknown {
+  try { return JSON.parse(localStorage.getItem(key) ?? 'null'); } catch { return null; }
+}
+
+/** An order as it was read, checked: NO_ORDER when it orders nothing (or is not an order). */
+function soundOrder(v: unknown): Order {
+  const o = v as Partial<Order> | null;
+  if (!o || typeof o !== 'object') return NO_ORDER;
+  const names = (x: unknown): x is string[] => Array.isArray(x) && x.every((n) => typeof n === 'string');
+  const services: Record<string, string[]> = {};
+  for (const [k, list] of Object.entries(o.services ?? {})) if (names(list) && list.length) services[k] = list;
+  const apps = names(o.apps) ? o.apps : [];
+  return apps.length || Object.keys(services).length ? { apps, services } : NO_ORDER;
 }

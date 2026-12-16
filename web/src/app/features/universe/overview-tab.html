@@ -9,10 +9,10 @@
   <section aria-labelledby="apps-h">
     <div class="section-head">
       <h2 id="apps-h">Apps</h2>
-      @if (apps().length > 1) { <span class="hint">Drag <mv-icon name="grip" /> to put them in your order</span> }
+      @if (apps().length > 1 && !events.readOnly()) { <span class="hint">Drag <mv-icon name="grip" /> to put them in your order, for every universe of this multiverse</span> }
       <span class="grow"></span>
-      @if (ordered()) {
-        <button type="button" class="btn ghost small" title="Back to the order the page chooses: most changes first, then what answers on an address" (click)="resetOrder()">Reset order</button>
+      @if (ordered() && !events.readOnly()) {
+        <button type="button" class="btn ghost small" title="Back to the order the page chooses: most changes first, then what answers on an address. For every universe of this multiverse." (click)="resetOrder()">Reset order</button>
       }
     </div>
     @if (!u.apps.length) {
@@ -22,19 +22,21 @@
         @for (x of apps(); track x.app.key) {
           <article class="app" [attr.aria-labelledby]="'app-' + x.app.key" [attr.data-reorder]="x.app.key">
             <header>
-              @if (apps().length > 1) {
+              @if (apps().length > 1 && !events.readOnly()) {
                 <button type="button" class="grip" data-reorder-handle [attr.aria-label]="'Move ' + x.app.key" aria-description="Space picks it up, the arrows move it" title="Drag to move; or press Space, then the arrows"><mv-icon name="grip" /></button>
               }
               <h3 [id]="'app-' + x.app.key">{{ x.app.key }}</h3>
-              <span class="chips">
+              <span class="grow"></span>
+              @if (!x.rows.length) { <span class="muted idle" title="Nothing runs on its own here: no services or addresses">no services</span> }
+              @if (x.app.onDemand && !x.app.running) { <mv-badge tone="mute">on demand</mv-badge> }
+              @if (x.app.expected) { <mv-badge [tone]="x.app.running === x.app.expected ? 'ok' : x.app.running ? 'warn' : 'mute'">{{ x.app.running }}/{{ x.app.expected }} up</mv-badge> }
+              <!-- Where its code stands, on a line of its own under the name: it is the long part. -->
+              <div class="chips">
                 @if (x.app.repo) { <mv-repo-chip [loc]="x.loc" [name]="x.app.repo" [gem]="store.gem(x.app.repo)" /> }
                 @if (x.branch) { <mv-repo-chip [loc]="x.loc" [name]="x.app.repo" [branch]="x.branch" /> }
                 @if (x.code) { <mv-pr-chip [review]="x.code.review" [error]="x.code.reviewError" [stat]="x.code.change" [base]="x.code.base" [landed]="!!x.code.landed" /> }
                 @if (x.code?.landed) { <mv-badge tone="info" [hint]="landedHint(x.code!)">landed</mv-badge> }
-              </span>
-              <span class="grow"></span>
-              @if (x.app.onDemand && !x.app.running) { <mv-badge tone="mute">on demand</mv-badge> }
-              @if (x.app.expected) { <mv-badge [tone]="x.app.running === x.app.expected ? 'ok' : x.app.running ? 'warn' : 'mute'">{{ x.app.running }}/{{ x.app.expected }} up</mv-badge> }
+              </div>
             </header>
             @if (x.rows.length) {
               @let open = expanded().has(x.app.key);
@@ -47,7 +49,7 @@
                       <tr [attr.data-reorder]="r.name">
                         <td [attr.title]="svcTitle(r)">
                           <div class="svc">
-                            @if (rows.length > 1) {
+                            @if (rows.length > 1 && !events.readOnly()) {
                               <button type="button" class="grip" data-reorder-handle [attr.aria-label]="'Move ' + r.name + ' in ' + x.app.key" aria-description="Space picks it up, the arrows move it" title="Drag to move; or press Space, then the arrows"><mv-icon name="grip" /></button>
                             }
                             <span class="dot" [class]="dot(r.state ?? '')"></span>
@@ -77,8 +79,6 @@
                   <span class="muted">stopped or without an address</span>
                 </button>
               }
-            } @else {
-              <p class="muted none">Nothing runs on its own here: no services or addresses.</p>
             }
           </article>
         }
