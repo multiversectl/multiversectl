@@ -148,7 +148,7 @@ func TestALockStillBusyAtTheLimitSaysSo(t *testing.T) {
 	t.Setenv(LockWaitEnv, "1m")
 	s := lockedService(&fakeLocks{busy: "universe-3"})
 	err := s.Stop(context.Background(), StopInput{Universe: "3"})
-	if err == nil || !strings.Contains(err.Error(), "after 1m0s") || !strings.Contains(err.Error(), LockWaitEnv) {
+	if err == nil || !strings.Contains(err.Error(), "and was still after") || !strings.Contains(err.Error(), LockWaitEnv) {
 		t.Errorf("want the wait and how to wait longer, got %v", err)
 	}
 }

@@ -101,8 +101,10 @@ func (s *Service) fetchClones(ctx context.Context, label string, keys []string, 
 }
 
 // fetchClonesAs is fetchClones; quiet is for a fetch nobody asked for, which
-// never asks a question and does not warn when the network is not there.
-func (s *Service) fetchClonesAs(ctx context.Context, label string, keys []string, done map[string]bool, quiet bool) {
+// never asks a question and says its failures only when asked to (-v). It
+// returns the failures by repository, for a caller that has to say what they
+// mean for what it does next.
+func (s *Service) fetchClonesAs(ctx context.Context, label string, keys []string, done map[string]bool, quiet bool) map[string]error {
 	var progress Progress = noProgress{}
 	if s.Progress != nil {
 		progress = s.Progress
@@ -122,17 +124,23 @@ func (s *Service) fetchClonesAs(ctx context.Context, label string, keys []string
 			return s.onClone(ctx, key, func() error { return fetch(ctx, dir) })
 		}})
 	}
+	failed := map[string]error{}
 	if len(jobs) == 0 {
-		return
+		return failed
 	}
 	errs := progress.Parallel(label, cloneLimit, jobs)
 	for i, j := range jobs {
-		if errs[i] != nil && quiet {
+		if errs[i] == nil {
+			continue
+		}
+		failed[j.Name] = errs[i]
+		if quiet {
 			s.say(1, "%s: fetch: %v", j.Name, errs[i])
-		} else if errs[i] != nil {
+		} else {
 			s.Out.Warn("%s: not fetched (%v); continuing with what was fetched before, which may be behind origin", j.Name, errs[i])
 		}
 	}
+	return failed
 }
 
 // Sync brings a universe's checkouts up to date with the branches they follow,
@@ -162,7 +170,12 @@ func (s *Service) syncLocked(ctx context.Context, st domain.UniverseState, opts 
 	if s.Manifest == nil {
 		return nil, domain.ErrNoManifest
 	}
-	s = s.forUniverseOrSelf(st.Name)
+	return s.forUniverseOrSelf(st.Name).syncIn(ctx, st, opts, fetched)
+}
+
+// syncIn is syncLocked with the service already scoped to the universe, or
+// deliberately not.
+func (s *Service) syncIn(ctx context.Context, st domain.UniverseState, opts SyncOptions, fetched map[string]bool) ([]SyncResult, error) {
 	u := s.UniverseOf(st)
 	var out []SyncResult
 	repos := make([]string, 0, len(st.Branches))
@@ -259,12 +272,13 @@ func (s *Service) UpdateClones(ctx context.Context) ([]CloneResult, error) {
 // fetch is quiet, and only what moved is said. It is what makes a repository's
 // own file in the shared clone follow the repository, for the universes that
 // read it from there, without anybody updating the clone by hand.
-func (s *Service) KeepClonesCurrent(ctx context.Context) map[string]bool {
+// It returns the clones it fetched, or tried to, and the fetches that failed.
+func (s *Service) KeepClonesCurrent(ctx context.Context) (map[string]bool, map[string]error) {
 	fetched := map[string]bool{}
 	if s.Manifest == nil {
-		return fetched
+		return fetched, nil
 	}
-	s.fetchClonesAs(ctx, "Fetching "+plural(len(s.repoKeys()), "repository"), s.repoKeys(), fetched, true)
+	failed := s.fetchClonesAs(ctx, "Fetching "+plural(len(s.repoKeys()), "repository"), s.repoKeys(), fetched, true)
 	for _, r := range s.forwardClones(ctx, s.repoKeys()) {
 		if r.Moved > 0 {
 			s.Out.Info("%s: the shared clone %s", r.Repo, r.Detail)
@@ -272,7 +286,7 @@ func (s *Service) KeepClonesCurrent(ctx context.Context) map[string]bool {
 			s.say(1, "%s: the shared clone: %s", r.Repo, r.Detail)
 		}
 	}
-	return fetched
+	return fetched, failed
 }
 
 // cloneTarget is the branch a clone follows: the repository's base when the

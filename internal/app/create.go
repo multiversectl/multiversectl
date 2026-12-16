@@ -582,7 +582,7 @@ func (s *Service) rollback(ctx context.Context, made []repoPlan, u domain.Univer
 		p := made[i]
 		// Discarding: these worktrees were made moments ago by this call, and
 		// anything in them was put there by what failed.
-		if err := s.onClone(ctx, p.key, func() error { return s.Git.RemoveWorktree(ctx, p.clone, p.dest, true) }); err != nil {
+		if err := s.rollbackOnClone(ctx, p.key, func() error { return s.Git.RemoveWorktree(ctx, p.clone, p.dest, true) }); err != nil {
 			left = append(left, fmt.Sprintf("%s: worktree %s (%v)", p.key, p.dest, err))
 			continue // the branch is still checked out in it, so it cannot go either
 		}

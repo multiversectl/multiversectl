@@ -2,8 +2,10 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/multiversectl/multiversectl/internal/domain"
@@ -46,15 +48,21 @@ const LockWaitEnv = "MULTIVERSECTL_LOCK_WAIT"
 
 const defaultLockTimeout = 2 * time.Minute
 
-// lockTimeout is how long, in all, a lock is waited for.
-func lockTimeout() time.Duration {
-	if v := os.Getenv(LockWaitEnv); v != "" {
-		if d, err := time.ParseDuration(v); err == nil && d >= 0 {
-			return d
-		}
+// lockTimeout is how long, in all, a lock is waited for, and what is wrong
+// with LockWaitEnv when it does not read as a duration.
+func lockTimeout() (time.Duration, string) {
+	v := os.Getenv(LockWaitEnv)
+	if v == "" {
+		return defaultLockTimeout, ""
 	}
-	return defaultLockTimeout
+	d, err := time.ParseDuration(v)
+	if err != nil || d < 0 {
+		return defaultLockTimeout, fmt.Sprintf("%s=%q is not a duration such as 30s or 10m; waiting the default %s", LockWaitEnv, v, defaultLockTimeout)
+	}
+	return d, ""
 }
+
+var badLockWait sync.Once
 
 // lockProject guards the set of universes: their names, numbers and branches.
 func (s *Service) lockProject(ctx context.Context) (Unlock, error) {
@@ -93,12 +101,17 @@ func (s *Service) lock(ctx context.Context, name, what string) (Unlock, error) {
 		return func() {}, nil
 	}
 	path := filepath.Join(s.Multiverse, ".multiverse", "locks", name+".lock")
+	began := time.Now()
 	unlock, err := s.Locks.Acquire(ctx, path, lockWait)
 	busy, ok := err.(*Busy)
 	if !ok {
 		return unlock, err
 	}
-	if rest := lockTimeout() - lockWait; rest > 0 {
+	timeout, bad := lockTimeout()
+	if bad != "" {
+		badLockWait.Do(func() { s.Out.Warn("%s", bad) })
+	}
+	if rest := timeout - lockWait; rest > 0 {
 		s.Out.Info("waiting for %s: %s (up to %s)", what, holderOr(busy.Holder), rest.Round(time.Second))
 		started := time.Now()
 		unlock, err = s.Locks.Acquire(ctx, path, rest)
@@ -112,7 +125,7 @@ func (s *Service) lock(ctx context.Context, name, what string) (Unlock, error) {
 			return nil, err
 		}
 	}
-	busy.What, busy.Waited = what, lockTimeout()
+	busy.What, busy.Waited = what, max(time.Since(began), time.Second)
 	return nil, busy
 }
 
@@ -145,6 +158,19 @@ func (s *Service) tryClone(ctx context.Context, key string, fn func()) {
 	}
 	defer unlock()
 	fn()
+}
+
+// rollbackOnClone runs fn holding the clone's lock if it is free within a
+// moment, and without it if not: taking back a half-made universe cannot wait
+// minutes behind a fetch, and a worktree's removal hardly touches what a fetch
+// does.
+func (s *Service) rollbackOnClone(ctx context.Context, key string, fn func() error) error {
+	if s.Locks != nil {
+		if unlock, err := s.Locks.Acquire(ctx, filepath.Join(s.Multiverse, ".multiverse", "locks", "clone-"+key+".lock"), lockWait); err == nil {
+			defer unlock()
+		}
+	}
+	return fn()
 }
 
 func holderOr(h string) string {

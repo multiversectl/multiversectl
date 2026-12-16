@@ -687,3 +687,28 @@ func TestAFetchWaitsForAnotherProcessOnTheCloneAndSaysSo(t *testing.T) {
 		t.Errorf("once free, it should fetch: %v", out.all)
 	}
 }
+
+// Removing a universe while another process has a shared clone leaves that
+// worktree for git to take later, instead of deleting it behind git's back.
+func TestRemovingWhileACloneIsBusyLeavesItsWorktreeForGit(t *testing.T) {
+	t.Setenv(app.LockWaitEnv, "1s")
+	b := newBench(t)
+	if _, err := b.create(app.CreateInput{Name: "4"}); err != nil {
+		t.Fatal(err)
+	}
+	svc := app.New(app.Deps{Git: gitcli.New(nil), Files: fsx.New(), Store: statestore.New(b.ws), Runtime: noRuntime{},
+		Out: b.out, Locks: lockfile.New()}, b.ws, b.svc.Manifest, "test")
+	held, err := lockfile.New().Acquire(context.Background(), filepath.Join(b.ws, ".multiverse", "locks", "clone-api.lock"), time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer held()
+	_ = svc.Remove(context.Background(), app.RemoveInput{Universe: "4", Force: true})
+	api := filepath.Join(b.ws, "universes", "4", "api")
+	if _, err := os.Stat(api); err != nil {
+		t.Errorf("the api worktree was deleted while git could not be asked: %v", err)
+	}
+	if out := sh(t, b.clone("api"), "worktree", "list"); !strings.Contains(out, api) {
+		t.Errorf("git should still know the worktree, to remove it later: %s", out)
+	}
+}

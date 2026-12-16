@@ -78,17 +78,27 @@ func (s *Service) sayStartSummary(up []string, failed []AppFailure) {
 // that loses nothing — no uncommitted changes, no commits of its own — so a
 // universe started today runs today's code. What it leaves behind is said with
 // why and what to do, since whoever works there is working on older code.
-func (s *Service) syncOnStart(ctx context.Context, st domain.UniverseState, fetched map[string]bool) (domain.UniverseState, error) {
-	results, err := s.syncLocked(ctx, st, SyncOptions{}, fetched)
+func (s *Service) syncOnStart(ctx context.Context, st domain.UniverseState, fetched map[string]bool, failed map[string]error) (domain.UniverseState, error) {
+	// Scoped quietly: a manifest of the branch's that does not load is said
+	// once, by the start that follows, not here as well.
+	scoped, err := s.forUniverse(st.Name)
+	if err != nil {
+		scoped = s
+	}
+	results, err := scoped.syncIn(ctx, st, SyncOptions{}, fetched)
 	if err != nil {
 		return st, err
 	}
 	for _, r := range results {
+		if err := failed[r.Repo]; err != nil {
+			// What it was compared with is what was fetched before.
+			s.Out.Warn("%s: not fetched (%v): it may be behind origin without this saying so", r.Repo, err)
+		}
 		switch {
 		case r.Moved > 0:
 			s.Out.OK("%s: brought up to date: %s, %s", r.Repo, plural(r.Moved, "commit"), r.Detail)
 		case r.Behind > 0:
-			s.Out.Warn("%s: starts on older code: %s (then `multiversectl universe sync %s`, or `up --no-sync` to say nothing)", r.Repo, r.Detail, st.Name)
+			s.Out.Warn("%s: starts on older code: %s", r.Repo, r.Detail)
 		default:
 			s.say(1, "%s: %s", r.Repo, r.Detail)
 		}
@@ -115,9 +125,9 @@ func (s *Service) Start(ctx context.Context, in StartInput) error {
 	}
 	// First, so a repository's file that a universe without a checkout of it
 	// reads from the clone is the current one.
-	fetched := s.KeepClonesCurrent(ctx)
+	fetched, notFetched := s.KeepClonesCurrent(ctx)
 	if !in.NoSync {
-		if st, err = s.syncOnStart(ctx, st, fetched); err != nil {
+		if st, err = s.syncOnStart(ctx, st, fetched, notFetched); err != nil {
 			return err
 		}
 	}

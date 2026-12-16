@@ -146,6 +146,13 @@ func (s *Service) Remove(ctx context.Context, in RemoveInput) error {
 		// Whatever was in them has been accounted for above, by refusing or by
 		// being forced, so this is where the work is actually discarded.
 		err := s.onClone(ctx, repoKey, func() error { return s.Git.RemoveWorktree(ctx, clone, dest, true) })
+		var busy *Busy
+		if errors.As(err, &busy) {
+			// git did not refuse it: it was never asked, so the directory stays
+			// for git to take when the clone is free.
+			stuck = append(stuck, Leftover{Repo: repoKey, Path: dest, Err: err})
+			continue
+		}
 		if err != nil && s.Files.Exists(dest) {
 			// git would not, or could not. It refuses a directory it has no
 			// record of, which is what a worktree whose registration was lost

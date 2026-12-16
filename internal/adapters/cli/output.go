@@ -7,6 +7,7 @@ import (
 	"os"
 	"regexp"
 	"strings"
+	"sync"
 	"unicode/utf8"
 
 	"github.com/multiversectl/multiversectl/internal/domain"
@@ -41,9 +42,22 @@ type Output struct {
 	// events turns every message and table into one JSON object per line, for
 	// --json on a command that has no document of its own.
 	events bool
+	// mu keeps lines whole when several jobs at once say something (a fetch
+	// waiting for a clone, say). A pointer, since an Output is copied.
+	mu *sync.Mutex
 }
 
-func NewOutput(w io.Writer, color bool) *Output { return &Output{w: w, color: color} }
+func NewOutput(w io.Writer, color bool) *Output {
+	return &Output{w: w, color: color, mu: &sync.Mutex{}}
+}
+
+func (o *Output) lock() func() {
+	if o.mu == nil {
+		return func() {}
+	}
+	o.mu.Lock()
+	return o.mu.Unlock
+}
 
 // ColorEnabled is false under NO_COLOR, --no-color, or when f is not a terminal.
 func ColorEnabled(f *os.File, noColorFlag bool) bool {
@@ -62,9 +76,10 @@ func (o *Output) paint(code, s string) string {
 }
 
 func (o *Output) line(code, glyph, format string, a ...any) {
+	defer o.lock()()
 	if o.events {
 		level := map[string]string{blue: "info", green: "ok", yellow: "warn", red: "error"}[code]
-		o.event(map[string]any{"level": level, "message": Markup(fmt.Sprintf(format, a...), false)})
+		o.writeEvent(map[string]any{"level": level, "message": Markup(fmt.Sprintf(format, a...), false)})
 		return
 	}
 	fmt.Fprintf(o.w, "%s %s\n", o.paint(code, glyph), Markup(fmt.Sprintf(format, a...), o.color))
@@ -239,6 +254,11 @@ func (o *Output) Place(l domain.Location) string {
 }
 
 func (o *Output) event(v map[string]any) {
+	defer o.lock()()
+	o.writeEvent(v)
+}
+
+func (o *Output) writeEvent(v map[string]any) {
 	b, _ := json.Marshal(v)
 	fmt.Fprintln(o.w, string(b))
 }
