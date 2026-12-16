@@ -146,6 +146,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
    than the column every other page keeps to. (An id, to outweigh the shell's
    own encapsulated rule for main.) */
 #main:has(mv-code-tab) { max-width: none; padding-bottom: .75rem; }
+#main:has(mv-overview-tab) { max-width: none; }
 
 
 
@@ -187,5 +188,5 @@ tr[data-reorder].lifted, tr[data-reorder].grabbed { background: var(--raise); }
 tr[data-reorder].lifted { scale: none; }
 [data-reorder].grabbed { outline: 2px solid var(--accent); outline-offset: -2px; }
 html.reordering, html.reordering * { cursor: grabbing !important; }
-[data-drop]::after { content: ""; position: fixed; z-index: 6; left: var(--drop-x); top: calc(var(--drop-y) - 1.5px); width: var(--drop-w); height: 3px; border-radius: 3px; background: var(--accent); pointer-events: none; }
+[data-drop]::after { content: ""; position: fixed; z-index: 6; left: var(--drop-x); top: var(--drop-y); width: var(--drop-w); height: var(--drop-h, 3px); border-radius: 3px; background: var(--accent); pointer-events: none; }
 @media (forced-colors: active) { [data-drop]::after { background: Highlight; } }

@@ -361,6 +361,10 @@ spec:
 					app("api", "u3", 3, 3, []urlView{url("api", "web", "https://api-3.example.test")},
 						svc("web", "running", "Up 3 hours"), svc("worker", "running", "Up 3 hours"), svc("db", "running", "Up 3 hours (healthy)")),
 					app("ui", "u3", 1, 1, []urlView{url("ui", "app", "https://ui-3.example.test")}, svc("app", "running", "Up 3 hours")),
+					app("jobs", "u3", 2, 2, []urlView{url("jobs", "dashboard", "https://jobs-3.example.test")},
+						svc("dashboard", "running", "Up 3 hours"), svc("runner", "running", "Up 3 hours")),
+					// billing is checked out for its code only: nothing of it runs.
+					app("billing", "u3", 0, 0, nil),
 				},
 				Checkouts: []checkoutView{{Repo: "api", Branch: "u3", Path: "/home/me/acme/universes/3/api", App: "api"},
 					{Repo: "ui", Branch: "u3", Path: "/home/me/acme/universes/3/ui", App: "ui"},

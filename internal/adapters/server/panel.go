@@ -420,6 +420,46 @@ func (s *Server) agentScreen(w http.ResponseWriter, r *http.Request) {
 }
 
 // settings reads (GET) or changes (POST) the machine's settings.
+// appOrder reads, or keeps, the order chosen for a multiverse's apps and the
+// services inside each: kept on this machine, so every universe of the
+// multiverse, in any browser, is shown in it.
+func (s *Server) appOrder(w http.ResponseWriter, r *http.Request) {
+	mv := r.URL.Query().Get("multiverse")
+	if mv == "" {
+		fail(w, http.StatusBadRequest, "multiverse is required")
+		return
+	}
+	if r.Method != http.MethodPost {
+		o, err := s.b.AppOrder(mv)
+		if err != nil {
+			failErr(w, err)
+			return
+		}
+		reply(w, orderView(o))
+		return
+	}
+	var o app.AppOrder
+	if !decodeBody(w, r, &o, 16<<10, "an order is required", "the order is too large") {
+		return
+	}
+	if err := s.b.SetAppOrder(mv, o); err != nil {
+		failErr(w, err)
+		return
+	}
+	reply(w, orderView(o))
+}
+
+// orderView answers lists, never null, so the page reads one shape.
+func orderView(o app.AppOrder) app.AppOrder {
+	if o.Apps == nil {
+		o.Apps = []string{}
+	}
+	if o.Services == nil {
+		o.Services = map[string][]string{}
+	}
+	return o
+}
+
 func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		reply(w, s.b.Settings())

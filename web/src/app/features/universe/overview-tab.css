@@ -10,19 +10,24 @@
 
 /* Each app is a card, as a file is on the code tab: a header bar with what
    it is and where its code stands, its services below. */
-.apps { display: flex; flex-direction: column; gap: 1rem; margin-bottom: 1.5rem }
+/* As many columns as fit cards of a readable width: one on a laptop beside
+   the side panel, two or three on a wide screen. */
+.apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 30rem), 1fr)); align-items: start; gap: .875rem; margin-bottom: 1.5rem }
 .app { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); scroll-margin: 1rem }
 .app > header { display: flex; align-items: center; gap: .5rem .625rem; flex-wrap: wrap; padding: .5rem .75rem; background: var(--sunk); border-bottom: 1px solid var(--line); border-radius: var(--r-lg) var(--r-lg) 0 0 }
 .app > header:last-child { border-bottom: 0; border-radius: var(--r-lg) }
 .app h3 { margin: 0; font-size: 1rem; font-weight: 650 }
-.chips { display: inline-flex; align-items: center; gap: .375rem; flex-wrap: wrap; min-width: 0; font-weight: 400 }
+.app .idle { font-size: .8rem }
+.chips { display: flex; align-items: center; gap: .375rem; flex-wrap: wrap; flex-basis: 100%; min-width: 0; font-weight: 400 }
+.chips:empty { display: none }
+.chips mv-pr-chip { min-width: 0; max-width: 100% }
 .app .table-wrap { border: 0; border-radius: 0; background: none }
 .app tbody tr:last-child td { border-bottom: 0 }
 .app tbody tr:hover { background: color-mix(in srgb, var(--sunk) 55%, transparent) }
 .app:has(> header:only-child) { overflow: hidden }
-.none { margin: 0; padding: .75rem .875rem; font-size: .9rem }
-th:first-child { width: 36% }
-.svc { display: flex; align-items: center; gap: .5rem .625rem; flex-wrap: wrap }
+/* The service column as wide as its names, the addresses the rest. */
+.app th:first-child { width: 1%; white-space: nowrap } .app td:first-child { white-space: nowrap; padding-right: 1.5rem }
+.svc { display: flex; align-items: center; gap: .5rem .625rem }
 .svc .grip { margin-left: -.375rem }
 td { vertical-align: middle }
 .name { font-family: var(--mono); font-size: .9rem } .state { font-size: .84rem }
@@ -35,7 +40,7 @@ td { vertical-align: middle }
 .more:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px }
 .more mv-icon { color: var(--muted); transition: rotate .12s } .more mv-icon.open { rotate: 90deg }
 .more .muted { font-weight: 400; font-size: .8rem }
-@media (max-width: 35em) { th:first-child { width: auto } }
+@media (max-width: 35em) { .app td:first-child { white-space: normal } .svc { flex-wrap: wrap } }
 
 /* The journal: one line per note, oldest first, so it reads as an account. */
 .journal .notes { display: flex; flex-direction: column; gap: .375rem; margin: 0 0 .75rem; padding: 0; list-style: none }
