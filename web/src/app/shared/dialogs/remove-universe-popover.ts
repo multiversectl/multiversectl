@@ -15,11 +15,11 @@ import { Icon } from '../ui/icon';
   imports: [ErrorBox, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <button type="button" class="btn danger" [disabled]="disabled()" [attr.title]="hint()" aria-haspopup="dialog" [attr.aria-expanded]="open()" (click)="toggle()">
+    <button #trigger type="button" class="btn danger" [disabled]="disabled()" [attr.title]="hint()" aria-haspopup="dialog" [attr.aria-expanded]="open()" (click)="toggle()">
       <mv-icon name="trash" /> Delete
     </button>
     @if (open()) {
-      <form class="pop" role="dialog" [attr.aria-label]="'Delete universe ' + universe()" (submit)="f.submit($event)">
+      <form #pop class="pop" popover="manual" role="dialog" [style.top.px]="at().top" [style.left.px]="at().left" [attr.aria-label]="'Delete universe ' + universe()" (submit)="f.submit($event)">
         <p>Deletes its worktrees (uncommitted work is lost), containers, volumes and state. The shared clones are not touched.</p>
         <label>
           <span>Type <b class="mono">{{ universe() }}</b> to confirm</span>
@@ -34,16 +34,19 @@ import { Icon } from '../ui/icon';
       </form>
     }`,
   styles: `
-    :host { position: relative; display: inline-block }
-    .pop { position: absolute; right: 0; top: calc(100% + .5rem); z-index: 20; width: min(21.25rem, calc(100vw - 2rem)); padding: .875rem; display: flex; flex-direction: column; gap: .625rem;
+    :host { display: inline-block }
+    /* In the top layer, so no panel that scrolls or clips (the side panel does both) cuts it off;
+       placed by the button, kept inside the window. */
+    .pop { position: fixed; inset: auto; margin: 0; width: min(21.25rem, calc(100vw - 2rem)); padding: .875rem; flex-direction: column; gap: .625rem; color: var(--text);
       background: var(--panel); border: 1px solid var(--bad); border-radius: var(--r-lg); box-shadow: 0 10px 30px rgb(0 0 0 / .28) }
+    .pop:popover-open { display: flex }
     p { margin: 0; font-size: .86rem; color: var(--muted) }
     label { display: flex; flex-direction: column; gap: .3125rem; font-size: .86rem }
     input { padding: .4375rem .625rem; color: var(--text); font: inherit; background: var(--bg, var(--panel)); border: 1px solid var(--line); border-radius: var(--r-md) }
     input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
     .row { display: flex; justify-content: flex-end; gap: .5rem }
     /* Where the actions wrap, the button may sit at the left edge, so a box anchored to its right edge would leave the screen; a sheet at the bottom does not depend on where the header ends. */
-    @media (max-width: 35em) { :host { position: static } .pop { position: fixed; left: 1rem; right: 1rem; bottom: 1rem; top: auto; width: auto } }`,
+    @media (max-width: 35em) { .pop { left: 1rem !important; right: 1rem; bottom: 1rem; top: auto !important; width: auto } }`,
 })
 export class RemoveUniversePopover {
   private readonly ops = inject(Ops);
@@ -57,16 +60,38 @@ export class RemoveUniversePopover {
   protected readonly f = new RemoveUniverseForm(this.ops, () => this.multiverse(), () => this.universe(), () => this.open.set(false));
 
   private readonly box = viewChild<ElementRef<HTMLInputElement>>('box');
+  private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
+  private readonly pop = viewChild<ElementRef<HTMLElement>>('pop');
+  /** Where the box goes: under the button, or above it where there is no room below; inside the window. */
+  protected readonly at = signal({ top: 0, left: 0 });
 
   constructor() {
-    // `autofocus` does nothing on an element added after the page loaded, so the caret is put there by hand.
-    effect(() => this.box()?.nativeElement.focus());
+    effect(() => {
+      const pop = this.pop()?.nativeElement;
+      if (!pop) return;
+      pop.showPopover();
+      this.place(pop);
+      // `autofocus` does nothing on an element added after the page loaded, so the caret is put there by hand.
+      this.box()?.nativeElement.focus();
+    });
+  }
+
+  private place(pop: HTMLElement): void {
+    const b = this.trigger().nativeElement.getBoundingClientRect();
+    const w = pop.offsetWidth, h = pop.offsetHeight, gap = 8, edge = 12;
+    const left = Math.min(Math.max(edge, b.left), innerWidth - w - edge);
+    const below = b.bottom + gap;
+    const top = below + h <= innerHeight - edge ? below : Math.max(edge, b.top - gap - h);
+    this.at.set({ top, left });
   }
 
   protected toggle(): void {
     this.open.update((o) => !o);
     this.f.reset();
   }
+
+  @HostListener('window:resize') onResize(): void { const p = this.pop()?.nativeElement; if (p) this.place(p); }
+  @HostListener('window:scroll') onScroll(): void { this.onResize(); }
 
   @HostListener('document:click', ['$event']) onDocClick(e: Event): void {
     if (this.open() && !this.host.nativeElement.contains(e.target as Node)) this.open.set(false);

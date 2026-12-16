@@ -146,7 +146,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
    than the column every other page keeps to. (An id, to outweigh the shell's
    own encapsulated rule for main.) */
 #main:has(mv-code-tab) { max-width: none; padding-bottom: .75rem; }
-#main:has(mv-overview-tab) { max-width: none; }
+#main:has(mv-universe-page) { max-width: none; }
 
 
 
@@ -183,9 +183,9 @@ html { scroll-padding-top: calc(var(--top, 0px) + .5rem); }
 [data-reorder-handle]:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 [data-reorder-handle][aria-pressed="true"] { opacity: 1; color: var(--accent-ink, var(--bg)); background: var(--accent); }
 [data-reorder].lifted { position: relative; z-index: 5; scale: 1.01; pointer-events: none; box-shadow: 0 .75rem 1.75rem rgb(0 0 0 / .28); }
-tr[data-reorder].lifted, tr[data-reorder].grabbed { background: var(--raise); }
+:is(tr, li)[data-reorder]:is(.lifted, .grabbed) { background: var(--raise); }
 /* A row inside a scrolling table does not grow: it would make the table scroll sideways. */
-tr[data-reorder].lifted { scale: none; }
+:is(tr, li)[data-reorder].lifted { scale: none; }
 [data-reorder].grabbed { outline: 2px solid var(--accent); outline-offset: -2px; }
 html.reordering, html.reordering * { cursor: grabbing !important; }
 [data-drop]::after { content: ""; position: fixed; z-index: 6; left: var(--drop-x); top: var(--drop-y); width: var(--drop-w); height: var(--drop-h, 3px); border-radius: 3px; background: var(--accent); pointer-events: none; }

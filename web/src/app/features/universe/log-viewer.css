@@ -5,7 +5,10 @@
 .bar select { width: auto; min-width: 10rem } .filter { flex: 0 1 16.25rem; min-width: 8.75rem }
 .state { display: inline-flex; align-items: center; gap: .4375rem; font-size: .84rem }
 .acts { display: inline-flex; gap: .125rem }
-.small { font-size: .82rem } .pick { margin: 0 }
+.small { font-size: .82rem }
+/* Before a service is picked, the room its log will take, with the hint in it:
+   the page does not jump when one is. */
+.pick { margin: 0; height: clamp(16rem, 100dvh - var(--top, 0px) - 9rem, 64rem); display: grid; place-items: center; padding: 1rem; text-align: center; background: var(--sunk); border: 1px dashed var(--line); border-radius: var(--r-md) }
 .viewport { position: relative }
 /* As tall as the screen leaves room for, below the toolbar: a log is read in bulk. dvh, so a phone's toolbar does not hide the last lines. */
 .out { height: clamp(16rem, 100dvh - var(--top, 0px) - 9rem, 64rem); overflow: auto; background: var(--sunk); border: 1px solid var(--line); border-radius: var(--r-md); padding: .5rem 0; font-size: calc(var(--code-size, .875rem) * .95); line-height: 1.5; overscroll-behavior: contain }

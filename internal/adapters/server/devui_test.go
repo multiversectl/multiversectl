@@ -243,6 +243,10 @@ func TestDevUI(t *testing.T) {
 	}
 	b := demo{fake: demoFleet()}
 	opts := Options{Addr: "127.0.0.1:7791", Version: "1.4.0", Token: "devtoken"}
+	// MVCTL_DEV_UI_ADDR serves it elsewhere, so two can run side by side.
+	if addr := os.Getenv("MVCTL_DEV_UI_ADDR"); addr != "" {
+		opts.Addr = addr
+	}
 	// MVCTL_DEV_UI_DIR serves a build of the web app from a folder (ng build's
 	// browser/ folder) instead of the one embedded: no rebuild of this test.
 	if dir := os.Getenv("MVCTL_DEV_UI_DIR"); dir != "" {

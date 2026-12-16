@@ -34,44 +34,41 @@
               <div class="chips">
                 @if (x.app.repo) { <mv-repo-chip [loc]="x.loc" [name]="x.app.repo" [gem]="store.gem(x.app.repo)" /> }
                 @if (x.branch) { <mv-repo-chip [loc]="x.loc" [name]="x.app.repo" [branch]="x.branch" /> }
-                @if (x.code) { <mv-pr-chip [review]="x.code.review" [error]="x.code.reviewError" [stat]="x.code.change" [base]="x.code.base" [landed]="!!x.code.landed" /> }
-                @if (x.code?.landed) { <mv-badge tone="info" [hint]="landedHint(x.code!)">landed</mv-badge> }
+                @if (x.code) {
+                  <!-- The change and whether it landed stay together; the chip is what gives way. -->
+                  <span class="review">
+                    <mv-pr-chip [review]="x.code.review" [error]="x.code.reviewError" [stat]="x.code.change" [base]="x.code.base" [landed]="!!x.code.landed" />
+                    @if (x.code.landed) { <mv-badge tone="info" [hint]="landedHint(x.code)">landed</mv-badge> }
+                  </span>
+                }
               </div>
             </header>
             @if (x.rows.length) {
               @let open = expanded().has(x.app.key);
               @let rows = open ? x.rows : x.shownRows;
-              <div class="table-wrap">
-                <table>
-                  <thead><tr><th scope="col">Service</th><th scope="col">Addresses</th></tr></thead>
-                  <tbody mvReorder (reorderStart)="hold()" (reordered)="moveService(x.app.key, $event)" (reorderEnd)="letGo($event)">
-                    @for (r of rows; track r.name) {
-                      <tr [attr.data-reorder]="r.name">
-                        <td [attr.title]="svcTitle(r)">
-                          <div class="svc">
-                            @if (rows.length > 1 && !events.readOnly()) {
-                              <button type="button" class="grip" data-reorder-handle [attr.aria-label]="'Move ' + r.name + ' in ' + x.app.key" aria-description="Space picks it up, the arrows move it" title="Drag to move; or press Space, then the arrows"><mv-icon name="grip" /></button>
-                            }
-                            <span class="dot" [class]="dot(r.state ?? '')"></span>
-                            <span class="name">{{ r.name }}</span>
-                            @if (r.state) { <span class="muted state">{{ r.state }}</span> }
-                            @if (r.published) { <mv-badge tone="warn" hint="Published on the host, so only one universe can hold it">{{ r.published }}</mv-badge> }
-                          </div>
-                        </td>
-                        <td>
-                          @if (r.urls.length) {
-                            <ul class="urls">
-                              @for (a of r.urls; track a.url) {
-                                <li>@if (webUrl(a.url)) { <a [href]="a.url" target="_blank" rel="noopener noreferrer"><span class="u">{{ a.url }}</span><mv-icon name="external" /></a> } @else { <span class="mono">{{ a.url }}</span> }</li>
-                              }
-                            </ul>
-                          } @else { <span class="faint">—</span> }
-                        </td>
-                      </tr>
+              <ul class="svcs" [attr.aria-label]="'Services of ' + x.app.key" mvReorder (reorderStart)="hold()" (reordered)="moveService(x.app.key, $event)" (reorderEnd)="letGo($event)">
+                @for (r of rows; track r.name) {
+                  <!-- A service on one line: what it is, then where it answers; the addresses go under it only where the card is too narrow for both. -->
+                  <li class="srow" [attr.data-reorder]="r.name">
+                    <div class="svc" [attr.title]="svcTitle(r)">
+                      @if (rows.length > 1 && !events.readOnly()) {
+                        <button type="button" class="grip" data-reorder-handle [attr.aria-label]="'Move ' + r.name + ' in ' + x.app.key" aria-description="Space picks it up, the arrows move it" title="Drag to move; or press Space, then the arrows"><mv-icon name="grip" /></button>
+                      }
+                      <span class="dot" [class]="dot(r.state ?? '')"></span>
+                      <span class="name">{{ r.name }}</span>
+                      @if (r.state) { <span class="muted state">{{ r.state }}</span> }
+                      @if (r.published) { <mv-badge class="pub" tone="warn" [hint]="'Published on the host as ' + r.published + ', so only one universe can hold it'">{{ r.published }}</mv-badge> }
+                    </div>
+                    @if (r.urls.length) {
+                      <ul class="urls">
+                        @for (a of r.urls; track a.url) {
+                          <li>@if (webUrl(a.url)) { <a [href]="a.url" target="_blank" rel="noopener noreferrer" [title]="a.url"><span class="u">{{ a.url }}</span><mv-icon name="external" /></a> } @else { <span class="mono u" [title]="a.url">{{ a.url }}</span> }</li>
+                        }
+                      </ul>
                     }
-                  </tbody>
-                </table>
-              </div>
+                  </li>
+                }
+              </ul>
               @if (x.hidden) {
                 <button type="button" class="more" [attr.aria-expanded]="open" (click)="toggleMore(x.app.key)">
                   <mv-icon name="chevron" [class.open]="open" />
