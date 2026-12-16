@@ -9,7 +9,7 @@ dt { color: var(--muted); font-size: .88rem } dd { margin: 0; overflow-wrap: any
 .checks li { display: flex; align-items: baseline; gap: .625rem; flex-wrap: wrap; padding: .4375rem 0; border-top: 1px solid var(--line-soft) }
 .checks li:first-child { border-top: 0 }
 .danger-zone { border-color: var(--bad) } .danger-zone p { margin-top: 0 }
-td:last-child mv-copy { max-width: 30ch }
+td:last-child mv-copy { max-width: min(60ch, 100%) }
 td.mono { overflow-wrap: anywhere }
 /* The repository names the row: a header for the screen reader, a cell to the eye. */
 tbody th { padding: .625rem .875rem; border-bottom: 1px solid var(--line-soft); color: var(--text); font-size: inherit; font-weight: 400; white-space: normal; vertical-align: top }

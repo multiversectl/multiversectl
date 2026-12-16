@@ -1,7 +1,9 @@
 :host { display: block }
-.layout { display: grid; grid-template-columns: 13.75rem minmax(0, 1fr); gap: 1.75rem; align-items: start }
+/* Every section has the width: the summary (links, pull requests,
+   repositories, activity) opens from the side panel rather than taking a
+   column beside what the section shows. */
+.layout { display: grid; grid-template-columns: 13.75rem minmax(0, 1fr); gap: 1.25rem; align-items: start }
 .layout.collapsed { grid-template-columns: 3.5rem minmax(0, 1fr) }
-.layout.wide { gap: 1.25rem }
 
 /* The side panel: which universe, its state and actions, then its sections. It
    stays in view, and scrolls itself if the window is short. */
@@ -52,14 +54,6 @@
 .collapsed .links a, .collapsed .peek { justify-content: center; padding-inline: 0 }
 
 .content { grid-column: 2; min-width: 0 } .content > :first-child { margin-top: 0 }
-.summary { display: none }
-/* With room for it the summary is a column of its own; the code keeps the width for itself. */
-@media (min-width: 97.5em) {
-  .layout:not(.wide) { grid-template-columns: 13.75rem minmax(0, 1fr) 18.75rem }
-  .layout.collapsed:not(.wide) { grid-template-columns: 3.5rem minmax(0, 1fr) 18.75rem }
-  .layout:not(.wide) .summary { display: block; grid-column: 3; grid-row: 1; position: sticky; top: calc(var(--top) + .5rem) }
-  .layout:not(.wide) .peek { display: none }
-}
 
 /* The section strip scrolls on a narrow screen: a fade, not a scrollbar, says there is more past an edge. */
 @property --fade-start { syntax: "<length>"; inherits: false; initial-value: 0px }

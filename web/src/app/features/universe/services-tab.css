@@ -1,6 +1,14 @@
-:host { display: block }
+:host { display: block; container-type: inline-size }
 /* The first heading of a section sits at the top of it: the page above already spaces it. */
-:host > section:first-child > h2:first-child { margin-top: 0 }
+.split > section:first-child > h2:first-child { margin-top: 0 }
+/* With room, the containers and the log side by side: the log stays in view,
+   the height of the window, while the list beside it scrolls with the page. */
+@container (min-width: 70rem) {
+  .split { display: grid; grid-template-columns: minmax(26rem, 2fr) minmax(0, 3fr); gap: 1.25rem; align-items: start }
+  .split > section + section { margin-top: 0 }
+  .logs { position: sticky; top: calc(var(--top, 0px) + .5rem) }
+  .logs > h2 { margin-top: 0 }
+}
 h2 .count { font-weight: 400; font-size: .88rem; margin-left: .5rem }
 .rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .5rem; container-type: inline-size }
 /* A container is a few lines, not a card of five: where the column is wide enough its

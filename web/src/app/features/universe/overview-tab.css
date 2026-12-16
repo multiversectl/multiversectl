@@ -20,27 +20,35 @@
 .app .idle { font-size: .8rem }
 .chips { display: flex; align-items: center; gap: .375rem; flex-wrap: wrap; flex-basis: 100%; min-width: 0; font-weight: 400 }
 .chips:empty { display: none }
-.chips mv-pr-chip { min-width: 0; max-width: 100% }
-.app .table-wrap { border: 0; border-radius: 0; background: none }
-.app tbody tr:last-child td { border-bottom: 0 }
-.app tbody tr:hover { background: color-mix(in srgb, var(--sunk) 55%, transparent) }
-.app:has(> header:only-child) { overflow: hidden }
-/* The service column as wide as its names, the addresses the rest. */
-.app th:first-child { width: 1%; white-space: nowrap } .app td:first-child { white-space: nowrap; padding-right: 1.5rem }
-.svc { display: flex; align-items: center; gap: .5rem .625rem }
+.review { display: inline-flex; align-items: center; gap: .375rem; min-width: 0; max-width: 100% }
+.review mv-pr-chip { flex: 0 1 auto; min-width: 0 } .review mv-badge { flex: none }
+/* The services: a line each, the addresses beside the name where there is room. */
+.svcs { list-style: none; margin: 0; padding: 0 }
+.srow { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1.25rem; padding: .5rem .875rem; border-top: 1px solid var(--line-soft); background: var(--panel) }
+.svcs > .srow:first-child { border-top: 0 }
+.svcs:last-child > .srow:last-child { border-radius: 0 0 var(--r-lg) var(--r-lg) }
+.srow:hover { background: color-mix(in srgb, var(--sunk) 55%, var(--panel)) }
+.svc { display: flex; align-items: center; gap: .5rem .625rem; flex: 0 1 auto; min-width: 0 }
 .svc .grip { margin-left: -.375rem }
-td { vertical-align: middle }
-.name { font-family: var(--mono); font-size: .9rem } .state { font-size: .84rem }
-.urls { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .25rem; font: .86rem/1.5 var(--mono); overflow-wrap: anywhere }
-.urls a { text-decoration: none }
+.name { min-width: 0; font-family: var(--mono); font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis } .state { font-size: .84rem; white-space: nowrap }
+.pub { min-width: 0; max-width: 16rem }
+.pub ::ng-deep .badge { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+/* Each address on one line, cut short with an ellipsis (the whole of it on hover);
+   at least 16rem of them beside the name, or they go under it. */
+.urls { list-style: none; margin: 0; padding: 0; flex: 1 1 16rem; min-width: 0; display: flex; flex-direction: column; gap: .125rem; font: .84rem/1.5 var(--mono) }
+.urls li { max-width: 100%; min-width: 0 }
+.urls a { display: inline-flex; align-items: center; max-width: 100%; min-width: 0; text-decoration: none }
+.urls .u { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .urls a .u { text-decoration: underline; text-underline-offset: 3px }
-.urls a mv-icon { margin-left: .4375rem }
+.urls a mv-icon { flex: none; margin-left: .375rem }
 .more { display: flex; align-items: center; gap: .375rem; width: 100%; padding: .4375rem .875rem; color: var(--text); font: 500 .84rem var(--sans); text-align: left; background: none; border: 0; border-top: 1px solid var(--line-soft); border-radius: 0 0 var(--r-lg) var(--r-lg); cursor: pointer }
 .more:hover { background: var(--sunk) }
 .more:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px }
 .more mv-icon { color: var(--muted); transition: rotate .12s } .more mv-icon.open { rotate: 90deg }
 .more .muted { font-weight: 400; font-size: .8rem }
-@media (max-width: 35em) { .app td:first-child { white-space: normal } .svc { flex-wrap: wrap } }
+@media (max-width: 35em) { .svc { flex-wrap: wrap } }
+/* A touch screen shows no hover text, so there the addresses wrap and are read whole. */
+@media (pointer: coarse) { .urls .u { white-space: normal; overflow-wrap: anywhere } }
 
 /* The journal: one line per note, oldest first, so it reads as an account. */
 .journal .notes { display: flex; flex-direction: column; gap: .375rem; margin: 0 0 .75rem; padding: 0; list-style: none }

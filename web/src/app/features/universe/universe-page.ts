@@ -1,7 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
-import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { filter, map, startWith } from 'rxjs';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Events } from '../../core/events.service';
 import { Ops } from '../../core/ops.service';
 import { ago, isHttpUrl } from '../../core/util';
@@ -70,20 +68,6 @@ export class UniversePage {
   }
 
   protected readonly base = computed(() => ['/universe', this.multiverse(), this.universe()]);
-
-  private readonly router = inject(Router);
-  /**
-   * The code and the overview want the width: a diff beside a file tree is
-   * cramped beside a summary column as well, and the overview already shows
-   * what the summary would (its addresses, pull requests and repositories),
-   * with its apps side by side where there is room. The summary is one click
-   * away in the side panel.
-   */
-  protected readonly wide = toSignal(this.router.events.pipe(
-    filter((e) => e instanceof NavigationEnd),
-    startWith(null),
-    map(() => /^\/universe\/[^/]+\/[^/?#]+(?:\/code)?(?:[?#]|$)/.test(this.router.url)),
-  ), { initialValue: false });
 
   constructor() {
     effect(() => {

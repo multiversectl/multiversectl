@@ -138,7 +138,7 @@ func (d demo) FleetStats(_ context.Context, _ string) (fleetStatsView, error) {
 		return fleetStatRow{Multiverse: "acme", Universe: u, App: app, Service: service,
 			statView: statView{Name: "acme-u" + u + "-" + app + "-" + service + "-1", CPU: cpu,
 				Mem: mem * (1 + 0.04*math.Sin(t/17+seed)), MemLimit: 8 << 30, Memory: mem / float64(uint64(8)<<30) * 100,
-				MemUsage: "x / 8GiB", NetIO: "12.4MB / 3.1MB", PIDs: 24}}
+				MemUsage: fmt.Sprintf("%.0fMiB / 8GiB", mem/(1<<20)), NetIO: "12.4MB / 3.1MB", PIDs: 24}}
 	}
 	return fleetStatsView{At: time.Now().UTC().Format(time.RFC3339), Rows: []fleetStatRow{
 		row("3", "api", "web", 24, 14, 512<<20, 0),
@@ -243,6 +243,10 @@ func TestDevUI(t *testing.T) {
 	}
 	b := demo{fake: demoFleet()}
 	opts := Options{Addr: "127.0.0.1:7791", Version: "1.4.0", Token: "devtoken"}
+	// MVCTL_DEV_UI_ADDR serves it elsewhere, so two can run side by side.
+	if addr := os.Getenv("MVCTL_DEV_UI_ADDR"); addr != "" {
+		opts.Addr = addr
+	}
 	// MVCTL_DEV_UI_DIR serves a build of the web app from a folder (ng build's
 	// browser/ folder) instead of the one embedded: no rebuild of this test.
 	if dir := os.Getenv("MVCTL_DEV_UI_DIR"); dir != "" {

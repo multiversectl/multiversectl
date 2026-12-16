@@ -1,3 +1,4 @@
+<div class="split">
 <section aria-labelledby="containers-h">
   <h2 id="containers-h">
     Containers
@@ -69,7 +70,8 @@
   }
 </section>
 
-<section aria-labelledby="logs-h">
+<section class="logs" aria-labelledby="logs-h">
   <h2 id="logs-h">Logs</h2>
   <mv-log-viewer [multiverse]="store.multiverse()" [universe]="store.name()" [choices]="choices()" [(selected)]="selected" />
 </section>
+</div>

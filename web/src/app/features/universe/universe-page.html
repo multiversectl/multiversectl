@@ -1,7 +1,7 @@
 @if (u(); as u) {
   <!-- The page frame stays out of the way: which universe this is, its state and
        what can be done to it live in the side panel, so every section starts at the top. -->
-  <div class="layout" [class.collapsed]="navCollapsed()" [class.wide]="wide()">
+  <div class="layout" [class.collapsed]="navCollapsed()">
     <aside class="side" aria-label="This universe">
       <div class="ident">
         <nav class="crumbs" aria-label="Where this is">
@@ -59,7 +59,7 @@
         <a #a3 [routerLink]="[...base(), 'code']" routerLinkActive="active" (isActiveChange)="reveal($event, a3)" ariaCurrentWhenActive="page" title="Code"><mv-icon name="branch" /> <span class="label">Code</span></a>
         <a #a4 [routerLink]="[...base(), 'config']" routerLinkActive="active" (isActiveChange)="reveal($event, a4)" ariaCurrentWhenActive="page" title="Configuration"><mv-icon name="doc" /> <span class="label">Configuration</span></a>
         <a #a5 [routerLink]="[...base(), 'settings']" routerLinkActive="active" (isActiveChange)="reveal($event, a5)" ariaCurrentWhenActive="page" title="Settings"><mv-icon name="system" /> <span class="label">Settings</span></a>
-        <!-- Where the summary has no column of its own, it opens as a panel from here. -->
+        <!-- The summary opens as a panel from here. -->
         <button type="button" class="peek" (click)="summaryOpen.set(true)" aria-haspopup="dialog" title="Links, pull requests, repositories and activity">
           <mv-icon name="panel" /> <span class="label">Summary</span>
           <span class="counts" aria-hidden="true">
@@ -72,7 +72,6 @@
     <div class="content">
       <router-outlet />
     </div>
-    <mv-universe-aside class="summary" />
   </div>
 
   @if (summaryOpen()) {
