@@ -12,12 +12,12 @@ import { ErrorBox } from '../../shared/ui/error-box';
 import { Icon } from '../../shared/ui/icon';
 import { Skeleton } from '../../shared/ui/skeleton';
 import { LogChoice, LogViewer } from './log-viewer';
+import { UniverseStore } from './universe.store';
 
 const VIEW_KEY = 'containers-view';
 function readView(): 'compact' | 'detailed' {
   try { return localStorage.getItem(VIEW_KEY) === 'detailed' ? 'detailed' : 'compact'; } catch { return 'compact'; }
 }
-import { UniverseStore } from './universe.store';
 
 const STATS_MS = 3000;
 const SPARK_POINTS = 40;
@@ -63,7 +63,7 @@ export class ServicesTab {
   protected readonly busy = computed(() => this.ops.busy(this.store.multiverse()));
   protected readonly choices = computed<LogChoice[]>(() => (this.rows() ?? []).map((r) => ({
     key: `${r.app}/${r.service}`, running: r.running, urls: this.urlsFor(r),
-    ports: (r.ports ?? '').split(',').map((p) => p.trim()).filter(Boolean),
+    ports: [...new Set((r.ports ?? '').split(',').map((p) => p.trim()).filter(Boolean))],
   })));
   /** A line per container (the default), or a card with what it uses; kept in this browser. */
   protected readonly view = signal<'compact' | 'detailed'>(readView());
@@ -101,20 +101,32 @@ export class ServicesTab {
 
 
   protected setView(v: 'compact' | 'detailed'): void {
+    if (v === this.view()) return;
     this.view.set(v);
+    if (v === 'detailed') {
+      // What was read before the list went compact is old: start afresh, now.
+      this.stats.set({}); this.history.set({});
+      void this.pollStats();
+    }
     try { localStorage.setItem(VIEW_KEY, v); } catch { /* private mode */ }
   }
 
   /** A click on a compact row, away from its buttons, opens its log. */
   protected rowClick(e: MouseEvent, key: string): void {
     if ((e.target as HTMLElement).closest('button, a, mv-copy')) return;
+    // The end of a drag that selected the name is not a click on the row.
+    if (getSelection()?.toString()) return;
     this.showLog(key);
   }
 
   protected showLog(key: string): void {
     this.selected.set(key);
+    // Beside the list (wide) the log is already in view: only scroll to it
+    // where it sits below the list.
+    const el = this.logPanel()?.nativeElement as HTMLElement | undefined;
+    if (!el || el.getBoundingClientRect().top < innerHeight * 0.5) return;
     const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
-    queueMicrotask(() => this.logPanel()?.nativeElement.scrollIntoView({ behavior, block: 'start' }));
+    queueMicrotask(() => el.scrollIntoView({ behavior, block: 'start' }));
   }
 
   protected restart(r: ContainerView): void {

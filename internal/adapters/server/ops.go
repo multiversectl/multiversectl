@@ -282,7 +282,7 @@ func (m *ops) start(ctx context.Context, r opRequest) (opView, *opError) {
 	}
 	if r.Action == "rm" {
 		if r.Confirm != r.Universe {
-			return opView{}, bad(http.StatusBadRequest, "type the universe's name to confirm removing it")
+			return opView{}, bad(http.StatusBadRequest, "removing a universe needs its name in confirm, as a yes to removing that very one")
 		}
 		// Asked here as well as in the use case, which refuses too: the page
 		// needs the list of repositories to put in front of the person before

@@ -25,6 +25,8 @@ h2 { display: flex; align-items: baseline; flex-wrap: wrap; gap: .25rem .5rem }
 .rows.compact .crow > .head { grid-column: 1; grid-row: 1 }
 .rows.compact .crow > .tools { grid-column: 2; grid-row: 1; flex-wrap: nowrap; gap: .25rem }
 .rows.compact .tools .logs-btn { display: none }
+.who.open { all: unset; font-weight: 600; cursor: pointer; border-radius: var(--r-sm, .25rem) }
+.who.open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
 .rows.compact .crow:hover { border-color: var(--accent-line, var(--accent)) }
 .rows.compact .who { overflow-wrap: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0 }
 .rows.compact .head { flex-wrap: nowrap }

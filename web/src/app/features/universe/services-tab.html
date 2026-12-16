@@ -24,7 +24,12 @@
         <li class="crow" [class.off]="!r.running" [class.picked]="selected() === key" (click)="view() === 'compact' && rowClick($event, key)">
           <div class="head">
             <span class="dot" [class.ok]="r.running" [class.warn]="!r.running"></span>
-            <strong class="who">{{ key }}</strong>
+            @if (view() === 'compact') {
+              <!-- The name opens the log: the row's own way in, for a keyboard too. -->
+              <button type="button" class="who open" [attr.aria-pressed]="selected() === key" [attr.aria-label]="'Show the log of ' + key" (click)="showLog(key)">{{ key }}</button>
+            } @else {
+              <strong class="who">{{ key }}</strong>
+            }
             <span class="muted status">{{ r.status }}</span>
           </div>
           <div class="tools">

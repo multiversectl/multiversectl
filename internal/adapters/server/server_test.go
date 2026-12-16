@@ -695,11 +695,11 @@ func TestAFailedActionSaysWhy(t *testing.T) {
 	}
 }
 
-func TestRemovingNeedsTheNameTypedAndRefusesUncommittedWork(t *testing.T) {
+func TestRemovingNeedsTheNameAndRefusesUncommittedWork(t *testing.T) {
 	f := &fake{dirty: []string{"api", "web"}}
 	_, h := serve(t, f, Options{})
 
-	if rec := post(t, h, `{"action":"rm","multiverse":"acme","universe":"3"}`); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "type the universe's name") {
+	if rec := post(t, h, `{"action":"rm","multiverse":"acme","universe":"3"}`); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "needs its name in confirm") {
 		t.Errorf("no confirmation: %d %s", rec.Code, rec.Body)
 	}
 	if rec := post(t, h, `{"action":"rm","multiverse":"acme","universe":"3","confirm":"4"}`); rec.Code != http.StatusBadRequest {
