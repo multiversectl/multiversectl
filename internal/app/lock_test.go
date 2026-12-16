@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -62,7 +63,8 @@ func TestRemovingTakesTheProjectThenTheUniverse(t *testing.T) {
 	if err := s.Remove(context.Background(), RemoveInput{Universe: "3"}); err != nil {
 		t.Fatalf("Remove: %v", err)
 	}
-	want := []string{"multiverse", "universe-3"}
+	// Then the shared clone, for the git that writes to it: always last.
+	want := []string{"multiverse", "universe-3", "clone-api", "clone-api"}
 	if len(locks.taken) != len(want) {
 		t.Fatalf("want %v, got %v", want, locks.taken)
 	}
@@ -103,5 +105,50 @@ func TestWithoutALockPortNothingLocks(t *testing.T) {
 		Out: discardOut{}}, "/ws", m, "test")
 	if err := s.Remove(context.Background(), RemoveInput{Universe: "3"}); err != nil {
 		t.Fatalf("want it to run unlocked, got %v", err)
+	}
+}
+
+// busyOnce is a lock somebody else has the first time it is asked for, and
+// that is free after.
+type busyOnce struct{ asked int }
+
+func (b *busyOnce) Acquire(context.Context, string, time.Duration) (Unlock, error) {
+	b.asked++
+	if b.asked == 1 {
+		return nil, &Busy{Holder: "pid 42: multiversectl universe new"}
+	}
+	return func() {}, nil
+}
+
+type heard struct{ lines []string }
+
+func (s *heard) Info(f string, a ...any)  { s.lines = append(s.lines, fmt.Sprintf(f, a...)) }
+func (s *heard) OK(f string, a ...any)    { s.Info(f, a...) }
+func (s *heard) Warn(f string, a ...any)  { s.Info(f, a...) }
+func (s *heard) Plain(f string, a ...any) { s.Info(f, a...) }
+func (*heard) Table([]string, [][]string) {}
+
+// Somebody else holding a lock is waited for, and whoever waits is told who.
+func TestALockThatIsBusyIsWaitedForAndSaid(t *testing.T) {
+	out := &heard{}
+	s := New(Deps{Locks: &busyOnce{}, Out: out}, "/ws", nil, "test")
+	unlock, err := s.lockClone(context.Background(), "api")
+	if err != nil {
+		t.Fatalf("want it waited for, got %v", err)
+	}
+	unlock()
+	if len(out.lines) != 1 || !strings.Contains(out.lines[0], "waiting for the shared clone of api") || !strings.Contains(out.lines[0], "pid 42") {
+		t.Errorf("want who is waited for heard, got %q", out.lines)
+	}
+}
+
+// Past the limit it gives up, saying who had it, for how long it waited and
+// how to wait longer.
+func TestALockStillBusyAtTheLimitSaysSo(t *testing.T) {
+	t.Setenv(LockWaitEnv, "1m")
+	s := lockedService(&fakeLocks{busy: "universe-3"})
+	err := s.Stop(context.Background(), StopInput{Universe: "3"})
+	if err == nil || !strings.Contains(err.Error(), "and was still after") || !strings.Contains(err.Error(), LockWaitEnv) {
+		t.Errorf("want the wait and how to wait longer, got %v", err)
 	}
 }

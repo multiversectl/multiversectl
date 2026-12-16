@@ -145,7 +145,14 @@ func (s *Service) Remove(ctx context.Context, in RemoveInput) error {
 		clone := s.Manifest.CloneDir(s.Multiverse, repoKey)
 		// Whatever was in them has been accounted for above, by refusing or by
 		// being forced, so this is where the work is actually discarded.
-		err := s.Git.RemoveWorktree(ctx, clone, dest, true)
+		err := s.onClone(ctx, repoKey, func() error { return s.Git.RemoveWorktree(ctx, clone, dest, true) })
+		var busy *Busy
+		if errors.As(err, &busy) {
+			// git did not refuse it: it was never asked, so the directory stays
+			// for git to take when the clone is free.
+			stuck = append(stuck, Leftover{Repo: repoKey, Path: dest, Err: err})
+			continue
+		}
 		if err != nil && s.Files.Exists(dest) {
 			// git would not, or could not. It refuses a directory it has no
 			// record of, which is what a worktree whose registration was lost
@@ -162,7 +169,7 @@ func (s *Service) Remove(ctx context.Context, in RemoveInput) error {
 			continue
 		}
 		// However it went, git may still have it written down.
-		if err := s.Git.PruneWorktrees(ctx, clone); err != nil {
+		if err := s.onClone(ctx, repoKey, func() error { return s.Git.PruneWorktrees(ctx, clone) }); err != nil {
 			s.Out.Warn("%s: %v", repoKey, err)
 		}
 		s.Out.OK("%s: worktree removed", repoKey)

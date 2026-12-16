@@ -9,9 +9,11 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/multiversectl/multiversectl/internal/adapters/fsx"
 	"github.com/multiversectl/multiversectl/internal/adapters/gitcli"
+	"github.com/multiversectl/multiversectl/internal/adapters/lockfile"
 	"github.com/multiversectl/multiversectl/internal/adapters/statestore"
 	"github.com/multiversectl/multiversectl/internal/app"
 	"github.com/multiversectl/multiversectl/internal/domain"
@@ -603,5 +605,110 @@ func TestACheckoutSaysNothingOfABaseItDoesNotUse(t *testing.T) {
 	}
 	if b.out.said("the base main") {
 		t.Errorf("a base it did not use was spoken of: %v", b.out.all)
+	}
+}
+
+// `up` moves a universe's checkouts forward to origin where that loses nothing,
+// and says what it left behind and why. (The bench has no containers to start:
+// what is looked at here happens before them.)
+func TestStartingAUniverseBringsItsCodeUpToDate(t *testing.T) {
+	b := newBench(t)
+	if _, err := b.create(app.CreateInput{Name: "4"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"api", "web"} {
+		b.pushFromElsewhere(key, "main", "merged")
+	}
+	// web has work in progress: it is not touched.
+	web := filepath.Join(b.ws, "universes", "4", "web")
+	if err := os.WriteFile(filepath.Join(web, "a"), []byte("editing"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	webWas := sh(t, web, "rev-parse", "HEAD")
+
+	// An app that does not exist stops it right after the checkouts are seen to.
+	_ = b.svc.Start(context.Background(), app.StartInput{Universe: "4", Apps: []string{"none"}})
+
+	api := filepath.Join(b.ws, "universes", "4", "api")
+	if head, want := sh(t, api, "rev-parse", "HEAD"), sh(t, b.clone("api"), "rev-parse", "origin/main"); head != want {
+		t.Errorf("api is at %s, want origin's main %s", head, want)
+	}
+	if !b.out.said("api: brought up to date") {
+		t.Errorf("moving api forward should be said: %v", b.out.all)
+	}
+	if sh(t, web, "rev-parse", "HEAD") != webWas {
+		t.Error("web had uncommitted changes and was moved")
+	}
+	if !b.out.said("web: starts on older code") || !b.out.said("uncommitted changes") {
+		t.Errorf("what was left behind, and why, should be said: %v", b.out.all)
+	}
+
+	// --no-sync starts on the code there is.
+	b.pushFromElsewhere("api", "main", "more")
+	was := sh(t, api, "rev-parse", "HEAD")
+	_ = b.svc.Start(context.Background(), app.StartInput{Universe: "4", Apps: []string{"none"}, NoSync: true})
+	if sh(t, api, "rev-parse", "HEAD") != was {
+		t.Error("--no-sync moved the checkout")
+	}
+}
+
+// A shared clone another process is working on is waited for, and named; past
+// the limit the fetch is left out and that is said, not failed. Once it is
+// free, the fetch happens.
+func TestAFetchWaitsForAnotherProcessOnTheCloneAndSaysSo(t *testing.T) {
+	t.Setenv(app.LockWaitEnv, "3s")
+	b := newBench(t)
+	b.pushFromElsewhere("api", "main", "merged")
+	out := &lines{}
+	svc := app.New(app.Deps{Git: gitcli.New(nil), Files: fsx.New(), Store: statestore.New(b.ws), Runtime: noRuntime{},
+		Out: out, Locks: lockfile.New()}, b.ws, b.svc.Manifest, "test")
+
+	held, err := lockfile.New().Acquire(context.Background(), filepath.Join(b.ws, ".multiverse", "locks", "clone-api.lock"), time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := sh(t, b.clone("api"), "rev-parse", "origin/main")
+	started := time.Now()
+	svc.UpdateClones(context.Background()) //nolint:errcheck
+	if waited := time.Since(started); waited < 2*time.Second {
+		t.Errorf("gave up after %s, want it to wait", waited)
+	}
+	if !out.said("waiting for the shared clone of api") || !out.said("api: not fetched") || !out.said("pid ") {
+		t.Errorf("waiting, who for, and what was left out should be said: %v", out.all)
+	}
+	if sh(t, b.clone("api"), "rev-parse", "origin/main") != before {
+		t.Error("fetched while another process had the clone")
+	}
+
+	held()
+	out.all = nil
+	svc.UpdateClones(context.Background()) //nolint:errcheck
+	if sh(t, b.clone("api"), "rev-parse", "origin/main") == before || out.said("not fetched") {
+		t.Errorf("once free, it should fetch: %v", out.all)
+	}
+}
+
+// Removing a universe while another process has a shared clone leaves that
+// worktree for git to take later, instead of deleting it behind git's back.
+func TestRemovingWhileACloneIsBusyLeavesItsWorktreeForGit(t *testing.T) {
+	t.Setenv(app.LockWaitEnv, "1s")
+	b := newBench(t)
+	if _, err := b.create(app.CreateInput{Name: "4"}); err != nil {
+		t.Fatal(err)
+	}
+	svc := app.New(app.Deps{Git: gitcli.New(nil), Files: fsx.New(), Store: statestore.New(b.ws), Runtime: noRuntime{},
+		Out: b.out, Locks: lockfile.New()}, b.ws, b.svc.Manifest, "test")
+	held, err := lockfile.New().Acquire(context.Background(), filepath.Join(b.ws, ".multiverse", "locks", "clone-api.lock"), time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer held()
+	_ = svc.Remove(context.Background(), app.RemoveInput{Universe: "4", Force: true})
+	api := filepath.Join(b.ws, "universes", "4", "api")
+	if _, err := os.Stat(api); err != nil {
+		t.Errorf("the api worktree was deleted while git could not be asked: %v", err)
+	}
+	if out := sh(t, b.clone("api"), "worktree", "list"); !strings.Contains(out, api) {
+		t.Errorf("git should still know the worktree, to remove it later: %s", out)
 	}
 }

@@ -90,13 +90,13 @@ func (s *Service) repoKeys() []string {
 
 // refresh brings a clone up to date with origin, once, so a branch someone
 // pushed an hour ago counts as existing and the base is not stale.
-func (s *Service) refresh(ctx context.Context, clone string, done map[string]bool) {
+func (s *Service) refresh(ctx context.Context, key, clone string, done map[string]bool) {
 	if done[clone] {
 		return
 	}
 	done[clone] = true
-	if err := s.Git.Fetch(ctx, clone); err != nil {
-		s.Out.Warn("fetch %s: %v (continuing with what is already here)", clone, err)
+	if err := s.onClone(ctx, key, func() error { return s.Git.Fetch(ctx, clone) }); err != nil {
+		s.Out.Warn("%s: not fetched (%v); continuing with what was fetched before, which may be behind origin", key, err)
 	}
 }
 
@@ -129,7 +129,7 @@ func (s *Service) NextFree(ctx context.Context) (int, []string, error) {
 	var clones []struct{ key, dir string }
 	for _, key := range s.repoKeys() {
 		if dir := s.Manifest.CloneDir(s.Multiverse, key); s.Files.Exists(dir) {
-			s.refresh(ctx, dir, fetched)
+			s.refresh(ctx, key, dir, fetched)
 			clones = append(clones, struct{ key, dir string }{key, dir})
 		}
 	}
@@ -217,7 +217,7 @@ func (s *Service) plan(ctx context.Context, u domain.Universe, in CreateInput) (
 			plans = append(plans, p)
 			continue
 		}
-		s.refresh(ctx, clone, fetched)
+		s.refresh(ctx, key, clone, fetched)
 
 		base := firstNonEmpty(in.Bases[key], in.Base)
 		if base == "" {
@@ -582,7 +582,7 @@ func (s *Service) rollback(ctx context.Context, made []repoPlan, u domain.Univer
 		p := made[i]
 		// Discarding: these worktrees were made moments ago by this call, and
 		// anything in them was put there by what failed.
-		if err := s.Git.RemoveWorktree(ctx, p.clone, p.dest, true); err != nil {
+		if err := s.rollbackOnClone(ctx, p.key, func() error { return s.Git.RemoveWorktree(ctx, p.clone, p.dest, true) }); err != nil {
 			left = append(left, fmt.Sprintf("%s: worktree %s (%v)", p.key, p.dest, err))
 			continue // the branch is still checked out in it, so it cannot go either
 		}
@@ -619,6 +619,10 @@ func firstNonEmpty(values ...string) string {
 // last was and is routinely behind, which would start the universe on stale code
 // without saying so.
 func (s *Service) addWorktree(ctx context.Context, p repoPlan) error {
+	return s.onClone(ctx, p.key, func() error { return s.addWorktreeLocked(ctx, p) })
+}
+
+func (s *Service) addWorktreeLocked(ctx context.Context, p repoPlan) error {
 	switch p.how {
 	case detached:
 		ref := baseRef(p.base, p.baseKind)
