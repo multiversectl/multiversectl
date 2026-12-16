@@ -5,10 +5,9 @@ import { ErrorBox } from '../ui/error-box';
 import { Modal } from '../ui/modal';
 
 /**
- * Removing a universe deletes its worktrees, containers and volumes, so the
- * universe's own name has to be typed. Uncommitted work is never discarded by
- * accident: the server refuses and says where it is, and only a second,
- * deliberate press removes it.
+ * Removing a universe deletes its worktrees, containers and volumes, so it is
+ * asked once more. Uncommitted work is never discarded by accident: the server
+ * refuses and says where it is, and only a second, deliberate press removes it.
  */
 @Component({
   selector: 'mv-remove-universe-dialog',
@@ -18,15 +17,10 @@ import { Modal } from '../ui/modal';
     <mv-modal #modal [title]="'Remove universe ' + universe() + '?'" (closed)="closed.emit()">
       <form (submit)="f.submit($event)">
         <p>This deletes the universe's worktrees, so uncommitted work in them is lost, its containers and its volumes, which hold its data, and its state. The shared clones and their branches are not touched.</p>
-        <label class="field">
-          <span>Type <b class="mono">{{ universe() }}</b> to confirm</span>
-          <input type="text" name="confirm" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus
-                 [placeholder]="universe()" [value]="f.typed()" (input)="f.typed.set($any($event.target).value)" />
-        </label>
         @if (f.error()) { <mv-error [message]="f.error()!" /> }
         <div class="modal-actions">
           <button type="button" class="btn ghost" (click)="modal.close()">Cancel</button>
-          <button type="submit" class="btn danger solid" [disabled]="!f.ready() || f.busy()" [attr.aria-busy]="f.busy()">{{ f.force() ? 'Remove anyway' : 'Remove universe' }}</button>
+          <button type="submit" class="btn danger solid" [disabled]="f.busy()" [attr.aria-busy]="f.busy()">{{ f.force() ? 'Remove anyway' : 'Yes, remove it' }}</button>
         </div>
       </form>
     </mv-modal>`,

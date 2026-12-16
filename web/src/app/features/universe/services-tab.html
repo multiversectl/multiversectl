@@ -3,6 +3,10 @@
   <h2 id="containers-h">
     Containers
     @if (rows(); as list) { <span class="muted count">{{ running() }} of {{ list.length }} running</span> }
+    <span class="seg" role="group" aria-label="How the containers are shown">
+      <button type="button" class="btn small ghost" [attr.aria-pressed]="view() === 'compact'" (click)="setView('compact')">Compact</button>
+      <button type="button" class="btn small ghost" [attr.aria-pressed]="view() === 'detailed'" (click)="setView('detailed')">Detailed</button>
+    </span>
   </h2>
   @if (error(); as e) { <mv-error [message]="e" /> }
   @if (rows() === null) {
@@ -14,17 +18,22 @@
       }
     </mv-empty>
   } @else {
-    <ul class="rows">
+    <ul class="rows" [class.compact]="view() === 'compact'">
       @for (r of rows(); track r.name) {
         @let key = r.app + '/' + r.service;
-        <li class="crow" [class.off]="!r.running" [class.picked]="selected() === key">
+        <li class="crow" [class.off]="!r.running" [class.picked]="selected() === key" (click)="view() === 'compact' && rowClick($event, key)">
           <div class="head">
             <span class="dot" [class.ok]="r.running" [class.warn]="!r.running"></span>
-            <strong class="who">{{ key }}</strong>
+            @if (view() === 'compact') {
+              <!-- The name opens the log: the row's own way in, for a keyboard too. -->
+              <button type="button" class="who open" [attr.aria-pressed]="selected() === key" [attr.aria-label]="'Show the log of ' + key" (click)="showLog(key)">{{ key }}</button>
+            } @else {
+              <strong class="who">{{ key }}</strong>
+            }
             <span class="muted status">{{ r.status }}</span>
           </div>
           <div class="tools">
-            <button type="button" class="btn small" [attr.aria-pressed]="selected() === key" (click)="showLog(key)"><mv-icon name="terminal" /> Logs</button>
+            <button type="button" class="btn small logs-btn" [attr.aria-pressed]="selected() === key" (click)="showLog(key)"><mv-icon name="terminal" /> Logs</button>
             @if (r.running && !readOnly()) {
               <button type="button" class="btn small" [class.danger]="confirming() === key" [disabled]="busy()"
                       title="Restart the container in place; it does not pick up a changed image" (click)="restart(r)">
@@ -34,7 +43,7 @@
             <mv-copy [text]="shell(r)" label="Shell" />
             <mv-copy [text]="r.name" label="Name" />
           </div>
-          @if (r.running) {
+          @if (view() === 'detailed' && r.running) {
             @if (stats()[r.name]; as st) {
               <div class="meters">
                 <span class="meter" [attr.title]="'CPU ' + st.cpu.toFixed(1) + '%'">
@@ -56,7 +65,7 @@
               <div class="meters muted small">Reading…</div>
             }
           }
-          @if (urlsFor(r).length || r.ports) {
+          @if (view() === 'detailed' && (urlsFor(r).length || r.ports)) {
             <div class="where">
               @for (url of urlsFor(r); track url) {
                 <a [href]="url" target="_blank" rel="noopener noreferrer">{{ url }} <mv-icon name="external" /></a>

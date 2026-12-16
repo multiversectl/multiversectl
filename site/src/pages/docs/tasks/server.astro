@@ -31,7 +31,7 @@ import Terminal from '../../../components/Terminal.astro';
 
 <section id="hw-panel">
   <h2 id="hw-panel"><a href="#hw-panel">Open one up</a></h2>
-  <p>A universe opens on its own page. <em>Containers and logs</em> lists every container, what it is using, and the address that reaches it, with a service's log beside them on a wide screen. The log reads as <code>docker logs</code> would — following as it arrives, filtered to the lines you are after, errors and warnings marked. Colours a program wrote come through, so its output reads as it does in a terminal.</p>
+  <p>A universe opens on its own page. <em>Containers and logs</em> lists every container, a line each with its status; <em>Detailed</em> adds what each is using and the address that reaches it. Clicking a container opens its log, beside the list on a wide screen, with the service's addresses and ports above the lines; there the list scrolls on its own and the log stays put. The log reads as <code>docker logs</code> would — following as it arrives, filtered to the lines you are after, errors and warnings marked. Colours a program wrote come through, so its output reads as it does in a terminal.</p>
   <Shot src="/assets/img/logs-dark.png" light="/assets/img/logs-light.png"
       alt="The containers and logs tab of a universe: a request log in colour, with a warning and an error marked."
       width={1280} height={800}>

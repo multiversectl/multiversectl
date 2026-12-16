@@ -1,15 +1,37 @@
 :host { display: block; container-type: inline-size }
 /* The first heading of a section sits at the top of it: the page above already spaces it. */
 .split > section:first-child > h2:first-child { margin-top: 0 }
-/* With room, the containers and the log side by side: the log stays in view,
-   the height of the window, while the list beside it scrolls with the page. */
+/* With room, the containers and the log side by side, the two the height of the
+   window: the list of containers scrolls in its own column and the log stays put. */
 @container (min-width: 70rem) {
-  .split { display: grid; grid-template-columns: minmax(26rem, 2fr) minmax(0, 3fr); gap: 1.25rem; align-items: start }
+  .split { display: grid; grid-template-columns: minmax(26rem, 2fr) minmax(0, 3fr); gap: 1.25rem;
+    height: calc(100dvh - var(--top, 0px) - 6rem); min-height: 24rem }
+  .split > section { display: flex; flex-direction: column; min-height: 0 }
   .split > section + section { margin-top: 0 }
-  .logs { position: sticky; top: calc(var(--top, 0px) + .5rem) }
+  .split > section:first-child > .rows { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: .25rem; scrollbar-gutter: stable }
   .logs > h2 { margin-top: 0 }
+  /* The log takes what the column has left under its toolbar and addresses. */
+  .logs { --log-h: 100% }
+  .logs > mv-log-viewer { flex: 1; min-height: 0 }
 }
-h2 .count { font-weight: 400; font-size: .88rem; margin-left: .5rem }
+h2 { display: flex; align-items: baseline; flex-wrap: wrap; gap: .25rem .5rem }
+.seg { margin-left: auto; display: inline-flex; gap: .125rem; font-weight: 400 }
+.seg .btn[aria-pressed="true"] { background: var(--raise); color: var(--text) }
+/* The compact list: a line each, the whole of it opening the log. */
+.rows.compact { gap: .25rem }
+/* Name and status, then the buttons, on one line at any width; the row itself
+   is the way to the log, so its Logs button is not repeated. */
+.rows.compact .crow { padding: .3125rem .5rem .3125rem .75rem; cursor: pointer; grid-template-columns: minmax(0, 1fr) auto; column-gap: .75rem; align-items: center }
+.rows.compact .crow > .head { grid-column: 1; grid-row: 1 }
+.rows.compact .crow > .tools { grid-column: 2; grid-row: 1; flex-wrap: nowrap; gap: .25rem }
+.rows.compact .tools .logs-btn { display: none }
+.who.open { all: unset; font-weight: 600; cursor: pointer; border-radius: var(--r-sm, .25rem) }
+.who.open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+.rows.compact .crow:hover { border-color: var(--accent-line, var(--accent)) }
+.rows.compact .who { overflow-wrap: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0 }
+.rows.compact .head { flex-wrap: nowrap }
+.rows.compact .status { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0 }
+h2 .count { font-weight: 400; font-size: .88rem }
 .rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .5rem; container-type: inline-size }
 /* A container is a few lines, not a card of five: where the column is wide enough its
    name and its buttons share the first line, and what it uses and where it answers follow. */
