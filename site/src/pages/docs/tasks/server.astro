@@ -31,9 +31,9 @@ import Terminal from '../../../components/Terminal.astro';
 
 <section id="hw-panel">
   <h2 id="hw-panel"><a href="#hw-panel">Open one up</a></h2>
-  <p><em>Details</em> opens a panel on a universe: every container, what it is using, and the address that reaches it. <em>Logs</em> reads a service's log as <code>docker logs</code> would — following as it arrives, filtered to the lines you are after, errors and warnings marked. Colours a program wrote come through, so its output reads as it does in a terminal. <em>Wide</em> gives it the whole window.</p>
+  <p>A universe opens on its own page. <em>Containers and logs</em> lists every container, what it is using, and the address that reaches it, with a service's log beside them on a wide screen. The log reads as <code>docker logs</code> would — following as it arrives, filtered to the lines you are after, errors and warnings marked. Colours a program wrote come through, so its output reads as it does in a terminal.</p>
   <Shot src="/assets/img/logs-dark.png" light="/assets/img/logs-light.png"
-      alt="The log of one service, filling the window: a request log in colour, with a warning and an error marked."
+      alt="The containers and logs tab of a universe: a request log in colour, with a warning and an error marked."
       width={1280} height={800}>
   <Fragment slot="caption">One service's log, followed live.</Fragment>
 </Shot>

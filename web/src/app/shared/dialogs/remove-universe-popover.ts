@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, HostListener, effect, inject, input, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, HostListener, effect, inject, input, signal, viewChild } from '@angular/core';
 import { Ops } from '../../core/ops.service';
 import { RemoveUniverseForm } from './remove-universe';
 import { ErrorBox } from '../ui/error-box';
@@ -66,14 +66,23 @@ export class RemoveUniversePopover {
   protected readonly at = signal({ top: 0, left: 0 });
 
   constructor() {
-    effect(() => {
+    effect((onCleanup) => {
       const pop = this.pop()?.nativeElement;
       if (!pop) return;
       pop.showPopover();
       this.place(pop);
+      // It grows when an error or the second press shows up: placed again, so it stays clear of its button and inside the window.
+      const grown = new ResizeObserver(() => this.place(pop));
+      grown.observe(pop);
+      onCleanup(() => grown.disconnect());
       // `autofocus` does nothing on an element added after the page loaded, so the caret is put there by hand.
       this.box()?.nativeElement.focus();
     });
+    // Any scrolling box that holds the button (the side panel scrolls on its own) moves it, and the box with it;
+    // a scroll inside the box itself does not.
+    const follow = (e: Event): void => { const p = this.pop()?.nativeElement; if (p && !p.contains(e.target as Node)) this.place(p); };
+    document.addEventListener('scroll', follow, { capture: true, passive: true });
+    inject(DestroyRef).onDestroy(() => document.removeEventListener('scroll', follow, { capture: true }));
   }
 
   private place(pop: HTMLElement): void {
@@ -91,7 +100,6 @@ export class RemoveUniversePopover {
   }
 
   @HostListener('window:resize') onResize(): void { const p = this.pop()?.nativeElement; if (p) this.place(p); }
-  @HostListener('window:scroll') onScroll(): void { this.onResize(); }
 
   @HostListener('document:click', ['$event']) onDocClick(e: Event): void {
     if (this.open() && !this.host.nativeElement.contains(e.target as Node)) this.open.set(false);
