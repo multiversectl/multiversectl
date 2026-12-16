@@ -40,6 +40,16 @@ type Git interface {
 	PruneWorktrees(ctx context.Context, repoDir string) error
 	CurrentBranch(ctx context.Context, dir string) (string, error)
 	RefExists(ctx context.Context, repoDir, ref string) (RefKind, error)
+	// Diverged counts the commits the clone's own branch has that origin's copy,
+	// as last fetched, lacks (ahead), and the other way round (behind); onOrigin
+	// is false, and the counts nothing, when origin has no such branch.
+	Diverged(ctx context.Context, repoDir, branch string) (ahead, behind int, onOrigin bool, err error)
+	// CatchUp moves the clone's own branch to origin's copy, as last fetched. It
+	// refuses anything but a fast-forward, and a branch checked out anywhere.
+	CatchUp(ctx context.Context, repoDir, branch string) error
+	// Holds says whether into already has everything ref has: merging ref into
+	// it would change nothing, however it got there (a squash merge included).
+	Holds(ctx context.Context, repoDir, into, ref string) (bool, error)
 	DefaultBranch(ctx context.Context, repoDir string) (string, error)
 	// Branches lists a repository's branches by short name: its own, and those
 	// origin had when last fetched.

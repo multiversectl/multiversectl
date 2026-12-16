@@ -13,14 +13,14 @@ import Terminal from '../../../components/Terminal.astro';
 http://api-fix-login.10-0-0-5.traefik.me
 <span class="c"># or number it (leave the number out for the next free one), and say where it starts</span>
 <span class="p">$ </span><span class="in">multiversectl universe new 2 --branch feat/invoicing --base api=release/1.2</span></pre></Terminal>
-  <p class="muted">Where the branch already exists it is checked out; where it does not it is started from the base. A numbered one takes its branch from <code>spec.branch</code>, <code>u&#123;&#123;universe&#125;&#125;</code> by default. Commands accept the name as typed, its directory or its slug. Each universe has its own containers, volumes and hostnames, so the two run side by side.</p>
+  <p class="muted">Where the branch already exists it is checked out; where it does not it is started from the base. A numbered one takes its branch from <code>spec.branch</code>, <code>u&#123;&#123;universe&#125;&#125;</code> by default. Every clone is fetched first, and the branch starts from <code>origin</code>'s base as just fetched, not the clone's own copy, which is wherever it was last left. The exception is a stacked change: when the base you name has commits here that are not pushed yet, the new branch goes on top of them, and that is said. A base whose copy here and on <code>origin</code> have each moved starts from <code>origin</code>'s, and a base that holds nothing <code>main</code> lacks (the change below landed) is pointed out. Commands accept the name as typed, its directory or its slug. Each universe has its own containers, volumes and hostnames, so the two run side by side.</p>
 </section>
 
 <section id="hw-checkout">
   <h2 id="hw-checkout"><a href="#hw-checkout">Review or continue a branch that already exists</a></h2>
   <Terminal kind="shell"><pre><span class="p">$ </span><span class="in">multiversectl universe new fix/login</span>
 <span class="p">$ </span><span class="in">multiversectl universe new 7 --branch fix/login</span>   <span class="c"># named 7, on fix/login</span></pre></Terminal>
-  <p>The same command: it checks out the branch you name in every repository that has it, locally or on <code>origin</code>, and a repository that lacks it gets a new branch of that name from its base. It refuses a branch checked out in another universe or in the clone, because git allows a branch in one worktree only. Removing the universe keeps the branch: only a branch a universe started is ever deleted.</p>
+  <p>The same command: it checks out the branch you name in every repository that has it, locally or on <code>origin</code>, and a repository that lacks it gets a new branch of that name from its base. A branch whose copy here is only behind <code>origin</code> is brought up to date first, so the universe opens on what was last pushed; one with commits of its own here is checked out as it is. It refuses a branch checked out in another universe or in the clone, because git allows a branch in one worktree only. Removing the universe keeps the branch: only a branch a universe started is ever deleted.</p>
 </section>
 
 <section id="hw-repo">

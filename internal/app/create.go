@@ -65,6 +65,15 @@ type repoPlan struct {
 	// baseKind is where the base was found, which decides the ref a new
 	// branch starts from.
 	baseKind RefKind
+	// catchUp moves the clone's own copy of an existing branch to origin's
+	// before it is checked out: it is only behind, so nothing is lost.
+	catchUp bool
+	// notes are what was decided about which copy to use, said when it is;
+	// warns are the same that may leave work out. baseNotes and baseWarns are
+	// about the base, and said only where the base is used.
+	notes, baseNotes, baseWarns []string
+	// baseOnOrigin says origin has a copy of the base.
+	baseOnOrigin bool
 }
 
 // created says the plan starts a branch of its own.
@@ -226,6 +235,9 @@ func (s *Service) plan(ctx context.Context, u domain.Universe, in CreateInput) (
 			problems = append(problems, fmt.Sprintf("%s: the base %q does not exist", key, base))
 			continue
 		}
+		if baseKind, err = s.freshest(ctx, clone, base, baseKind, &p); err != nil {
+			return nil, err
+		}
 		p.base, p.baseKind = base, baseKind
 
 		if in.Checkout {
@@ -249,6 +261,9 @@ func (s *Service) plan(ctx context.Context, u domain.Universe, in CreateInput) (
 			default:
 				anyHas = true
 				p.how = existing
+				if err := s.existingCopy(ctx, clone, &p); err != nil {
+					return nil, err
+				}
 				if at, err := s.Git.CheckedOutAt(ctx, clone, p.branch); err != nil {
 					return nil, err
 				} else if at != "" {
@@ -267,6 +282,9 @@ func (s *Service) plan(ctx context.Context, u domain.Universe, in CreateInput) (
 				// it is checked out as it is, and removing the universe later
 				// leaves it, since this universe did not start it.
 				p.how, p.kind = existing, kind
+				if err := s.existingCopy(ctx, clone, &p); err != nil {
+					return nil, err
+				}
 				if at, err := s.Git.CheckedOutAt(ctx, clone, p.branch); err != nil {
 					return nil, err
 				} else if at != "" {
@@ -284,6 +302,78 @@ func (s *Service) plan(ctx context.Context, u domain.Universe, in CreateInput) (
 		return plans, nil
 	}
 	return nil, &ClashError{Checkout: in.Checkout, Problems: problems}
+}
+
+// freshest decides which copy of a branch a universe starts from when the
+// clone has its own copy as well as origin's. The clone's copy is usually just
+// where it was left — behind, and a universe started there starts on old code —
+// so origin's is used, unless the clone's has commits origin lacks: that is a
+// branch being worked on here and not pushed yet, the base of a stacked change,
+// and starting from origin's would leave that work out. When each has commits
+// the other lacks, origin's is used (it is what a pull or merge request is
+// reviewed against) and that is said.
+func (s *Service) freshest(ctx context.Context, clone, branch string, kind RefKind, p *repoPlan) (RefKind, error) {
+	if kind != RefLocal {
+		p.baseOnOrigin = kind == RefRemote
+		return kind, nil
+	}
+	ahead, behind, onOrigin, err := s.Git.Diverged(ctx, clone, branch)
+	p.baseOnOrigin = onOrigin
+	if err != nil || !onOrigin {
+		// Only here: never pushed, so the clone's copy is all there is.
+		return kind, err
+	}
+	switch {
+	case ahead == 0:
+		return RefRemote, nil
+	case behind == 0:
+		p.baseNotes = append(p.baseNotes, fmt.Sprintf("the base %s has %s here not pushed yet; starting on top of them", branch, plural(ahead, "commit")))
+		return RefLocal, nil
+	default:
+		p.baseWarns = append(p.baseWarns, fmt.Sprintf("the base %s here and on origin have each moved: starting from origin's, without the %s only here; "+
+			"to build on them, push or rebase %s and create the universe again", branch, plural(ahead, "commit"), branch))
+		return RefRemote, nil
+	}
+}
+
+// existingCopy decides how an existing branch is checked out: where the clone's
+// own copy is only behind origin's, it is brought up to date first, so the
+// universe opens on the branch as it was last pushed; one with work of its own
+// is checked out as it is.
+func (s *Service) existingCopy(ctx context.Context, clone string, p *repoPlan) error {
+	if p.kind != RefLocal {
+		return nil
+	}
+	ahead, behind, onOrigin, err := s.Git.Diverged(ctx, clone, p.branch)
+	if err != nil || !onOrigin {
+		return err
+	}
+	switch {
+	case behind == 0:
+	case ahead == 0:
+		p.catchUp = true
+		p.notes = append(p.notes, fmt.Sprintf("brought %s up to date with origin (%s)", p.branch, plural(behind, "commit")))
+	default:
+		p.notes = append(p.notes, fmt.Sprintf("%s here has %s origin lacks, and origin %d it lacks: checked out as it is here; pull to bring them together",
+			p.branch, plural(ahead, "commit"), behind))
+	}
+	// A catch-up is not taken back if the universe is: it only moved the
+	// branch forward to what origin already had.
+	return nil
+}
+
+// warnLandedBase says when a stacked universe's base has already landed in the
+// repository's own base branch: the change below it was merged, and what is
+// built here sits on top of work that is in main already. It is said, not
+// changed, since the base was named; it is not said when nothing can be asked.
+func (s *Service) warnLandedBase(ctx context.Context, p repoPlan) {
+	def, err := s.baseBranch(ctx, p.key, p.clone)
+	if err != nil || def == "" || def == p.base {
+		return
+	}
+	if held, err := s.Git.Holds(ctx, p.clone, "origin/"+def, baseRef(p.base, p.baseKind)); err == nil && held {
+		s.Out.Warn("%s: the base %s holds nothing %s does not have already (it landed, or has no work yet); to start from %s, use --base %s", p.key, p.base, def, def, def)
+	}
 }
 
 // ClashError is a universe that cannot be created without landing on work that
@@ -376,19 +466,36 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (domain.UniverseSt
 			s.Out.OK("%s: checkout exists on %s", p.key, current)
 			continue
 		}
-		s.say(1, "%s: adding the worktree %s on %s", p.key, p.dest, cmp.Or(p.branch, "origin/"+p.base))
+		from := baseRef(p.base, p.baseKind)
+		if p.how == detached && p.baseOnOrigin {
+			// Detached on origin's copy, which is what the state records.
+			from = "origin/" + p.base
+		}
+		s.say(1, "%s: adding the worktree %s on %s", p.key, p.dest, cmp.Or(p.branch, from))
 		if err := s.addWorktree(ctx, p); err != nil {
 			return domain.UniverseState{}, s.rollback(ctx, made, u, dirExisted, fmt.Errorf("%s: %w", p.key, err))
 		}
 		made = append(made, p)
+		notes, warns := p.notes, []string(nil)
+		if p.how == fresh || p.how == detached {
+			notes, warns = append(notes, p.baseNotes...), p.baseWarns
+		}
+		for _, n := range notes {
+			s.Out.Info("%s: %s", p.key, n)
+		}
+		for _, w := range warns {
+			s.Out.Warn("%s: %s", p.key, w)
+		}
 		switch p.how {
 		case detached:
+			// Recorded as origin's, which is how a detached base is told from a branch.
 			branches[p.key] = "origin/" + p.base
-			s.Out.OK("%s: has no %s; checked out origin/%s, detached", p.key, p.branch, p.base)
+			s.Out.OK("%s: has no %s; checked out %s, detached", p.key, p.branch, from)
 		case fresh:
 			branches[p.key] = p.branch
 			createdKeys = append(createdKeys, p.key)
-			s.Out.OK("%s: new branch %s from origin/%s", p.key, p.branch, p.base)
+			s.Out.OK("%s: new branch %s from %s", p.key, p.branch, from)
+			s.warnLandedBase(ctx, p)
 		default:
 			branches[p.key] = p.branch
 			s.Out.OK("%s: existing branch %s, checked out", p.key, p.branch)
@@ -514,8 +621,17 @@ func firstNonEmpty(values ...string) string {
 func (s *Service) addWorktree(ctx context.Context, p repoPlan) error {
 	switch p.how {
 	case detached:
-		return s.Git.AddWorktreeDetached(ctx, p.clone, p.dest, baseRef(p.base, p.baseKind))
+		ref := baseRef(p.base, p.baseKind)
+		if p.baseOnOrigin {
+			ref = "origin/" + p.base
+		}
+		return s.Git.AddWorktreeDetached(ctx, p.clone, p.dest, ref)
 	case existing:
+		if p.catchUp {
+			if err := s.Git.CatchUp(ctx, p.clone, p.branch); err != nil {
+				return fmt.Errorf("bringing %s up to date with origin: %w", p.branch, err)
+			}
+		}
 		if p.kind == RefRemote {
 			return s.Git.AddWorktree(ctx, p.clone, p.dest, p.branch, "origin/"+p.branch)
 		}
