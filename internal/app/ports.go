@@ -580,6 +580,10 @@ type Config struct {
 	// this machine (see AgentBridge), "" for none. Only a program named
 	// multiversectl-* is taken: it is run by the web view on request.
 	AgentBridge string `yaml:"agentBridge,omitempty"`
+
+	// SkipHerdrUpdate leaves the herdr integration as it is when multiversectl
+	// updates itself: the user installed it, and may want to keep its release.
+	SkipHerdrUpdate bool `yaml:"skipHerdrUpdate,omitempty"`
 }
 
 // ConfigStore persists Config for the current user.

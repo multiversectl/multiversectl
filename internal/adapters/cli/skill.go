@@ -26,7 +26,7 @@ func (r runner) refreshSkills(cmd *cobra.Command) {
 		return
 	}
 	for c := cmd; c != nil; c = c.Parent() {
-		if c.Name() == "skill" {
+		if c.Name() == "skill" || c.Name() == afterUpdateCommand {
 			return
 		}
 	}
