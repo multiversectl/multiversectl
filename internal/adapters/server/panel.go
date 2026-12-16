@@ -419,7 +419,6 @@ func (s *Server) agentScreen(w http.ResponseWriter, r *http.Request) {
 	reply(w, v)
 }
 
-// settings reads (GET) or changes (POST) the machine's settings.
 // appOrder reads, or keeps, the order chosen for a multiverse's apps and the
 // services inside each: kept on this machine, so every universe of the
 // multiverse, in any browser, is shown in it.
@@ -439,7 +438,9 @@ func (s *Server) appOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var o app.AppOrder
-	if !decodeBody(w, r, &o, 16<<10, "an order is required", "the order is too large") {
+	// As many names as an order may hold, each a name's most and its quotes:
+	// decodeBody allows six times the text given, for escapes.
+	if !decodeBody(w, r, &o, app.MaxOrderedNames*20, "an order is required", "the order is too large") {
 		return
 	}
 	if err := s.b.SetAppOrder(mv, o); err != nil {
@@ -460,6 +461,7 @@ func orderView(o app.AppOrder) app.AppOrder {
 	return o
 }
 
+// settings reads (GET) or changes (POST) the machine's settings.
 func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		reply(w, s.b.Settings())

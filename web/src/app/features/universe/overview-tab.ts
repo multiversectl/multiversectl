@@ -41,6 +41,11 @@ function rowsOf(a: AppView): ServiceRow[] {
 interface Order { apps: string[]; services: Record<string, string[]> }
 const NO_ORDER: Order = { apps: [], services: {} };
 
+/** The order last known for each multiverse, so a page opened again shows it at once rather than after asking. */
+const known = new Map<string, Order>();
+/** Saves go out one after another, so the last one made is the one kept. */
+let saving: Promise<unknown> = Promise.resolve();
+
 /** Sorts by a chosen order: what it names first, as named; the rest after, in the order they came. */
 function inOrder<T>(xs: T[], key: (x: T) => string, order: readonly string[] | undefined): T[] {
   if (!order?.length) return xs;
@@ -125,28 +130,45 @@ export class OverviewTab {
   }
   protected resetOrder(): void { this.setOrder(NO_ORDER); }
 
+  /** Counts the orders set here, so an answer to a read made before one of them is not taken over it. */
+  private edits = 0;
+
   private setOrder(o: Order): void {
+    this.edits++;
     this.order.set(o);
+    known.set(this.store.multiverse(), o);
     void this.saveOrder(this.store.multiverse(), o).catch((err: Error) => this.toasts.show(`The order is not kept: ${err.message}`, 'bad'));
   }
 
   private saveOrder(multiverse: string, o: Order): Promise<unknown> {
-    return this.api.post(`multiverse/order?multiverse=${encodeURIComponent(multiverse)}`, o);
+    const next = saving.catch(() => undefined).then(() => this.api.post(`multiverse/order?multiverse=${encodeURIComponent(multiverse)}`, o));
+    saving = next;
+    return next;
   }
 
   /** Reads the multiverse's order; one kept by this browser before the machine kept it moves there, once. */
   private async loadOrder(multiverse: string): Promise<void> {
     if (!multiverse) return;
     const key = `overview-order:${multiverse}`;
+    const edits = this.edits;
+    const mine = (): boolean => this.edits === edits && this.store.multiverse() === multiverse;
     try {
       let o = soundOrder(await this.api.get<unknown>('multiverse/order', { multiverse }));
       const old = soundOrder(readStored(key));
-      if (old !== NO_ORDER && o === NO_ORDER && !this.events.readOnly()) {
-        await this.saveOrder(multiverse, old);
+      if (old !== NO_ORDER && o === NO_ORDER) {
+        // Kept by this browser before the machine kept it: it moves there, and
+        // is let go of here only once it is there. A read-only page shows it.
         o = old;
+        if (!this.events.readOnly() && mine()) {
+          await this.saveOrder(multiverse, old);
+          forget(key);
+        }
+      } else if (old !== NO_ORDER) {
+        forget(key); // the machine has one already, and it is the one shown
       }
-      try { localStorage.removeItem(key); } catch { /* private mode */ }
-      if (this.store.multiverse() === multiverse && !this.held()) this.order.set(o);
+      if (!mine()) return; // the person ordered them meanwhile: theirs stands
+      known.set(multiverse, o);
+      if (!this.held()) this.order.set(o);
     } catch { /* the page orders them itself */ }
   }
   /** The apps whose stopped services are listed too. */
@@ -174,7 +196,7 @@ export class OverviewTab {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.confirmTimer));
-    effect(() => { const mv = this.store.multiverse(); untracked(() => { this.order.set(NO_ORDER); void this.loadOrder(mv); }); });
+    effect(() => { const mv = this.store.multiverse(); untracked(() => { this.order.set(known.get(mv) ?? NO_ORDER); void this.loadOrder(mv); }); });
   }
 
   /** Adds what the box says, and empties it only once the note is in. */
@@ -218,6 +240,10 @@ export class OverviewTab {
   protected svcTitle(s: { state?: string; detail?: string; published?: string }): string {
     return [s.state, s.detail, s.published && `publishes ${s.published}`].filter(Boolean).join(' · ');
   }
+}
+
+function forget(key: string): void {
+  try { localStorage.removeItem(key); } catch { /* private mode */ }
 }
 
 /** What this browser kept, before the machine kept the order. */

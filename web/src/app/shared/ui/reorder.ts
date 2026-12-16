@@ -151,7 +151,10 @@ export class Reorder {
       const row = rows[rows.length - 1];
       if (row && Math.abs(rects[row[0]].top - r.top) < 2) row.push(i); else rows.push([i]);
     });
-    const grid = rows.some((r) => r.length > 1);
+    // A grid by its own columns, not by the cards left in place: with the
+    // lifted one out, two side by side leave one, which looks like a column.
+    const css = getComputedStyle(this.host);
+    const grid = css.display.endsWith('grid') && css.gridTemplateColumns.trim().split(/\s+/).length > 1;
     d.item.style.translate = `${grid ? d.x - d.x0 : 0}px ${d.y - d.y0 + (d.scroller.scrollTop - d.scroll0)}px`;
     const bottom = (row: number[]): number => Math.max(...row.map((i) => rects[i].bottom));
     const row = rows.find((r, n) => y < (rows[n + 1] ? (bottom(r) + rects[rows[n + 1][0]].top) / 2 : Infinity)) ?? rows[rows.length - 1];

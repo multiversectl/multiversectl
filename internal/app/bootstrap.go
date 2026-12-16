@@ -80,11 +80,15 @@ func (s *Service) Bootstrap(ctx context.Context, in BootstrapInput) (MultiverseE
 	} else if !multiverseNameRE.MatchString(name) {
 		return MultiverseEntry{}, fmt.Errorf("multiverse name %q must match %s", name, multiverseNameRE)
 	}
+	configMu.Lock()
+	defer configMu.Unlock()
 	cfg, err := s.Config.Load()
 	if err != nil {
 		return MultiverseEntry{}, err
 	}
 	entry := MultiverseEntry{Root: root, Manifest: manifest, From: in.From, Source: in.Origin}
+	// Installed again, it keeps what this machine chose for it.
+	entry.Order = cfg.Multiverses[name].Order
 	if cfg.Multiverses == nil {
 		cfg.Multiverses = map[string]MultiverseEntry{}
 	}

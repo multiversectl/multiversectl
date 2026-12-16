@@ -33,8 +33,8 @@ func (c *Catalogs) Ignore(ctx context.Context, paths []string, ignore bool) erro
 	}
 	// Loaded after the tree is read, which can take a while, and held until it is
 	// saved, so a change made meanwhile (an install, the command line) is not lost.
-	c.cfgMu.Lock()
-	defer c.cfgMu.Unlock()
+	configMu.Lock()
+	defer configMu.Unlock()
 	cfg, err := c.Config.Load()
 	if err != nil {
 		return err

@@ -566,6 +566,8 @@ func (s *Service) SetAgentBridge(program string) error {
 	if s.Config == nil {
 		return errors.New("no configuration to keep the bridge in")
 	}
+	configMu.Lock()
+	defer configMu.Unlock()
 	c, err := s.Config.Load()
 	if err != nil {
 		return err

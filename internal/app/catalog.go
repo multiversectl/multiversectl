@@ -58,8 +58,6 @@ const DefaultFetchTimeout = 20 * time.Second
 // Catalogs resolves and browses the tree of catalogs.
 type Catalogs struct {
 	CatalogDeps
-	// cfgMu serialises changes of the configuration that read it first.
-	cfgMu sync.Mutex
 }
 
 func NewCatalogs(d CatalogDeps) *Catalogs {
@@ -121,6 +119,8 @@ func (c *Catalogs) Use(source string) error {
 	if source == "" {
 		return errors.New("init: a git URL or a file path is required")
 	}
+	configMu.Lock()
+	defer configMu.Unlock()
 	cfg, err := c.Config.Load()
 	if err != nil {
 		return err
