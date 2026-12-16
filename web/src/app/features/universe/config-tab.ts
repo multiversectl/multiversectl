@@ -12,6 +12,7 @@ import { ErrorBox } from '../../shared/ui/error-box';
 import { Icon } from '../../shared/ui/icon';
 import { Skeleton } from '../../shared/ui/skeleton';
 import { Toasts } from '../../core/toast.service';
+import { highlightLine } from './highlight';
 import { DiffLine, diffLines } from './line-diff';
 import { UniverseStore } from './universe.store';
 
@@ -53,6 +54,9 @@ export class ConfigTab {
     const d = this.data();
     return d?.snapshot ? diffLines(d.snapshot, d.yaml) : [];
   });
+  /** Each line coloured as YAML, as HTML (escaped by the highlighter); '' leaves a line as text. */
+  protected readonly colouredLines = computed(() => this.lines().map((l) => highlightLine(l, 'yaml') ?? ''));
+  protected readonly colouredChanges = computed(() => this.changes().map((l) => highlightLine(l.text, 'yaml') ?? ''));
   protected readonly counts = computed(() => ({
     added: this.changes().filter((l) => l.op === '+').length,
     removed: this.changes().filter((l) => l.op === '-').length,

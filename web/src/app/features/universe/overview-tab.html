@@ -7,15 +7,25 @@
   }
 
   <section aria-labelledby="apps-h">
-    <h2 id="apps-h">Apps</h2>
+    <div class="section-head">
+      <h2 id="apps-h">Apps</h2>
+      @if (apps().length > 1) { <span class="hint">Drag <mv-icon name="grip" /> to put them in your order</span> }
+      <span class="grow"></span>
+      @if (ordered()) {
+        <button type="button" class="btn ghost small" title="Back to the order the page chooses: most changes first, then what answers on an address" (click)="resetOrder()">Reset order</button>
+      }
+    </div>
     @if (!u.apps.length) {
       <mv-empty title="This multiverse defines no apps">Add them under <code>spec.apps</code> in its manifest.</mv-empty>
     } @else {
-      <div class="apps">
+      <div class="apps" (reordered)="moveApp($event)" mvReorder>
         @for (x of apps(); track x.app.key) {
-          <article class="app" [attr.aria-label]="x.app.key">
-            <h3>
-              {{ x.app.key }}
+          <article class="app" [attr.aria-labelledby]="'app-' + x.app.key" [attr.data-reorder]="x.app.key">
+            <header>
+              @if (apps().length > 1) {
+                <button type="button" class="grip" data-reorder-handle [attr.aria-label]="'Move ' + x.app.key" aria-description="Space picks it up, the arrows move it" title="Drag to move; or press Space, then the arrows"><mv-icon name="grip" /></button>
+              }
+              <h3 [id]="'app-' + x.app.key">{{ x.app.key }}</h3>
               <span class="chips">
                 @if (x.app.repo) { <mv-repo-chip [loc]="x.loc" [name]="x.app.repo" [gem]="store.gem(x.app.repo)" /> }
                 @if (x.branch) { <mv-repo-chip [loc]="x.loc" [name]="x.app.repo" [branch]="x.branch" /> }
@@ -25,17 +35,21 @@
               <span class="grow"></span>
               @if (x.app.onDemand && !x.app.running) { <mv-badge tone="mute">on demand</mv-badge> }
               @if (x.app.expected) { <mv-badge [tone]="x.app.running === x.app.expected ? 'ok' : x.app.running ? 'warn' : 'mute'">{{ x.app.running }}/{{ x.app.expected }} up</mv-badge> }
-            </h3>
+            </header>
             @if (x.rows.length) {
+              @let open = expanded().has(x.app.key);
+              @let rows = open ? x.rows : x.shownRows;
               <div class="table-wrap">
                 <table>
                   <thead><tr><th scope="col">Service</th><th scope="col">Addresses</th></tr></thead>
-                  <tbody>
-                    @let open = expanded().has(x.app.key);
-                    @for (r of open ? x.rows : x.rows.slice(0, x.rows.length - x.hidden); track r.name) {
-                      <tr>
+                  <tbody (reordered)="moveService(x.app.key, $event)" mvReorder>
+                    @for (r of rows; track r.name) {
+                      <tr [attr.data-reorder]="r.name">
                         <td [attr.title]="svcTitle(r)">
                           <div class="svc">
+                            @if (rows.length > 1) {
+                              <button type="button" class="grip" data-reorder-handle [attr.aria-label]="'Move ' + r.name + ' in ' + x.app.key" aria-description="Space picks it up, the arrows move it" title="Drag to move; or press Space, then the arrows"><mv-icon name="grip" /></button>
+                            }
                             <span class="dot" [class]="dot(r.state ?? '')"></span>
                             <span class="name">{{ r.name }}</span>
                             @if (r.state) { <span class="muted state">{{ r.state }}</span> }
@@ -57,8 +71,9 @@
                 </table>
               </div>
               @if (x.hidden) {
-                <button type="button" class="btn ghost small more" [attr.aria-expanded]="expanded().has(x.app.key)" (click)="toggleMore(x.app.key)">
-                  {{ expanded().has(x.app.key) ? 'Show less' : 'Show ' + x.hidden + ' more' }}
+                <button type="button" class="more" [attr.aria-expanded]="open" (click)="toggleMore(x.app.key)">
+                  <mv-icon name="chevron" [class.open]="open" />
+                  {{ open ? 'Show less' : 'Show ' + x.hidden + ' more' }}
                   <span class="muted">stopped or without an address</span>
                 </button>
               }

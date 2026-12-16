@@ -1,5 +1,5 @@
 import { ago, changeSize, isHttpUrl, landedHint } from '../../core/util';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { Events } from '../../core/events.service';
 import { Toasts } from '../../core/toast.service';
 import { Badge } from '../../shared/ui/badge';
@@ -8,6 +8,7 @@ import { AppView, Note, UrlView } from '../../core/models';
 import { Icon } from '../../shared/ui/icon';
 import { PrChip } from '../../shared/ui/pr-chip';
 import { RepoChip } from '../../shared/ui/repo-chip';
+import { Move, Reorder, moved } from '../../shared/ui/reorder';
 import { reasonsFor } from '../fleet/universe-state';
 import { UniverseStore } from './universe.store';
 
@@ -35,10 +36,37 @@ function rowsOf(a: AppView): ServiceRow[] {
   return rows.sort((a, b) => rank(a) - rank(b));
 }
 
+/** The order the person gave the apps, and the services of each; what it does not name keeps its own place after. */
+interface Order { apps: string[]; services: Record<string, string[]> }
+const NO_ORDER: Order = { apps: [], services: {} };
+
+/** Sorts by a chosen order: what it names first, as named; the rest after, in the order they came. */
+function inOrder<T>(xs: T[], key: (x: T) => string, order: readonly string[] | undefined): T[] {
+  if (!order?.length) return xs;
+  const at = new Map(order.map((k, i) => [k, i]));
+  return xs.map((x, i) => ({ x, i, o: at.get(key(x)) ?? order.length + i })).sort((a, b) => a.o - b.o).map((e) => e.x);
+}
+
+/**
+ * The whole list after moving one of the entries in view: the rows in view
+ * can be fewer than all of them (the stopped ones folded away), so the moved
+ * one goes right before what now follows it in view, or right after what now
+ * precedes it.
+ */
+function placed(all: readonly string[], shown: readonly string[], m: Move): string[] {
+  const now = moved(shown, m);
+  const key = shown[m.from];
+  const rest = all.filter((k) => k !== key);
+  const next = now[m.to + 1], prev = now[m.to - 1];
+  const i = next !== undefined ? rest.indexOf(next) : prev !== undefined ? rest.indexOf(prev) + 1 : 0;
+  rest.splice(i, 0, key);
+  return rest;
+}
+
 /** The first thing about a universe: what needs a look, and what runs in it and where to reach it. */
 @Component({
   selector: 'mv-overview-tab',
-  imports: [Badge, EmptyState, Icon, PrChip, RepoChip],
+  imports: [Badge, EmptyState, Icon, PrChip, RepoChip, Reorder],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './overview-tab.html',
   styleUrl: './overview-tab.css',
@@ -47,12 +75,50 @@ export class OverviewTab {
   protected readonly store = inject(UniverseStore);
   protected readonly u = this.store.universe;
   protected readonly reasons = computed(() => { const u = this.u(); return u ? reasonsFor(u, { containers: false }) : []; });
-  /** The apps with the most changes first; the manifest's order settles a tie, and an unread repository counts for nothing. */
-  protected readonly apps = computed(() => (this.u()?.apps ?? []).map((a, i) => {
-    const row = this.store.code().get(a.repo);
-    const rows = rowsOf(a);
-    return { app: a, rows, hidden: rows.some(shown) ? rows.filter((r) => !shown(r)).length : 0, code: row, branch: a.branch || row?.branch, loc: this.store.places().get(a.repo), size: changeSize(row), i };
-  }).sort((a, b) => b.size - a.size || a.i - b.i));
+  /**
+   * The order the person dragged the apps and services into, kept in this
+   * browser for each multiverse: its universes have the same apps.
+   */
+  protected readonly order = signal<Order>(NO_ORDER);
+  private readonly orderKey = computed(() => `overview-order:${this.store.multiverse()}`);
+  /** Whether the person has ordered anything, so the order can be undone. */
+  protected readonly ordered = computed(() => this.order().apps.length > 0 || Object.keys(this.order().services).length > 0);
+
+  /**
+   * The apps in the person's order; otherwise those with the most changes
+   * first, the manifest's order settling a tie (an unread repository counts
+   * for nothing). Within an app: what answers on an address, then what runs,
+   * then what is stopped — unless the person ordered them.
+   */
+  protected readonly apps = computed(() => {
+    const order = this.order();
+    const all = (this.u()?.apps ?? []).map((a, i) => {
+      const row = this.store.code().get(a.repo);
+      const rows = inOrder(rowsOf(a), (r) => r.name, order.services[a.key]);
+      const folds = rows.some(shown) && rows.some((r) => !shown(r));
+      return { app: a, rows, shownRows: folds ? rows.filter(shown) : rows, hidden: folds ? rows.filter((r) => !shown(r)).length : 0, code: row, branch: a.branch || row?.branch, loc: this.store.places().get(a.repo), size: changeSize(row), i };
+    }).sort((a, b) => b.size - a.size || a.i - b.i);
+    return inOrder(all, (x) => x.app.key, order.apps);
+  });
+
+  protected moveApp(m: Move): void {
+    this.setOrder({ ...this.order(), apps: moved(this.apps().map((x) => x.app.key), m) });
+  }
+  protected moveService(app: string, m: Move): void {
+    const x = this.apps().find((a) => a.app.key === app);
+    if (!x) return;
+    const shownNow = (this.expanded().has(app) ? x.rows : x.shownRows).map((r) => r.name);
+    this.setOrder({ ...this.order(), services: { ...this.order().services, [app]: placed(x.rows.map((r) => r.name), shownNow, m) } });
+  }
+  protected resetOrder(): void { this.setOrder(NO_ORDER); }
+
+  private setOrder(o: Order): void {
+    this.order.set(o);
+    try {
+      if (o === NO_ORDER) localStorage.removeItem(this.orderKey());
+      else localStorage.setItem(this.orderKey(), JSON.stringify(o));
+    } catch { /* private mode: the order lasts while the page is open */ }
+  }
   /** The apps whose stopped services are listed too. */
   protected readonly expanded = signal<ReadonlySet<string>>(new Set());
   protected toggleMore(key: string): void {
@@ -78,6 +144,7 @@ export class OverviewTab {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.confirmTimer));
+    effect(() => this.order.set(readOrder(this.orderKey())));
   }
 
   /** Adds what the box says, and empties it only once the note is in. */
@@ -121,4 +188,16 @@ export class OverviewTab {
   protected svcTitle(s: { state?: string; detail?: string; published?: string }): string {
     return [s.state, s.detail, s.published && `publishes ${s.published}`].filter(Boolean).join(' · ');
   }
+}
+
+/** The order kept for a multiverse, or none when nothing (or nothing sound) is kept. */
+function readOrder(key: string): Order {
+  try {
+    const o = JSON.parse(localStorage.getItem(key) ?? 'null') as Partial<Order> | null;
+    const names = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
+    if (!o || typeof o !== 'object') return NO_ORDER;
+    const services: Record<string, string[]> = {};
+    for (const [k, v] of Object.entries(o.services ?? {})) if (names(v)) services[k] = v;
+    return { apps: names(o.apps) ? o.apps : [], services };
+  } catch { return NO_ORDER; }
 }

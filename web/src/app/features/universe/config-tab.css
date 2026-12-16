@@ -16,7 +16,7 @@ dt { color: var(--muted); font-size: .88rem } dd { margin: 0; overflow-wrap: any
 .toolbar { display: flex; align-items: center; gap: .625rem; flex-wrap: wrap; margin-bottom: .625rem }
 .dim { opacity: .7; font-weight: 400 }
 /* The manifest as text: numbered lines, the way an editor shows a file. */
-.code { margin: 0; padding: .625rem 0; background: var(--sunk); border: 1px solid var(--line); border-radius: var(--r-md); overflow: auto; font: .84rem/1.55 var(--mono); max-height: max(18rem, 100dvh - var(--top, 0px) - 12rem); tab-size: 2 }
+.code { margin: 0; padding: .625rem 0; background: var(--sunk); border: 1px solid var(--line); border-radius: var(--r-md); overflow: auto; font: 400 var(--code-size, .875rem)/1.55 var(--mono); max-height: max(18rem, 100dvh - var(--top, 0px) - 12rem); tab-size: 2 }
 .ln { display: block; white-space: pre; padding: 0 .875rem 0 0 }
 .no { display: inline-block; min-width: 3.2ch; margin-right: .75rem; padding-left: .625rem; text-align: right; color: var(--faint); font-style: normal; user-select: none }
 .diff .no { min-width: 3ch; margin-right: .25rem } .diff .no + .no { margin-right: .625rem }
