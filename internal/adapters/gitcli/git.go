@@ -100,8 +100,13 @@ func (g Git) AddWorktree(ctx context.Context, repoDir, dest, branch, base string
 	switch {
 	case base == "":
 		args = append(args, dest, branch)
-	case strings.HasPrefix(base, "origin/"):
+	case base == "origin/"+branch:
+		// origin's branch of the same name, checked out here: it follows it.
 		args = append(args, "--track", "-b", branch, dest, base)
+	case strings.HasPrefix(base, "origin/"):
+		// A new branch from origin's base does not follow the base: a push or a
+		// pull there is about the branch's own name on origin, not main.
+		args = append(args, "--no-track", "-b", branch, dest, base)
 	default:
 		args = append(args, "-b", branch, dest, base)
 	}
@@ -294,8 +299,33 @@ func (g Git) Diverged(ctx context.Context, repoDir, branch string) (ahead, behin
 // CatchUp fetches from the clone itself: git refuses to move a branch that way
 // unless it is a fast-forward, and refuses a branch checked out in a worktree.
 func (g Git) CatchUp(ctx context.Context, repoDir, branch string) error {
-	_, err := g.run(ctx, "-C", repoDir, "fetch", "--quiet", ".", "refs/remotes/origin/"+branch+":refs/heads/"+branch)
+	_, err := g.run(ctx, "-C", repoDir, "fetch", "--quiet", "--no-write-fetch-head", "--no-recurse-submodules",
+		".", "refs/remotes/origin/"+branch+":refs/heads/"+branch)
 	return err
+}
+
+// Holds asks git what merging ref into into would write: when that is into's
+// own tree, everything ref has is in into already — merged, fast-forwarded or
+// squashed, however much into moved on since. A merge that conflicts is not
+// held; a git too old for merge-tree --write-tree (before 2.38) is no answer.
+func (g Git) Holds(ctx context.Context, repoDir, into, ref string) (bool, error) {
+	cmd := exec.CommandContext(ctx, "git", "-C", repoDir, "merge-tree", "--write-tree", "--no-messages", into, ref)
+	done := g.trace.Begin(cmd)
+	out, err := cmd.Output()
+	done(err)
+	var exit *exec.ExitError
+	if errors.As(err, &exit) && exit.ExitCode() == 1 {
+		return false, nil // conflicts
+	}
+	if err != nil {
+		return false, err
+	}
+	tree, err := g.run(ctx, "-C", repoDir, "rev-parse", into+"^{tree}")
+	if err != nil {
+		return false, err
+	}
+	lines := strings.Fields(string(out))
+	return len(lines) > 0 && lines[0] == tree, nil
 }
 
 func (g Git) DefaultBranch(ctx context.Context, repoDir string) (string, error) {

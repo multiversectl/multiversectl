@@ -47,6 +47,9 @@ type Git interface {
 	// CatchUp moves the clone's own branch to origin's copy, as last fetched. It
 	// refuses anything but a fast-forward, and a branch checked out anywhere.
 	CatchUp(ctx context.Context, repoDir, branch string) error
+	// Holds says whether into already has everything ref has: merging ref into
+	// it would change nothing, however it got there (a squash merge included).
+	Holds(ctx context.Context, repoDir, into, ref string) (bool, error)
 	DefaultBranch(ctx context.Context, repoDir string) (string, error)
 	// Branches lists a repository's branches by short name: its own, and those
 	// origin had when last fetched.

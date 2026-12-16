@@ -68,8 +68,12 @@ type repoPlan struct {
 	// catchUp moves the clone's own copy of an existing branch to origin's
 	// before it is checked out: it is only behind, so nothing is lost.
 	catchUp bool
-	// notes are what was decided about which copy to use, said when it is.
-	notes []string
+	// notes are what was decided about which copy to use, said when it is;
+	// warns are the same that may leave work out. baseNotes and baseWarns are
+	// about the base, and said only where the base is used.
+	notes, baseNotes, baseWarns []string
+	// baseOnOrigin says origin has a copy of the base.
+	baseOnOrigin bool
 }
 
 // created says the plan starts a branch of its own.
@@ -231,7 +235,7 @@ func (s *Service) plan(ctx context.Context, u domain.Universe, in CreateInput) (
 			problems = append(problems, fmt.Sprintf("%s: the base %q does not exist", key, base))
 			continue
 		}
-		if baseKind, err = s.freshest(ctx, clone, base, baseKind, &p, "the base"); err != nil {
+		if baseKind, err = s.freshest(ctx, clone, base, baseKind, &p); err != nil {
 			return nil, err
 		}
 		p.base, p.baseKind = base, baseKind
@@ -308,11 +312,13 @@ func (s *Service) plan(ctx context.Context, u domain.Universe, in CreateInput) (
 // and starting from origin's would leave that work out. When each has commits
 // the other lacks, origin's is used (it is what a pull or merge request is
 // reviewed against) and that is said.
-func (s *Service) freshest(ctx context.Context, clone, branch string, kind RefKind, p *repoPlan, what string) (RefKind, error) {
+func (s *Service) freshest(ctx context.Context, clone, branch string, kind RefKind, p *repoPlan) (RefKind, error) {
 	if kind != RefLocal {
+		p.baseOnOrigin = kind == RefRemote
 		return kind, nil
 	}
 	ahead, behind, onOrigin, err := s.Git.Diverged(ctx, clone, branch)
+	p.baseOnOrigin = onOrigin
 	if err != nil || !onOrigin {
 		// Only here: never pushed, so the clone's copy is all there is.
 		return kind, err
@@ -321,10 +327,11 @@ func (s *Service) freshest(ctx context.Context, clone, branch string, kind RefKi
 	case ahead == 0:
 		return RefRemote, nil
 	case behind == 0:
-		p.notes = append(p.notes, fmt.Sprintf("%s %s has %s not pushed yet; starting on top of them", what, branch, plural(ahead, "commit")))
+		p.baseNotes = append(p.baseNotes, fmt.Sprintf("the base %s has %s here not pushed yet; starting on top of them", branch, plural(ahead, "commit")))
 		return RefLocal, nil
 	default:
-		p.notes = append(p.notes, fmt.Sprintf("%s %s here and on origin have each moved (%d and %d commits apart); starting from origin's", what, branch, ahead, behind))
+		p.baseWarns = append(p.baseWarns, fmt.Sprintf("the base %s here and on origin have each moved: starting from origin's, without the %s only here; "+
+			"to build on them, push or rebase %s and create the universe again", branch, plural(ahead, "commit"), branch))
 		return RefRemote, nil
 	}
 }
@@ -350,6 +357,8 @@ func (s *Service) existingCopy(ctx context.Context, clone string, p *repoPlan) e
 		p.notes = append(p.notes, fmt.Sprintf("%s here has %s origin lacks, and origin %d it lacks: checked out as it is here; pull to bring them together",
 			p.branch, plural(ahead, "commit"), behind))
 	}
+	// A catch-up is not taken back if the universe is: it only moved the
+	// branch forward to what origin already had.
 	return nil
 }
 
@@ -362,7 +371,7 @@ func (s *Service) warnLandedBase(ctx context.Context, p repoPlan) {
 	if err != nil || def == "" || def == p.base {
 		return
 	}
-	if landed, err := s.Git.Landed(ctx, p.dest, def); err == nil && landed {
+	if held, err := s.Git.Holds(ctx, p.clone, "origin/"+def, baseRef(p.base, p.baseKind)); err == nil && held {
 		s.Out.Warn("%s: the base %s holds nothing %s does not have already (it landed, or has no work yet); to start from %s, use --base %s", p.key, p.base, def, def, def)
 	}
 }
@@ -458,13 +467,24 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (domain.UniverseSt
 			continue
 		}
 		from := baseRef(p.base, p.baseKind)
+		if p.how == detached && p.baseOnOrigin {
+			// Detached on origin's copy, which is what the state records.
+			from = "origin/" + p.base
+		}
 		s.say(1, "%s: adding the worktree %s on %s", p.key, p.dest, cmp.Or(p.branch, from))
 		if err := s.addWorktree(ctx, p); err != nil {
 			return domain.UniverseState{}, s.rollback(ctx, made, u, dirExisted, fmt.Errorf("%s: %w", p.key, err))
 		}
 		made = append(made, p)
-		for _, n := range p.notes {
+		notes, warns := p.notes, []string(nil)
+		if p.how == fresh || p.how == detached {
+			notes, warns = append(notes, p.baseNotes...), p.baseWarns
+		}
+		for _, n := range notes {
 			s.Out.Info("%s: %s", p.key, n)
+		}
+		for _, w := range warns {
+			s.Out.Warn("%s: %s", p.key, w)
 		}
 		switch p.how {
 		case detached:
@@ -601,7 +621,11 @@ func firstNonEmpty(values ...string) string {
 func (s *Service) addWorktree(ctx context.Context, p repoPlan) error {
 	switch p.how {
 	case detached:
-		return s.Git.AddWorktreeDetached(ctx, p.clone, p.dest, baseRef(p.base, p.baseKind))
+		ref := baseRef(p.base, p.baseKind)
+		if p.baseOnOrigin {
+			ref = "origin/" + p.base
+		}
+		return s.Git.AddWorktreeDetached(ctx, p.clone, p.dest, ref)
 	case existing:
 		if p.catchUp {
 			if err := s.Git.CatchUp(ctx, p.clone, p.branch); err != nil {

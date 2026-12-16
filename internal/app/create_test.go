@@ -547,21 +547,61 @@ func TestAnExistingBranchOpensAsItWasLastPushed(t *testing.T) {
 }
 
 // The change a universe is stacked on was merged: that is said, since what is
-// built on it now sits on top of work main already has.
+// built on it now sits on top of work main already has. Main moving on since,
+// and a squash merge, which keeps none of the branch's commits, count too.
 func TestAStackOnABaseThatLandedIsSaid(t *testing.T) {
-	b := newBench(t)
-	clone := b.clone("api")
-	sh(t, clone, "switch", "-q", "-c", "feature-a")
-	commitIn(t, clone, "a-work")
-	sh(t, clone, "push", "-q", "origin", "feature-a")
-	sh(t, clone, "switch", "-q", "main")
-	sh(t, clone, "merge", "-q", "--ff-only", "feature-a")
-	sh(t, clone, "push", "-q", "origin", "main")
+	for _, squash := range []bool{false, true} {
+		b := newBench(t)
+		clone := b.clone("api")
+		sh(t, clone, "switch", "-q", "-c", "feature-a")
+		commitIn(t, clone, "a-work")
+		commitIn(t, clone, "a-more")
+		sh(t, clone, "push", "-q", "origin", "feature-a")
+		sh(t, clone, "switch", "-q", "main")
+		if squash {
+			sh(t, clone, "merge", "-q", "--squash", "feature-a")
+			sh(t, clone, "-c", "user.name=T", "-c", "user.email=t@example.test", "commit", "-qm", "feature-a (squashed)")
+		} else {
+			sh(t, clone, "merge", "-q", "--no-ff", "-m", "merge feature-a", "feature-a")
+		}
+		commitIn(t, clone, "later")
+		sh(t, clone, "push", "-q", "origin", "main")
 
-	if _, err := b.create(app.CreateInput{Name: "4", Bases: map[string]string{"api": "feature-a"}}); err != nil {
+		if _, err := b.create(app.CreateInput{Name: "4", Bases: map[string]string{"api": "feature-a"}}); err != nil {
+			t.Fatal(err)
+		}
+		if !b.out.said("holds nothing main does not have already") {
+			t.Errorf("squash=%v: a base that landed should be said: %v", squash, b.out.all)
+		}
+	}
+}
+
+// A new branch does not follow its base: a push from the universe goes to its
+// own name on origin, and a pull does not bring main in.
+func TestANewBranchDoesNotTrackItsBase(t *testing.T) {
+	b := newBench(t)
+	b.pushFromElsewhere("api", "main", "merged")
+	if _, err := b.create(app.CreateInput{Name: "4"}); err != nil {
 		t.Fatal(err)
 	}
-	if !b.out.said("holds nothing main does not have already") {
-		t.Errorf("a base that landed should be said: %v", b.out.all)
+	dest := filepath.Join(b.ws, "universes", "4", "api")
+	if out, err := exec.Command("git", "-C", dest, "rev-parse", "--abbrev-ref", "@{upstream}").CombinedOutput(); err == nil {
+		t.Errorf("u4 tracks %s, want no upstream until it is pushed", strings.TrimSpace(string(out)))
+	}
+}
+
+// Checking out an existing branch says nothing about the base, which it does
+// not use.
+func TestACheckoutSaysNothingOfABaseItDoesNotUse(t *testing.T) {
+	b := newBench(t)
+	clone := b.clone("api")
+	sh(t, clone, "branch", "fix/login")
+	sh(t, clone, "push", "-q", "origin", "fix/login")
+	commitIn(t, clone, "local-main-work") // main here ahead of origin's
+	if _, err := b.create(app.CreateInput{Name: "fix/login", Branch: "fix/login", Checkout: true, OnlyExisting: true}); err != nil {
+		t.Fatal(err)
+	}
+	if b.out.said("the base main") {
+		t.Errorf("a base it did not use was spoken of: %v", b.out.all)
 	}
 }
