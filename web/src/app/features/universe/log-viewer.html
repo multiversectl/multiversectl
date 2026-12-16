@@ -30,6 +30,15 @@
       }
     </div>
 
+    @if (where(); as w) {
+      @if (w.urls?.length || w.ports?.length) {
+        <!-- Where the service answers, so reading its log and opening it are one place. -->
+        <div class="where small">
+          @for (u of w.urls; track u) { <a [href]="u" target="_blank" rel="noopener noreferrer" [title]="u"><span class="u">{{ u }}</span><mv-icon name="external" /></a> }
+          @for (p of w.ports; track p) { <span class="mono port" [title]="p">{{ p }}</span> }
+        </div>
+      }
+    }
     @if (!selected()) {
       <p class="muted pick">Pick a service to read its log. It streams from docker only while it is open here.</p>
     } @else {

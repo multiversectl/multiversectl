@@ -13,6 +13,9 @@ const STATE: Record<State, [string, string]> = {
   idle: ['', ''], loading: ['', 'opening…'], following: ['ok', 'following'], loaded: ['ok', 'last lines'], ended: ['', 'ended'], failed: ['warn', 'stopped'],
 };
 
+/** A service whose log can be read, and where it is reached. */
+export interface LogChoice { key: string; running: boolean; urls?: string[]; ports?: string[] }
+
 interface Seg { s: string; cls: string; mark: boolean }
 interface Row { id: number; at: number; level: string; segs: Seg[] }
 
@@ -50,9 +53,11 @@ function segsOf(parts: Run[], needle: string): Seg[] {
 export class LogViewer {
   readonly multiverse = input.required<string>();
   readonly universe = input.required<string>();
-  readonly choices = input.required<{ key: string; running: boolean }[]>();
+  readonly choices = input.required<LogChoice[]>();
   /** The service being read, as "app/service". */
   readonly selected = model('');
+  /** The chosen service's addresses and ports, shown above its lines. */
+  protected readonly where = computed(() => this.choices().find((c) => c.key === this.selected()));
 
   private readonly toasts = inject(Toasts);
   private readonly box = viewChild<ElementRef<HTMLElement>>('box');

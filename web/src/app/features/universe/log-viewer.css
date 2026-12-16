@@ -1,5 +1,11 @@
 /* Clear of the sticky top bar when the Logs button scrolls here. */
 :host { display: block; scroll-margin-top: calc(var(--top, 0px) + .75rem) }
+/* Where the page gives it a height (the containers tab, wide), the log fills it;
+   where it does not, these come to nothing and --log-h's default applies. */
+:host { display: flex; flex-direction: column }
+:host > * { flex: 1; min-height: 0 }
+.logs { box-sizing: border-box }
+.viewport { flex: 1; min-height: 0 }
 .logs { padding: .625rem .75rem; display: flex; flex-direction: column; gap: .5rem }
 .bar { display: flex; align-items: center; gap: .375rem .625rem; flex-wrap: wrap }
 .bar select { width: auto; min-width: 10rem } .filter { flex: 0 1 16.25rem; min-width: 8.75rem }
@@ -8,10 +14,14 @@
 .small { font-size: .82rem }
 /* Before a service is picked, the room its log will take, with the hint in it:
    the page does not jump when one is. */
-.pick { margin: 0; height: clamp(16rem, 100dvh - var(--top, 0px) - 9rem, 64rem); display: grid; place-items: center; padding: 1rem; text-align: center; background: var(--sunk); border: 1px dashed var(--line); border-radius: var(--r-md) }
+.pick { margin: 0; height: var(--log-h, clamp(16rem, 100dvh - var(--top, 0px) - 9rem, 64rem)); display: grid; place-items: center; padding: 1rem; text-align: center; background: var(--sunk); border: 1px dashed var(--line); border-radius: var(--r-md) }
 .viewport { position: relative }
+.where { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .875rem; min-width: 0 }
+.where a { display: inline-flex; align-items: center; gap: .3125rem; max-width: 100%; min-width: 0 }
+.where .u { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.where .port { font-size: .8rem; color: var(--muted); padding: .0625rem .4375rem; border: 1px solid var(--line); border-radius: 999px; white-space: nowrap }
 /* As tall as the screen leaves room for, below the toolbar: a log is read in bulk. dvh, so a phone's toolbar does not hide the last lines. */
-.out { height: clamp(16rem, 100dvh - var(--top, 0px) - 9rem, 64rem); overflow: auto; background: var(--sunk); border: 1px solid var(--line); border-radius: var(--r-md); padding: .5rem 0; font-size: calc(var(--code-size, .875rem) * .95); line-height: 1.5; overscroll-behavior: contain }
+.out { height: var(--log-h, clamp(16rem, 100dvh - var(--top, 0px) - 9rem, 64rem)); overflow: auto; background: var(--sunk); border: 1px solid var(--line); border-radius: var(--r-md); padding: .5rem 0; font-size: calc(var(--code-size, .875rem) * .95); line-height: 1.5; overscroll-behavior: contain }
 .ll { display: flex; gap: .75rem; padding: 0 .75rem; white-space: pre; width: max-content; min-width: 100% }
 .out.wrap .ll { white-space: pre-wrap; overflow-wrap: anywhere; width: auto }
 .ll:hover { background: var(--line-soft) }
