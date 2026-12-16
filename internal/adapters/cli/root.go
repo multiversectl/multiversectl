@@ -106,7 +106,7 @@ func New(f Factory) (*cobra.Command, *Globals) {
 	root.SetHelpCommand(help)
 	root.AddCommand(
 		run.startCmd(), run.universeCmd(), run.statusCmd(), run.doctorCmd(), run.serverCmd(), run.catalogCmd(), run.initCmd(), run.systemCmd(), run.schemaCmd(), run.completionCmd(root), run.agentsCmd(),
-		run.selfUpdateCmd(), run.versionCmd(), run.updateLookCmd(),
+		run.selfUpdateCmd(), run.versionCmd(), run.updateLookCmd(), run.afterUpdateCmd(root),
 	)
 	_ = root.RegisterFlagCompletionFunc("multiverse", run.completeMultiverses)
 	root.Args = cobra.NoArgs

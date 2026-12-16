@@ -202,11 +202,13 @@ func (s *Skills) Status() []SkillInstall {
 
 // Refresh rewrites installed skills written by another version, so an upgrade
 // does not leave an agent reading old advice. It touches only what it wrote and
-// installs nothing new.
-func (s *Skills) Refresh(body string) {
+// installs nothing new. It returns the files it rewrote.
+func (s *Skills) Refresh(body string) []string {
+	var done []string
 	for _, i := range s.Status() {
-		if i.Ours && i.Version != s.Version {
-			_ = s.write(i, body)
+		if i.Ours && i.Version != s.Version && s.write(i, body) == nil {
+			done = append(done, i.File)
 		}
 	}
+	return done
 }

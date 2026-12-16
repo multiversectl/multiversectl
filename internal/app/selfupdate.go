@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -26,6 +27,12 @@ type SelfUpdateInput struct {
 	// ServerPath is where the web view's program goes, beside this one; empty
 	// leaves it alone. A release without it (an older one) is not an error.
 	ServerPath string
+	// HerdrPath is where the herdr integration would be, beside this one. It is
+	// replaced only where it is already installed: it is the herdr plugin's to
+	// put there, not this command's. Nor where the machine says to leave it
+	// (Config.SkipHerdrUpdate), or this once (SkipHerdr).
+	HerdrPath string
+	SkipHerdr bool
 }
 
 // SelfUpdateResult says whether the binary was replaced.
@@ -33,6 +40,12 @@ type SelfUpdateResult struct {
 	Updated bool
 	// Server is set when the web view's program was installed or replaced too.
 	Server bool
+	// Herdr is set when the herdr integration was replaced too. HerdrSkipped
+	// says it is installed and was left alone on purpose; HerdrErr why it could
+	// not be replaced. Neither stops the update: it is an extra, not the tool.
+	Herdr        bool
+	HerdrSkipped bool
+	HerdrErr     error
 	From   string
 	To     string
 	// Pending is a newer version whose binaries are still being attached to its
@@ -95,8 +108,68 @@ func (s *Service) SelfUpdate(ctx context.Context, in SelfUpdateInput) (SelfUpdat
 		}
 		result.Server, result.Updated = true, true
 	}
+
+	// The herdr integration runs the release it was installed with, so it
+	// moves too, where there is one; an older release without it is no error.
+	if in.HerdrPath != "" && s.Files.Exists(in.HerdrPath) {
+		herdrName := fmt.Sprintf("multiversectl-herdr_%s_%s", in.OS, in.Arch)
+		herdr, ok := latest.Assets[herdrName]
+		switch {
+		case in.SkipHerdr || s.skipsHerdr():
+			result.HerdrSkipped = true
+		case !ok:
+			result.HerdrErr = fmt.Errorf("release %s has no %s", latest.Version, herdrName)
+		default:
+			if err := s.install(ctx, "Downloading the herdr integration", herdr, herdrName, sums, in.HerdrPath); err != nil {
+				result.HerdrErr = err
+			} else {
+				result.Herdr = true
+			}
+		}
+	}
 	return result, nil
 }
+
+// HerdrNote is what to say about an installed herdr integration that the
+// update did not replace, "" when there is nothing to say.
+func (r SelfUpdateResult) HerdrNote() string {
+	switch {
+	case r.HerdrErr != nil:
+		return fmt.Sprintf("the herdr integration is still on its old release: %v; "+
+			"everything else is updated, and the next `multiversectl self-update` tries it again", r.HerdrErr)
+	case r.HerdrSkipped:
+		return "the herdr integration was left as it is (`multiversectl self-update herdr on` includes it)"
+	}
+	return ""
+}
+
+// skipsHerdr is whether this machine keeps the herdr integration out of updates.
+func (s *Service) skipsHerdr() bool {
+	if s.Config == nil {
+		return false
+	}
+	c, err := s.Config.Load()
+	return err == nil && c.SkipHerdrUpdate
+}
+
+// SetHerdrUpdates says whether updating multiversectl updates the herdr
+// integration too.
+func (s *Service) SetHerdrUpdates(on bool) error {
+	if s.Config == nil {
+		return errors.New("no configuration to keep it in")
+	}
+	configMu.Lock()
+	defer configMu.Unlock()
+	c, err := s.Config.Load()
+	if err != nil {
+		return err
+	}
+	c.SkipHerdrUpdate = !on
+	return s.Config.Save(c)
+}
+
+// HerdrUpdates is whether updating multiversectl updates the herdr integration.
+func (s *Service) HerdrUpdates() bool { return !s.skipsHerdr() }
 
 // checksums is the release's own list of what each of its files should hash
 // to.

@@ -98,7 +98,7 @@ func (r runner) refreshCompletions(root, cmd *cobra.Command) {
 		return
 	}
 	switch name := cmd.Name(); {
-	case name == "completion", strings.HasPrefix(name, cobra.ShellCompRequestCmd),
+	case name == "completion", name == afterUpdateCommand, strings.HasPrefix(name, cobra.ShellCompRequestCmd),
 		cmd.Parent() != nil && cmd.Parent().Name() == "completion":
 		return
 	}

@@ -905,6 +905,7 @@ func (s Services) selfUpdate(ctx context.Context, k Sink) error {
 	m.Out, m.Progress = k, nil
 	res, err := m.SelfUpdate(ctx, app.SelfUpdateInput{
 		CurrentVersion: s.Machine.Version, OS: runtime.GOOS, Arch: runtime.GOARCH, BinaryPath: cli, ServerPath: server,
+		HerdrPath: filepath.Join(filepath.Dir(server), "multiversectl-herdr"),
 	})
 	if err != nil {
 		return err
@@ -912,6 +913,23 @@ func (s Services) selfUpdate(ctx context.Context, k Sink) error {
 	if !res.Updated {
 		k.OK("already up to date (%s)", res.From)
 		return nil
+	}
+	if res.Herdr {
+		k.OK("the herdr integration is on %s too", res.To)
+	} else if note := res.HerdrNote(); note != "" {
+		k.Warn("%s", note)
+	}
+	// The new command line rewrites the skill and completions installed for the
+	// old one; it is the one that knows what they now say.
+	if cli != "" {
+		ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		out, err := exec.CommandContext(ctx, cli, "after-update", "--no-color").CombinedOutput()
+		cancel()
+		if err != nil {
+			k.Warn("the skill and completions are refreshed by the next command instead (%v)", err)
+		} else if said := strings.TrimSpace(string(out)); said != "" {
+			k.OK("%s", said)
+		}
 	}
 	k.OK("updated %s -> %s; the web view restarts to run it", res.From, res.To)
 	return ErrRestart

@@ -184,17 +184,19 @@ func (c *Completions) Uninstall(s Shell) error {
 // Refresh rewrites a script this tool installed earlier when it came from
 // another version. It never installs: a person who did not ask for completions
 // does not get them. It is quiet and best effort, because it runs before
-// ordinary commands.
-func (c *Completions) Refresh(gen ScriptFunc) {
+// ordinary commands. It returns the files it rewrote.
+func (c *Completions) Refresh(gen ScriptFunc) []string {
+	var done []string
 	for _, s := range Shells {
 		t, err := c.TargetFor(s)
 		if err != nil {
-			return
+			return done
 		}
-		if have := c.InstalledVersion(t); have != "" && have != c.Version {
-			_ = c.write(t, gen)
+		if have := c.InstalledVersion(t); have != "" && have != c.Version && c.write(t, gen) == nil {
+			done = append(done, t.File)
 		}
 	}
+	return done
 }
 
 func (c *Completions) write(t Target, gen ScriptFunc) error {

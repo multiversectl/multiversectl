@@ -207,3 +207,95 @@ func TestSelfUpdateNamesThePlatformAReleaseHasNoBinaryFor(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+// The herdr integration moves with the rest where the herdr plugin installed
+// it, and is not put on a machine that never had it.
+func TestSelfUpdateReplacesTheHerdrIntegrationOnlyWhereItIsInstalled(t *testing.T) {
+	rel := fakeReleases{assets: map[string]string{
+		"multiversectl_linux_amd64":       "cli 2",
+		"multiversectl-herdr_linux_amd64": "herdr 2",
+	}}
+	for _, installed := range []bool{true, false} {
+		dir := t.TempDir()
+		herdr := filepath.Join(dir, "multiversectl-herdr")
+		if installed {
+			if err := os.WriteFile(herdr, []byte("herdr 1"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		svc := app.New(app.Deps{Files: fsx.New(), Releases: rel}, dir, nil, "v1.0.0")
+		res, err := svc.SelfUpdate(context.Background(), app.SelfUpdateInput{
+			CurrentVersion: "v1.0.0", OS: "linux", Arch: "amd64", BinaryPath: filepath.Join(dir, "multiversectl"), HerdrPath: herdr,
+		})
+		if err != nil || !res.Updated || res.Herdr != installed {
+			t.Fatalf("installed=%v: res=%+v err=%v", installed, res, err)
+		}
+		got, err := os.ReadFile(herdr)
+		switch {
+		case installed && string(got) != "herdr 2":
+			t.Errorf("herdr = %q, want the new release", got)
+		case !installed && err == nil:
+			t.Errorf("herdr was installed on a machine that did not have it")
+		}
+	}
+}
+
+func herdrUpdate(t *testing.T, rel fakeReleases, cfg app.ConfigStore, once bool) (app.SelfUpdateResult, error, string, string) {
+	t.Helper()
+	dir := t.TempDir()
+	cli, herdr := filepath.Join(dir, "multiversectl"), filepath.Join(dir, "multiversectl-herdr")
+	if err := os.WriteFile(herdr, []byte("herdr 1"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	svc := app.New(app.Deps{Files: fsx.New(), Releases: rel, Config: cfg}, dir, nil, "v1.0.0")
+	res, err := svc.SelfUpdate(context.Background(), app.SelfUpdateInput{
+		CurrentVersion: "v1.0.0", OS: "linux", Arch: "amd64", BinaryPath: cli, HerdrPath: herdr, SkipHerdr: once,
+	})
+	return res, err, cli, herdr
+}
+
+// A herdr integration that cannot be replaced is said, and the update it came
+// with still stands: it is an extra, not the tool.
+func TestAHerdrIntegrationThatFailsDoesNotUndoTheUpdate(t *testing.T) {
+	res, err, cli, herdr := herdrUpdate(t, fakeReleases{
+		assets:   map[string]string{"multiversectl_linux_amd64": "cli 2", "multiversectl-herdr_linux_amd64": "herdr 2"},
+		tampered: map[string]bool{"multiversectl-herdr_linux_amd64": true},
+	}, nil, false)
+	if err != nil || !res.Updated || res.Herdr || res.HerdrErr == nil {
+		t.Fatalf("res=%+v err=%v", res, err)
+	}
+	if got, _ := os.ReadFile(cli); string(got) != "cli 2" {
+		t.Errorf("cli = %q, want the new release", got)
+	}
+	if got, _ := os.ReadFile(herdr); string(got) != "herdr 1" {
+		t.Errorf("herdr = %q, want the one that was there", got)
+	}
+}
+
+// The machine, or this one run, can keep the herdr integration out of it.
+func TestTheHerdrIntegrationCanBeLeftOutOfUpdates(t *testing.T) {
+	rel := fakeReleases{assets: map[string]string{"multiversectl_linux_amd64": "cli 2", "multiversectl-herdr_linux_amd64": "herdr 2"}}
+	cfg := &savedHerdrConfig{}
+	svc := app.New(app.Deps{Files: fsx.New(), Config: cfg}, t.TempDir(), nil, "v1.0.0")
+	if err := svc.SetHerdrUpdates(false); err != nil || svc.HerdrUpdates() {
+		t.Fatalf("set off: err=%v on=%v", err, svc.HerdrUpdates())
+	}
+	for name, c := range map[string]struct {
+		cfg  app.ConfigStore
+		once bool
+	}{"by the machine": {cfg, false}, "this once": {nil, true}} {
+		res, err, _, herdr := herdrUpdate(t, rel, c.cfg, c.once)
+		if err != nil || !res.Updated || res.Herdr || !res.HerdrSkipped {
+			t.Fatalf("%s: res=%+v err=%v", name, res, err)
+		}
+		if got, _ := os.ReadFile(herdr); string(got) != "herdr 1" {
+			t.Errorf("%s: herdr = %q, want it left alone", name, got)
+		}
+	}
+}
+
+type savedHerdrConfig struct{ c app.Config }
+
+func (s *savedHerdrConfig) Load() (app.Config, error) { return s.c, nil }
+func (s *savedHerdrConfig) Save(c app.Config) error   { s.c = c; return nil }
+func (s *savedHerdrConfig) Path() string              { return "config.yaml" }

@@ -155,10 +155,20 @@ func (r runner) proxyCmd() *cobra.Command {
 }
 
 func (r runner) selfUpdateCmd() *cobra.Command {
-	return &cobra.Command{
+	var skipHerdr bool
+	cmd := &cobra.Command{
 		Use:   "self-update",
 		Short: "Replace this binary with the latest release",
-		Args:  cobra.NoArgs,
+		Long: "Replaces multiversectl, and the web view's program beside it, with the latest\n" +
+			"release, checked against the checksums the release publishes. The installed\n" +
+			"skill and shell completions are rewritten for it at once, and a running web\n" +
+			"view is restarted on it. Everything it writes is in your home directory.\n\n" +
+			"The herdr integration (multiversectl-herdr) is replaced too, but only where it\n" +
+			"is already installed beside it: it is never installed by this. `self-update\n" +
+			"herdr off` leaves it out of every update; --skip-herdr, out of this one. If it\n" +
+			"cannot be replaced, the rest of the update still stands and it is said why.",
+		Example: "  multiversectl self-update\n  multiversectl self-update --skip-herdr\n  multiversectl self-update herdr off",
+		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			s, err := r.f.Bare(*r.g, r.out)
 			if err != nil {
@@ -174,12 +184,25 @@ func (r runner) selfUpdateCmd() *cobra.Command {
 			res, err := s.SelfUpdate(cmd.Context(), app.SelfUpdateInput{
 				CurrentVersion: r.f.Version, OS: runtime.GOOS, Arch: runtime.GOARCH, BinaryPath: path,
 				ServerPath: filepath.Join(filepath.Dir(path), "multiversectl-server"),
+				HerdrPath:  filepath.Join(filepath.Dir(path), "multiversectl-herdr"),
+				SkipHerdr:  skipHerdr,
 			})
 			if err != nil {
 				return err
 			}
 			if res.Updated {
-				s.Out.OK("updated %s -> %s%s", res.From, res.To, map[bool]string{true: ", with the web view", false: ""}[res.Server])
+				with := ""
+				if res.Server {
+					with = ", with the web view"
+				}
+				if res.Herdr {
+					with += " and the herdr integration"
+				}
+				s.Out.OK("updated %s -> %s%s", res.From, res.To, with)
+				if note := res.HerdrNote(); note != "" {
+					s.Out.Warn("%s", note)
+				}
+				r.refreshAfterUpdate(cmd.Context(), path)
 				r.restartServerAfterUpdate(cmd.Context())
 			} else if res.Pending != "" {
 				s.Out.Warn("version %s has no binaries attached yet: it is still being published, or its release failed; try again shortly (this is %s)", res.Pending, res.From)
@@ -188,6 +211,50 @@ func (r runner) selfUpdateCmd() *cobra.Command {
 			}
 			return nil
 		},
+	}
+	cmd.Flags().BoolVar(&skipHerdr, "skip-herdr", false, "leave the herdr integration as it is, this time")
+	cmd.AddCommand(r.herdrUpdatesCmd())
+	return cmd
+}
+
+// herdrUpdatesCmd says, or sets, whether updates include the herdr integration.
+func (r runner) herdrUpdatesCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:       "herdr [on|off]",
+		Short:     "Say, or set, whether self-update replaces the herdr integration",
+		Example:   "  multiversectl self-update herdr\n  multiversectl self-update herdr off",
+		Args:      cobra.MatchAll(cobra.MaximumNArgs(1), cobra.OnlyValidArgs),
+		ValidArgs: []string{"on", "off"},
+		RunE: func(cmd *cobra.Command, args []string) error {
+			s, err := r.f.Bare(*r.g, r.out)
+			if err != nil {
+				return err
+			}
+			if len(args) == 1 {
+				if err := s.SetHerdrUpdates(args[0] == "on"); err != nil {
+					return err
+				}
+			}
+			if s.HerdrUpdates() {
+				s.Out.OK("self-update replaces the herdr integration where it is installed")
+			} else {
+				s.Out.OK("self-update leaves the herdr integration as it is")
+			}
+			return nil
+		},
+	}
+}
+
+// refreshAfterUpdate brings the installed skill and completions to the new
+// release at once, and says what it rewrote.
+func (r runner) refreshAfterUpdate(ctx context.Context, path string) {
+	said, err := RefreshAfterUpdate(ctx, path)
+	if err != nil {
+		r.out.Warn("the skill and completions are refreshed by the next command instead (%v)", err)
+		return
+	}
+	if said != "" {
+		r.out.Plain("%s", said)
 	}
 }
 
