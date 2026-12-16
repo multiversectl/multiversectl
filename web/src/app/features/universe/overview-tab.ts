@@ -47,22 +47,6 @@ function inOrder<T>(xs: T[], key: (x: T) => string, order: readonly string[] | u
   return xs.map((x, i) => ({ x, i, o: at.get(key(x)) ?? order.length + i })).sort((a, b) => a.o - b.o).map((e) => e.x);
 }
 
-/**
- * The whole list after moving one of the entries in view: the rows in view
- * can be fewer than all of them (the stopped ones folded away), so the moved
- * one goes right before what now follows it in view, or right after what now
- * precedes it.
- */
-function placed(all: readonly string[], shown: readonly string[], m: Move): string[] {
-  const now = moved(shown, m);
-  const key = shown[m.from];
-  const rest = all.filter((k) => k !== key);
-  const next = now[m.to + 1], prev = now[m.to - 1];
-  const i = next !== undefined ? rest.indexOf(next) : prev !== undefined ? rest.indexOf(prev) + 1 : 0;
-  rest.splice(i, 0, key);
-  return rest;
-}
-
 /** The first thing about a universe: what needs a look, and what runs in it and where to reach it. */
 @Component({
   selector: 'mv-overview-tab',
@@ -81,6 +65,12 @@ export class OverviewTab {
    */
   protected readonly order = signal<Order>(NO_ORDER);
   private readonly orderKey = computed(() => `overview-order:${this.store.multiverse()}`);
+  /**
+   * The order while an item is held: it starts as what is on screen, so
+   * nothing re-sorts under the person's hand, takes the moves as they come,
+   * and is kept — the lists it touched — only when the item is dropped.
+   */
+  private readonly held = signal<{ order: Order; touched: Set<string> } | null>(null);
   /** Whether the person has ordered anything, so the order can be undone. */
   protected readonly ordered = computed(() => this.order().apps.length > 0 || Object.keys(this.order().services).length > 0);
 
@@ -91,7 +81,7 @@ export class OverviewTab {
    * then what is stopped — unless the person ordered them.
    */
   protected readonly apps = computed(() => {
-    const order = this.order();
+    const order = this.held()?.order ?? this.order();
     const all = (this.u()?.apps ?? []).map((a, i) => {
       const row = this.store.code().get(a.repo);
       const rows = inOrder(rowsOf(a), (r) => r.name, order.services[a.key]);
@@ -101,14 +91,35 @@ export class OverviewTab {
     return inOrder(all, (x) => x.app.key, order.apps);
   });
 
-  protected moveApp(m: Move): void {
-    this.setOrder({ ...this.order(), apps: moved(this.apps().map((x) => x.app.key), m) });
+  /** A move begins: the lists hold still as they are on screen. */
+  protected hold(): void {
+    if (this.held()) return;
+    const apps = this.apps();
+    this.held.set({
+      order: { apps: apps.map((x) => x.app.key), services: Object.fromEntries(apps.map((x) => [x.app.key, x.rows.map((r) => r.name)])) },
+      touched: new Set(),
+    });
   }
+  /** An app moved; '' names the list of apps among the lists touched. */
+  protected moveApp(m: Move): void {
+    this.held.update((h) => h && { order: { ...h.order, apps: moved(h.order.apps, m) }, touched: new Set(h.touched).add('') });
+  }
+  /** A service moved inside its app: among all of its services, the folded ones too. */
   protected moveService(app: string, m: Move): void {
-    const x = this.apps().find((a) => a.app.key === app);
-    if (!x) return;
-    const shownNow = (this.expanded().has(app) ? x.rows : x.shownRows).map((r) => r.name);
-    this.setOrder({ ...this.order(), services: { ...this.order().services, [app]: placed(x.rows.map((r) => r.name), shownNow, m) } });
+    this.held.update((h) => h && {
+      order: { ...h.order, services: { ...h.order.services, [app]: moved(h.order.services[app] ?? [], m) } },
+      touched: new Set(h.touched).add(app),
+    });
+  }
+  /** The move ended: what it touched is kept, or all is as it was. */
+  protected letGo(keep: boolean): void {
+    const h = this.held();
+    this.held.set(null);
+    if (!h || !keep || !h.touched.size) return;
+    const o = this.order();
+    const services = { ...o.services };
+    for (const k of h.touched) if (k) services[k] = h.order.services[k];
+    this.setOrder({ apps: h.touched.has('') ? h.order.apps : o.apps, services });
   }
   protected resetOrder(): void { this.setOrder(NO_ORDER); }
 

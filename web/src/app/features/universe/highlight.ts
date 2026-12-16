@@ -108,3 +108,25 @@ export function highlightAll(text: string, language: string | null): string | nu
     return null;
   }
 }
+
+/**
+ * A whole file coloured as one text, then cut into lines, for views that
+ * number each line. A token that runs over several lines (a block comment, a
+ * YAML block scalar) is closed at each line's end and opened again on the
+ * next, so every line is HTML that stands on its own. Null as highlightAll.
+ */
+export function highlightLines(text: string, language: string | null): string[] | null {
+  const html = highlightAll(text, language);
+  if (html === null) return null;
+  const out: string[] = [];
+  const open: string[] = [];
+  for (const line of html.split('\n')) {
+    let s = open.join('') + line;
+    for (const m of line.matchAll(/<span[^>]*>|<\/span>/g)) {
+      if (m[0] === '</span>') open.pop(); else open.push(m[0]);
+    }
+    s += '</span>'.repeat(open.length);
+    out.push(s);
+  }
+  return out;
+}

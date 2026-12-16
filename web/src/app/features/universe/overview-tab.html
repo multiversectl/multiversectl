@@ -18,7 +18,7 @@
     @if (!u.apps.length) {
       <mv-empty title="This multiverse defines no apps">Add them under <code>spec.apps</code> in its manifest.</mv-empty>
     } @else {
-      <div class="apps" (reordered)="moveApp($event)" mvReorder>
+      <div class="apps" mvReorder (reorderStart)="hold()" (reordered)="moveApp($event)" (reorderEnd)="letGo($event)">
         @for (x of apps(); track x.app.key) {
           <article class="app" [attr.aria-labelledby]="'app-' + x.app.key" [attr.data-reorder]="x.app.key">
             <header>
@@ -42,7 +42,7 @@
               <div class="table-wrap">
                 <table>
                   <thead><tr><th scope="col">Service</th><th scope="col">Addresses</th></tr></thead>
-                  <tbody (reordered)="moveService(x.app.key, $event)" mvReorder>
+                  <tbody mvReorder (reorderStart)="hold()" (reordered)="moveService(x.app.key, $event)" (reorderEnd)="letGo($event)">
                     @for (r of rows; track r.name) {
                       <tr [attr.data-reorder]="r.name">
                         <td [attr.title]="svcTitle(r)">
