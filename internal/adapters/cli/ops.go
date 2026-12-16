@@ -162,7 +162,9 @@ func (r runner) selfUpdateCmd() *cobra.Command {
 		Long: "Replaces multiversectl, and the web view's program beside it, with the latest\n" +
 			"release, checked against the checksums the release publishes. The installed\n" +
 			"skill and shell completions are rewritten for it at once, and a running web\n" +
-			"view is restarted on it. Everything it writes is in your home directory.\n\n" +
+			"view is restarted on it. Besides the binaries, which are replaced where they\n" +
+			"are, everything it writes is in your home directory: installed there, it\n" +
+			"needs no sudo.\n\n" +
 			"The herdr integration (multiversectl-herdr) is replaced too, but only where it\n" +
 			"is already installed beside it: it is never installed by this. `self-update\n" +
 			"herdr off` leaves it out of every update; --skip-herdr, out of this one. If it\n" +
@@ -184,19 +186,23 @@ func (r runner) selfUpdateCmd() *cobra.Command {
 			res, err := s.SelfUpdate(cmd.Context(), app.SelfUpdateInput{
 				CurrentVersion: r.f.Version, OS: runtime.GOOS, Arch: runtime.GOARCH, BinaryPath: path,
 				ServerPath: filepath.Join(filepath.Dir(path), "multiversectl-server"),
-				HerdrPath:  filepath.Join(filepath.Dir(path), "multiversectl-herdr"),
+				HerdrPath:  HerdrBeside(path),
 				SkipHerdr:  skipHerdr,
 			})
 			if err != nil {
 				return err
 			}
 			if res.Updated {
-				with := ""
+				var parts []string
 				if res.Server {
-					with = ", with the web view"
+					parts = append(parts, "the web view")
 				}
 				if res.Herdr {
-					with += " and the herdr integration"
+					parts = append(parts, "the herdr integration")
+				}
+				with := ""
+				if len(parts) > 0 {
+					with = ", with " + strings.Join(parts, " and ")
 				}
 				s.Out.OK("updated %s -> %s%s", res.From, res.To, with)
 				if note := res.HerdrNote(); note != "" {
@@ -217,6 +223,17 @@ func (r runner) selfUpdateCmd() *cobra.Command {
 	return cmd
 }
 
+// HerdrBeside is the herdr integration installed beside the binary at path,
+// "" when there is none to replace there. A link is somebody else's copy (the
+// herdr plugin's, say): replacing it would cut it off from what keeps it.
+func HerdrBeside(path string) string {
+	p := filepath.Join(filepath.Dir(path), "multiversectl-herdr")
+	if fi, err := os.Lstat(p); err != nil || !fi.Mode().IsRegular() {
+		return ""
+	}
+	return p
+}
+
 // herdrUpdatesCmd says, or sets, whether updates include the herdr integration.
 func (r runner) herdrUpdatesCmd() *cobra.Command {
 	return &cobra.Command{
@@ -235,7 +252,11 @@ func (r runner) herdrUpdatesCmd() *cobra.Command {
 					return err
 				}
 			}
-			if s.HerdrUpdates() {
+			on, err := s.HerdrUpdates()
+			if err != nil {
+				return err
+			}
+			if on {
 				s.Out.OK("self-update replaces the herdr integration where it is installed")
 			} else {
 				s.Out.OK("self-update leaves the herdr integration as it is")

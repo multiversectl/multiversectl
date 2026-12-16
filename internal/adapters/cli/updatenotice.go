@@ -34,7 +34,7 @@ func (r runner) mayCheckForUpdates(cmd *cobra.Command) bool {
 	switch name := cmd.Name(); {
 	case name == "self-update", name == "version", name == updateLookCommand, name == afterUpdateCommand, name == "completion", name == "help",
 		strings.HasPrefix(name, cobra.ShellCompRequestCmd),
-		cmd.Parent() != nil && cmd.Parent().Name() == "completion":
+		cmd.Parent() != nil && (cmd.Parent().Name() == "completion" || cmd.Parent().Name() == "self-update"):
 		return false
 	}
 	return true

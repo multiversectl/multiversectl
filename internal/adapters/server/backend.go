@@ -873,6 +873,16 @@ func (s Services) Unsaved(ctx context.Context, multiverse, universe string) ([]s
 // done and the server then replaces itself.
 var ErrRestart = errors.New("restart to run the new build")
 
+// herdrBeside is the herdr integration installed beside the server, "" when
+// there is none to replace there: a link is the copy of whatever made it.
+func herdrBeside(server string) string {
+	p := filepath.Join(filepath.Dir(server), "multiversectl-herdr")
+	if fi, err := os.Lstat(p); err != nil || !fi.Mode().IsRegular() {
+		return ""
+	}
+	return p
+}
+
 // selfUpdate replaces the programs on disk with the latest release. The command
 // line is looked for beside this server, then on the PATH; the server's own file
 // is the one that is running, which is why the process has to start again.
@@ -905,7 +915,7 @@ func (s Services) selfUpdate(ctx context.Context, k Sink) error {
 	m.Out, m.Progress = k, nil
 	res, err := m.SelfUpdate(ctx, app.SelfUpdateInput{
 		CurrentVersion: s.Machine.Version, OS: runtime.GOOS, Arch: runtime.GOARCH, BinaryPath: cli, ServerPath: server,
-		HerdrPath: filepath.Join(filepath.Dir(server), "multiversectl-herdr"),
+		HerdrPath: herdrBeside(server),
 	})
 	if err != nil {
 		return err
@@ -922,8 +932,8 @@ func (s Services) selfUpdate(ctx context.Context, k Sink) error {
 	// The new command line rewrites the skill and completions installed for the
 	// old one; it is the one that knows what they now say.
 	if cli != "" {
-		ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-		out, err := exec.CommandContext(ctx, cli, "after-update", "--no-color").CombinedOutput()
+		ctx, cancel := context.WithTimeout(ctx, app.AfterUpdateLimit)
+		out, err := exec.CommandContext(ctx, cli, app.AfterUpdateCommand, "--no-color").CombinedOutput()
 		cancel()
 		if err != nil {
 			k.Warn("the skill and completions are refreshed by the next command instead (%v)", err)

@@ -272,27 +272,59 @@ func TestAHerdrIntegrationThatFailsDoesNotUndoTheUpdate(t *testing.T) {
 	}
 }
 
-// The machine, or this one run, can keep the herdr integration out of it.
+// The machine, or this one run, can keep the herdr integration out of it; only
+// the one run is said, since the machine's setting was a choice made once. A
+// release with no herdr build for the platform is not news either.
 func TestTheHerdrIntegrationCanBeLeftOutOfUpdates(t *testing.T) {
 	rel := fakeReleases{assets: map[string]string{"multiversectl_linux_amd64": "cli 2", "multiversectl-herdr_linux_amd64": "herdr 2"}}
 	cfg := &savedHerdrConfig{}
 	svc := app.New(app.Deps{Files: fsx.New(), Config: cfg}, t.TempDir(), nil, "v1.0.0")
-	if err := svc.SetHerdrUpdates(false); err != nil || svc.HerdrUpdates() {
-		t.Fatalf("set off: err=%v on=%v", err, svc.HerdrUpdates())
+	if err := svc.SetHerdrUpdates(false); err != nil {
+		t.Fatal(err)
+	}
+	if on, err := svc.HerdrUpdates(); err != nil || on {
+		t.Fatalf("set off: on=%v err=%v", on, err)
 	}
 	for name, c := range map[string]struct {
+		rel  fakeReleases
 		cfg  app.ConfigStore
 		once bool
-	}{"by the machine": {cfg, false}, "this once": {nil, true}} {
-		res, err, _, herdr := herdrUpdate(t, rel, c.cfg, c.once)
-		if err != nil || !res.Updated || res.Herdr || !res.HerdrSkipped {
-			t.Fatalf("%s: res=%+v err=%v", name, res, err)
+		said bool
+	}{
+		"by the machine": {rel, cfg, false, false},
+		"this once":      {rel, nil, true, true},
+		"not released":   {fakeReleases{assets: map[string]string{"multiversectl_linux_amd64": "cli 2"}}, nil, false, false},
+	} {
+		res, err, _, herdr := herdrUpdate(t, c.rel, c.cfg, c.once)
+		if err != nil || !res.Updated || res.Herdr || res.HerdrErr != nil || (res.HerdrNote() != "") != c.said {
+			t.Fatalf("%s: res=%+v err=%v note=%q", name, res, err, res.HerdrNote())
 		}
 		if got, _ := os.ReadFile(herdr); string(got) != "herdr 1" {
 			t.Errorf("%s: herdr = %q, want it left alone", name, got)
 		}
 	}
 }
+
+// Whether it may be replaced is not known when the configuration cannot be
+// read, so it is not, and that is said.
+func TestAnUnreadableConfigurationLeavesTheHerdrIntegrationAlone(t *testing.T) {
+	rel := fakeReleases{assets: map[string]string{"multiversectl_linux_amd64": "cli 2", "multiversectl-herdr_linux_amd64": "herdr 2"}}
+	res, err, _, herdr := herdrUpdate(t, rel, brokenConfig{}, false)
+	if err != nil || !res.Updated || res.Herdr || res.HerdrErr == nil {
+		t.Fatalf("res=%+v err=%v", res, err)
+	}
+	if got, _ := os.ReadFile(herdr); string(got) != "herdr 1" {
+		t.Errorf("herdr = %q, want it left alone", got)
+	}
+}
+
+type brokenConfig struct{}
+
+func (brokenConfig) Load() (app.Config, error) {
+	return app.Config{}, fmt.Errorf("config.yaml: not yaml")
+}
+func (brokenConfig) Save(app.Config) error { return nil }
+func (brokenConfig) Path() string          { return "config.yaml" }
 
 type savedHerdrConfig struct{ c app.Config }
 
