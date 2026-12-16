@@ -27,6 +27,9 @@ type StartInput struct {
 	// FailFast stops at the first app that does not start. By default the
 	// others are still started and the failures are reported at the end.
 	FailFast bool
+	// NoSync starts the universe on the code it has, without first moving its
+	// checkouts forward to what origin has.
+	NoSync bool
 }
 
 // AppFailure is one app that did not start, and why.
@@ -71,6 +74,29 @@ func (s *Service) sayStartSummary(up []string, failed []AppFailure) {
 	s.Out.Info("the multiverse's own postUp hooks were not run; fix the failed apps and start them again")
 }
 
+// syncOnStart moves the universe's checkouts forward to what origin has, where
+// that loses nothing — no uncommitted changes, no commits of its own — so a
+// universe started today runs today's code. What it leaves behind is said with
+// why and what to do, since whoever works there is working on older code.
+func (s *Service) syncOnStart(ctx context.Context, st domain.UniverseState, fetched map[string]bool) (domain.UniverseState, error) {
+	results, err := s.syncLocked(ctx, st, SyncOptions{}, fetched)
+	if err != nil {
+		return st, err
+	}
+	for _, r := range results {
+		switch {
+		case r.Moved > 0:
+			s.Out.OK("%s: brought up to date: %s, %s", r.Repo, plural(r.Moved, "commit"), r.Detail)
+		case r.Behind > 0:
+			s.Out.Warn("%s: starts on older code: %s (then `multiversectl universe sync %s`, or `up --no-sync` to say nothing)", r.Repo, r.Detail, st.Name)
+		default:
+			s.say(1, "%s: %s", r.Repo, r.Detail)
+		}
+	}
+	// The sync may have taken the addresses again.
+	return s.Resolve(st.Name)
+}
+
 // Start brings up the proxy and then each app of the universe.
 func (s *Service) Start(ctx context.Context, in StartInput) error {
 	st, err := s.Resolve(in.Universe)
@@ -89,7 +115,12 @@ func (s *Service) Start(ctx context.Context, in StartInput) error {
 	}
 	// First, so a repository's file that a universe without a checkout of it
 	// reads from the clone is the current one.
-	s.KeepClonesCurrent(ctx)
+	fetched := s.KeepClonesCurrent(ctx)
+	if !in.NoSync {
+		if st, err = s.syncOnStart(ctx, st, fetched); err != nil {
+			return err
+		}
+	}
 	// The repositories' own files are read from this universe's worktrees.
 	if s, err = s.forUniverse(st.Name); err != nil {
 		return err

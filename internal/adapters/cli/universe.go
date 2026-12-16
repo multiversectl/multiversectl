@@ -92,13 +92,18 @@ func (r runner) newCmd() *cobra.Command {
 
 func (r runner) upCmd() *cobra.Command {
 	var with []string
-	var failFast, rebind bool
+	var failFast, rebind, noSync bool
 	cmd := &cobra.Command{
 		Use:        "up <universe> [app ...]",
 		SuggestFor: []string{"start"},
 		Short:      "Start a universe (all apps, or only those named)",
-		Example:    "  multiversectl universe up 3\n  multiversectl universe up fix/login api --with workers",
-		Args:       cobra.ArbitraryArgs,
+		Long: "Starts a universe's apps. First it fetches, and moves each checkout forward to\n" +
+			"what origin has where that loses nothing: one with uncommitted changes or\n" +
+			"commits of its own is left as it is, and that is said. --no-sync starts on the\n" +
+			"code there is. Another multiversectl working on the same universe or clone is\n" +
+			"waited for, and named, for up to " + "two minutes ($" + app.LockWaitEnv + ").",
+		Example: "  multiversectl universe up 3\n  multiversectl universe up fix/login api --with workers",
+		Args:    cobra.ArbitraryArgs,
 
 		ValidArgsFunction: r.completeUniverseThen(true, true),
 	}
@@ -107,13 +112,14 @@ func (r runner) upCmd() *cobra.Command {
 	wait := waitFlags(cmd)
 	cmd.Flags().BoolVar(&rebind, "rebind-proxy", false, "publish the shared proxy the way this multiverse asks even though a port is published another way for universes of other multiverses that are served through it")
 	cmd.Flags().BoolVar(&failFast, "fail-fast", false, "stop at the first app that does not start (default: start the others, report the failures at the end, exit non-zero)")
+	cmd.Flags().BoolVar(&noSync, "no-sync", false, "start on the code the checkouts have, without first moving them forward to origin (by default each that is clean and has no commits of its own is)")
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
 		return r.withService(func(ctx context.Context, s *app.Service) error {
 			args, err := r.universeArgs(cmd, args, s)
 			if err != nil {
 				return err
 			}
-			return s.Start(ctx, app.StartInput{Universe: args[0], Apps: args[1:], With: with, FailFast: failFast, RebindProxy: rebind, Wait: wait()})
+			return s.Start(ctx, app.StartInput{Universe: args[0], Apps: args[1:], With: with, FailFast: failFast, RebindProxy: rebind, NoSync: noSync, Wait: wait()})
 		})(cmd, args)
 	}
 	return cmd

@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"time"
 
@@ -27,10 +28,33 @@ import (
 // Both are taken in that order, never the other way, so two callers cannot
 // each hold what the other is waiting for.
 //
-// Waiting is short on purpose. An operation can take minutes — `up` builds
-// images — and sitting in silence behind one is worse than being told what is
-// happening, so after a moment the answer is "something else is doing this".
+// The shared clones have a lock each too, taken last and only around the git
+// that writes to one (a fetch, a fast-forward, adding a worktree): starting one
+// universe and creating another both fetch the same clones, and two fetches of
+// one repository at once fail on git's own ref locks.
+//
+// Waiting is never silent. After a moment whoever waits is told what it waits
+// for and who has it, and then it waits up to a limit (LockWaitEnv, two minutes
+// by default): an operation can take minutes — `up` builds images — and an
+// agent told "busy" at once only has to try again, while one that waits gets
+// on with it. Past the limit the answer is who has it and for how long.
 const lockWait = 2 * time.Second
+
+// LockWaitEnv names the variable that sets how long a lock is waited for
+// (a Go duration such as 30s or 10m); 0 gives up after the first moment.
+const LockWaitEnv = "MULTIVERSECTL_LOCK_WAIT"
+
+const defaultLockTimeout = 2 * time.Minute
+
+// lockTimeout is how long, in all, a lock is waited for.
+func lockTimeout() time.Duration {
+	if v := os.Getenv(LockWaitEnv); v != "" {
+		if d, err := time.ParseDuration(v); err == nil && d >= 0 {
+			return d
+		}
+	}
+	return defaultLockTimeout
+}
 
 // lockProject guards the set of universes: their names, numbers and branches.
 func (s *Service) lockProject(ctx context.Context) (Unlock, error) {
@@ -68,10 +92,64 @@ func (s *Service) lock(ctx context.Context, name, what string) (Unlock, error) {
 	if s.Locks == nil {
 		return func() {}, nil
 	}
-	unlock, err := s.Locks.Acquire(ctx, filepath.Join(s.Multiverse, ".multiverse", "locks", name+".lock"), lockWait)
-	if busy, ok := err.(*Busy); ok {
-		busy.What = what
-		return nil, busy
+	path := filepath.Join(s.Multiverse, ".multiverse", "locks", name+".lock")
+	unlock, err := s.Locks.Acquire(ctx, path, lockWait)
+	busy, ok := err.(*Busy)
+	if !ok {
+		return unlock, err
 	}
-	return unlock, err
+	if rest := lockTimeout() - lockWait; rest > 0 {
+		s.Out.Info("waiting for %s: %s (up to %s)", what, holderOr(busy.Holder), rest.Round(time.Second))
+		started := time.Now()
+		unlock, err = s.Locks.Acquire(ctx, path, rest)
+		if err == nil {
+			s.say(1, "%s is free after %s", what, time.Since(started).Round(time.Second))
+			return unlock, nil
+		}
+		if again, ok := err.(*Busy); ok {
+			busy = again
+		} else {
+			return nil, err
+		}
+	}
+	busy.What, busy.Waited = what, lockTimeout()
+	return nil, busy
+}
+
+// lockClone guards one shared clone while git writes to it.
+func (s *Service) lockClone(ctx context.Context, key string) (Unlock, error) {
+	return s.lock(ctx, "clone-"+key, "the shared clone of "+key)
+}
+
+// onClone runs fn holding a shared clone's lock.
+func (s *Service) onClone(ctx context.Context, key string, fn func() error) error {
+	unlock, err := s.lockClone(ctx, key)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	return fn()
+}
+
+// tryClone runs fn holding a shared clone's lock if it is free within a
+// moment, and otherwise not at all: for work nobody asked for, such as a page
+// fetching again on its own, which is not worth waiting behind somebody.
+func (s *Service) tryClone(ctx context.Context, key string, fn func()) {
+	if s.Locks == nil {
+		fn()
+		return
+	}
+	unlock, err := s.Locks.Acquire(ctx, filepath.Join(s.Multiverse, ".multiverse", "locks", "clone-"+key+".lock"), lockWait)
+	if err != nil {
+		return
+	}
+	defer unlock()
+	fn()
+}
+
+func holderOr(h string) string {
+	if h == "" {
+		return "another multiversectl is working on it"
+	}
+	return h + " has it"
 }

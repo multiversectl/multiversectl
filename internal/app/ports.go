@@ -5,6 +5,7 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"sort"
@@ -901,13 +902,20 @@ type Unlock func()
 type Busy struct {
 	What   string // what is being waited for, as a person would say it
 	Holder string // the process that has it, when it could be read
+	// Waited is how long it was waited for before giving up; 0 when not said.
+	Waited time.Duration
 }
 
 func (e *Busy) Error() string {
-	if e.Holder == "" {
-		return e.What + " is busy: another multiversectl is working on it"
+	who := "another multiversectl is working on it"
+	if e.Holder != "" {
+		who = e.Holder + " is working on it"
 	}
-	return e.What + " is busy: " + e.Holder + " is working on it"
+	if e.Waited <= 0 {
+		return e.What + " is busy: " + who
+	}
+	return fmt.Sprintf("%s is busy: %s, and was still after %s; try again when it is done, or wait longer with %s=10m",
+		e.What, who, e.Waited.Round(time.Second), LockWaitEnv)
 }
 
 // AgentBridge reaches the coding agents running in terminals on this machine —

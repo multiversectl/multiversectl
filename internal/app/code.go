@@ -106,7 +106,7 @@ func (s *Service) refetch(ctx context.Context, st domain.UniverseState) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_ = s.Git.FetchQuietly(ctx, clone)
+			s.tryClone(ctx, c.Repo, func() { _ = s.Git.FetchQuietly(ctx, clone) })
 		}()
 	}
 	wg.Wait()

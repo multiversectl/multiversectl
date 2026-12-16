@@ -26,7 +26,7 @@ import (
 // end.
 func (r runner) startCmd() *cobra.Command {
 	var base, universe, as string
-	var open, yes, installOnly, failFast, rebind, skipPreflight bool
+	var open, yes, installOnly, failFast, rebind, skipPreflight, noSync bool
 	var exclude []string
 	cmd := &cobra.Command{
 		Use:   "start [name] [source]",
@@ -70,6 +70,7 @@ func (r runner) startCmd() *cobra.Command {
 	wait := waitFlags(cmd)
 	cmd.Flags().BoolVar(&rebind, "rebind-proxy", false, "publish the shared proxy the way this multiverse asks even though a port is published another way for universes of other multiverses that are served through it")
 	cmd.Flags().BoolVar(&failFast, "fail-fast", false, "stop at the first app that does not start (default: start the others and report the failures at the end)")
+	cmd.Flags().BoolVar(&noSync, "no-sync", false, "start on the code the checkouts have, without first moving them forward to origin (by default each that is clean and has no commits of its own is)")
 	cmd.Flags().BoolVar(&skipPreflight, "skip-preflight", false, "do not check docker, compose, buildx, disk space, the repositories and the secret files before cloning anything")
 	cmd.Flags().BoolVar(&open, "open", false, "open the first address in a browser")
 	cmd.Flags().BoolVar(&yes, "yes", false, "accept every default and confirmation")
@@ -136,7 +137,7 @@ func (r runner) startCmd() *cobra.Command {
 			}
 		}
 		r.out.Info("starting universe `%s`", name)
-		if err := s.Start(ctx, app.StartInput{Universe: name, FailFast: failFast, RebindProxy: rebind, Wait: wait()}); err != nil {
+		if err := s.Start(ctx, app.StartInput{Universe: name, FailFast: failFast, RebindProxy: rebind, NoSync: noSync, Wait: wait()}); err != nil {
 			return err
 		}
 		return r.startDone(ctx, s, name, open)

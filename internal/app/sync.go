@@ -80,6 +80,9 @@ type SyncResult struct {
 	Repo   string
 	Moved  int    // commits brought in
 	Detail string // why nothing moved, or how
+	// Behind is the commits it still lacks when it was left as it was: what
+	// whoever works there has to know is missing.
+	Behind int
 }
 
 // SyncOptions say what to do with a checkout that has commits of its own.
@@ -115,7 +118,9 @@ func (s *Service) fetchClonesAs(ctx context.Context, label string, keys []string
 		if quiet {
 			fetch = s.Git.FetchQuietly
 		}
-		jobs = append(jobs, Job{Name: key, Run: func(ctx context.Context) error { return fetch(ctx, dir) }})
+		jobs = append(jobs, Job{Name: key, Run: func(ctx context.Context) error {
+			return s.onClone(ctx, key, func() error { return fetch(ctx, dir) })
+		}})
 	}
 	if len(jobs) == 0 {
 		return
@@ -125,7 +130,7 @@ func (s *Service) fetchClonesAs(ctx context.Context, label string, keys []string
 		if errs[i] != nil && quiet {
 			s.say(1, "%s: fetch: %v", j.Name, errs[i])
 		} else if errs[i] != nil {
-			s.Out.Warn("%s: fetch: %v (continuing with what is already here)", j.Name, errs[i])
+			s.Out.Warn("%s: not fetched (%v); continuing with what was fetched before, which may be behind origin", j.Name, errs[i])
 		}
 	}
 }
@@ -148,12 +153,17 @@ func (s *Service) Sync(ctx context.Context, name string, opts SyncOptions) ([]Sy
 	if st, err = s.Resolve(name); err != nil {
 		return nil, err
 	}
+	return s.syncLocked(ctx, st, opts, map[string]bool{})
+}
+
+// syncLocked is Sync for a caller that holds the universe's lock already;
+// fetched names the clones fetched by then, which are not fetched again.
+func (s *Service) syncLocked(ctx context.Context, st domain.UniverseState, opts SyncOptions, fetched map[string]bool) ([]SyncResult, error) {
 	if s.Manifest == nil {
 		return nil, domain.ErrNoManifest
 	}
 	s = s.forUniverseOrSelf(st.Name)
 	u := s.UniverseOf(st)
-	fetched := map[string]bool{}
 	var out []SyncResult
 	repos := make([]string, 0, len(st.Branches))
 	for repo := range st.Branches {
@@ -178,7 +188,7 @@ func (s *Service) Sync(ctx context.Context, name string, opts SyncOptions) ([]Sy
 			out = append(out, res)
 			continue
 		}
-		s.refresh(ctx, clone, fetched)
+		s.refresh(ctx, repo, clone, fetched)
 		follows := s.followed(ctx, repo, clone, st.Branches[repo])
 		f := s.freshnessOf(ctx, dir, follows)
 		switch {
@@ -187,20 +197,24 @@ func (s *Service) Sync(ctx context.Context, name string, opts SyncOptions) ([]Sy
 		case f.Behind == 0:
 			res.Detail = "up to date with origin/" + follows
 		case f.Dirty:
+			res.Behind = f.Behind
 			res.Detail = fmt.Sprintf("%d behind origin/%s, but it has uncommitted changes; commit or stash them first", f.Behind, follows)
 		case f.Ahead == 0:
-			if err := s.Git.FastForward(ctx, dir, follows); err != nil {
+			if err := s.onClone(ctx, repo, func() error { return s.Git.FastForward(ctx, dir, follows) }); err != nil {
+				res.Behind = f.Behind
 				res.Detail = fmt.Sprintf("%d behind origin/%s and could not move: %v", f.Behind, follows, err)
 				break
 			}
 			res.Moved, res.Detail = f.Behind, "moved forward to origin/"+follows
 		case opts.Merge:
-			if err := s.Git.Merge(ctx, dir, follows); err != nil {
+			if err := s.onClone(ctx, repo, func() error { return s.Git.Merge(ctx, dir, follows) }); err != nil {
+				res.Behind = f.Behind
 				res.Detail = fmt.Sprintf("merging origin/%s failed (%v); left as it was, merge it by hand in %s", follows, err, dir)
 				break
 			}
 			res.Moved, res.Detail = f.Behind, fmt.Sprintf("merged origin/%s (%d commits of its own kept)", follows, f.Ahead)
 		default:
+			res.Behind = f.Behind
 			res.Detail = fmt.Sprintf("%d behind origin/%s, with %d commits of its own: --merge brings origin/%s in", f.Behind, follows, f.Ahead, follows)
 		}
 		moved += res.Moved
@@ -245,11 +259,12 @@ func (s *Service) UpdateClones(ctx context.Context) ([]CloneResult, error) {
 // fetch is quiet, and only what moved is said. It is what makes a repository's
 // own file in the shared clone follow the repository, for the universes that
 // read it from there, without anybody updating the clone by hand.
-func (s *Service) KeepClonesCurrent(ctx context.Context) {
+func (s *Service) KeepClonesCurrent(ctx context.Context) map[string]bool {
+	fetched := map[string]bool{}
 	if s.Manifest == nil {
-		return
+		return fetched
 	}
-	s.fetchClonesAs(ctx, "Fetching "+plural(len(s.repoKeys()), "repository"), s.repoKeys(), map[string]bool{}, true)
+	s.fetchClonesAs(ctx, "Fetching "+plural(len(s.repoKeys()), "repository"), s.repoKeys(), fetched, true)
 	for _, r := range s.forwardClones(ctx, s.repoKeys()) {
 		if r.Moved > 0 {
 			s.Out.Info("%s: the shared clone %s", r.Repo, r.Detail)
@@ -257,6 +272,7 @@ func (s *Service) KeepClonesCurrent(ctx context.Context) {
 			s.say(1, "%s: the shared clone: %s", r.Repo, r.Detail)
 		}
 	}
+	return fetched
 }
 
 // cloneTarget is the branch a clone follows: the repository's base when the
@@ -296,7 +312,7 @@ func (s *Service) forwardClones(ctx context.Context, keys []string) []CloneResul
 		case f.Ahead > 0:
 			res.Detail = fmt.Sprintf("%d behind origin/%s and %d ahead of it; update it by hand", f.Behind, def, f.Ahead)
 		default:
-			if err := s.Git.FastForward(ctx, dir, def); err != nil {
+			if err := s.onClone(ctx, key, func() error { return s.Git.FastForward(ctx, dir, def) }); err != nil {
 				res.Detail = fmt.Sprintf("could not move forward: %v", err)
 			} else {
 				res.Moved, res.Detail = f.Behind, fmt.Sprintf("moved forward %d", f.Behind)
