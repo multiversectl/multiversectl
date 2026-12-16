@@ -276,6 +276,28 @@ func (g Git) RefExists(ctx context.Context, repoDir, ref string) (app.RefKind, e
 	return app.RefNone, nil
 }
 
+func (g Git) Diverged(ctx context.Context, repoDir, branch string) (ahead, behind int, onOrigin bool, err error) {
+	if ok, err := g.refPresent(ctx, repoDir, "refs/remotes/origin/"+branch); err != nil || !ok {
+		return 0, 0, false, err
+	}
+	out, err := g.run(ctx, "-C", repoDir, "rev-list", "--left-right", "--count",
+		"refs/heads/"+branch+"...refs/remotes/origin/"+branch)
+	if err != nil {
+		return 0, 0, true, err
+	}
+	if _, err := fmt.Sscanf(out, "%d %d", &ahead, &behind); err != nil {
+		return 0, 0, true, fmt.Errorf("git rev-list: unexpected %q", out)
+	}
+	return ahead, behind, true, nil
+}
+
+// CatchUp fetches from the clone itself: git refuses to move a branch that way
+// unless it is a fast-forward, and refuses a branch checked out in a worktree.
+func (g Git) CatchUp(ctx context.Context, repoDir, branch string) error {
+	_, err := g.run(ctx, "-C", repoDir, "fetch", "--quiet", ".", "refs/remotes/origin/"+branch+":refs/heads/"+branch)
+	return err
+}
+
 func (g Git) DefaultBranch(ctx context.Context, repoDir string) (string, error) {
 	if out, err := g.run(ctx, "-C", repoDir, "symbolic-ref", "--short", "refs/remotes/origin/HEAD"); err == nil && out != "" {
 		return strings.TrimPrefix(out, "origin/"), nil
