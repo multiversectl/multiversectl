@@ -130,3 +130,6 @@ type envSystem struct {
 }
 
 func (e envSystem) Getenv(k string) string { return e.env[k] }
+
+// Which finds no program: what is installed is told by the home alone.
+func (envSystem) Which(string) (string, bool) { return "", false }

@@ -91,7 +91,8 @@
           <li>
             <time class="at" [attr.datetime]="n.at" [attr.title]="n.at">{{ when(n.at) }}</time>
             @if (n.by) { <span class="by">{{ n.by }}</span> }
-            <span class="text">{{ n.text }}</span>
+            @if (n.kind) { <span class="kind" [attr.data-kind]="n.kind">{{ n.kind }}</span> }
+            <span class="text">{{ n.text }}@if (n.from || n.re || n.topics?.length) {<span class="meta">@for (t of n.topics ?? []; track t) { #{{ t }} }@if (n.from) { from universe {{ n.from }}}@if (n.re) { · re {{ n.re }}}</span>}</span>
             @if (!events.readOnly()) {
               <button type="button" class="drop" [class.asking]="removing() === n.id" [disabled]="saving()"
                 [attr.title]="removing() === n.id ? 'Click again to remove this note' : 'Remove this note'"

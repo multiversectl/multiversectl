@@ -510,14 +510,18 @@ type pulseUniverse struct {
 // noteView is one line of a universe's journal, as a page reads it. The time
 // is RFC 3339 in UTC, like every other time this server sends.
 type noteView struct {
-	ID   string `json:"id"`
-	At   string `json:"at"`
-	By   string `json:"by,omitempty"`
-	Text string `json:"text"`
+	ID     string   `json:"id"`
+	At     string   `json:"at"`
+	By     string   `json:"by,omitempty"`
+	Text   string   `json:"text"`
+	Kind   string   `json:"kind,omitempty"`
+	Topics []string `json:"topics,omitempty"`
+	From   string   `json:"from,omitempty"`
+	Re     string   `json:"re,omitempty"`
 }
 
 func noteViewOf(n domain.Note) noteView {
-	return noteView{ID: n.ID, At: stamp(n.At), By: n.By, Text: n.Text}
+	return noteView{ID: n.ID, At: stamp(n.At), By: n.By, Text: n.Text, Kind: n.Kind, Topics: n.Topics, From: n.From, Re: n.Re}
 }
 
 // noteRequest is what a page may ask of a journal: one line added, changed or

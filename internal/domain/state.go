@@ -63,8 +63,13 @@ type UniverseState struct {
 	Note        string    `yaml:"note,omitempty"`
 	// PR is the pull or merge request the work in this universe is going to,
 	// which is what someone finding it a week later wants to open first.
-	PR       string `yaml:"pr,omitempty"`
-	Manifest string `yaml:"manifest,omitempty"`
+	PR string `yaml:"pr,omitempty"`
+	// Interests are the topics this universe wants to hear about from the
+	// others: a note another universe tags with one of them reaches it (see
+	// Note.Topics), so an agent learns of a change that touches its work
+	// without reading every journal.
+	Interests []string `yaml:"interests,omitempty"`
+	Manifest  string   `yaml:"manifest,omitempty"`
 	// HooksDone are the hooks marked Once that have run in this universe (see
 	// Hook.Key), so a later start does not load the same data over whatever was
 	// changed since.

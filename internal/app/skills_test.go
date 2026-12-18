@@ -114,3 +114,74 @@ func TestTheNoteAndPRAreKeptWithAUniverse(t *testing.T) {
 		t.Errorf("not cleared: %q %q", gotText, gotPR)
 	}
 }
+
+// Codex, Devin and OpenCode read the open Agent Skills folder and Claude Code
+// its own: the skill goes where the agents found on the machine read it, and
+// an agent installed after it is given it on the next update.
+func TestTheSkillGoesWhereTheInstalledAgentsReadIt(t *testing.T) {
+	home := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(home, ".claude"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	s := skillsAt(t, home, "1.0.0")
+	dirs, err := s.Dirs(nil, "")
+	if err != nil || len(dirs) != 1 || dirs[0] != filepath.Join(home, ".claude", "skills") {
+		t.Fatalf("dirs = %v %v", dirs, err)
+	}
+	if err := s.Install(dirs[0], skillBody); err != nil {
+		t.Fatal(err)
+	}
+	if all, _ := s.Dirs([]string{"all"}, ""); len(all) != 2 {
+		t.Errorf("all = %v: one folder for Claude Code, one for the rest", all)
+	}
+	if _, err := s.Dirs([]string{"cursorish"}, ""); err == nil {
+		t.Error("an agent nobody knows was taken")
+	}
+
+	// Codex arrives.
+	if err := os.MkdirAll(filepath.Join(home, ".codex"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if m := s.Missing(); len(m) != 1 || m[0].Name != "codex" {
+		t.Fatalf("missing = %+v", m)
+	}
+	wrote := skillsAt(t, home, "1.1.0").Spread(skillBody)
+	agents := filepath.Join(home, ".agents", "skills", "multiversectl", "SKILL.md")
+	if len(wrote) != 1 || wrote[0] != agents || !strings.Contains(read(t, agents), "skill-version: 1.1.0 -->") {
+		t.Errorf("spread wrote %v", wrote)
+	}
+	if m := s.Missing(); len(m) != 0 {
+		t.Errorf("still missing: %+v", m)
+	}
+}
+
+// Nobody installed it: an update writes it nowhere.
+func TestAnUpdateSpreadsNoSkillNobodyInstalled(t *testing.T) {
+	home := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(home, ".codex"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if wrote := skillsAt(t, home, "1.0.0").Spread(skillBody); len(wrote) != 0 {
+		t.Errorf("wrote %v", wrote)
+	}
+}
+
+// OpenCode reads Claude Code's folder too: a copy there is enough for it.
+func TestAnAgentThatReadsAnotherFolderIsNotMissingTheSkill(t *testing.T) {
+	home := t.TempDir()
+	for _, d := range []string{".claude", ".config/opencode"} {
+		if err := os.MkdirAll(filepath.Join(home, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := skillsAt(t, home, "1.0.0")
+	if err := s.Install(filepath.Join(home, ".claude", "skills"), skillBody); err != nil {
+		t.Fatal(err)
+	}
+	if m := s.Missing(); len(m) != 0 {
+		t.Errorf("missing = %+v", m)
+	}
+	if wrote := s.Spread(skillBody); len(wrote) != 0 {
+		t.Errorf("spread wrote %v", wrote)
+	}
+}

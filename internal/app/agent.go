@@ -442,18 +442,35 @@ func (s *Service) TakeMessages(agent string) ([]Message, error) {
 	return out, nil
 }
 
-// MessagesPrompt is what an agent is told of the messages left for it: one as
-// it was written, several as a list, in the order they were sent.
+// MessagesPrompt is what an agent is told of the messages left for it: the
+// user's from the web view, one as it was written and several as a list, in
+// the order they were sent; then the notes other universes sent, each whole.
 func MessagesPrompt(ms []Message) string {
-	if len(ms) == 1 {
-		return webMessages + "a message" + fromWebView + ":\n\n" + strings.TrimSpace(ms[0].Text)
-	}
-	var b strings.Builder
-	fmt.Fprintf(&b, "%s%d messages%s:\n", webMessages, len(ms), fromWebView)
+	var web []Message
+	var parts []string
 	for _, m := range ms {
-		b.WriteString("\n- " + strings.ReplaceAll(strings.TrimSpace(m.Text), "\n", "\n  "))
+		if m.From == "" {
+			web = append(web, m)
+		}
 	}
-	return b.String()
+	switch len(web) {
+	case 0:
+	case 1:
+		parts = append(parts, webMessages+"a message"+fromWebView+":\n\n"+strings.TrimSpace(web[0].Text))
+	default:
+		var b strings.Builder
+		fmt.Fprintf(&b, "%s%d messages%s:\n", webMessages, len(web), fromWebView)
+		for _, m := range web {
+			b.WriteString("\n- " + strings.ReplaceAll(strings.TrimSpace(m.Text), "\n", "\n  "))
+		}
+		parts = append(parts, b.String())
+	}
+	for _, m := range ms {
+		if m.From != "" {
+			parts = append(parts, strings.TrimSpace(m.Text))
+		}
+	}
+	return strings.Join(parts, "\n\n")
 }
 
 // CommentsPrompt is what an agent is told about comments waiting for it: enough

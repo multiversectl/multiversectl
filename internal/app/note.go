@@ -2,10 +2,8 @@ package app
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/multiversectl/multiversectl/internal/domain"
 )
@@ -81,44 +79,18 @@ func noteWords(text string) (string, error) {
 // journal and writing the note.
 const noteTries = 50
 
-// AddNote writes one line, with the id and the time filled in here so that
-// nothing writing a note has to invent either.
+// AddNote writes one plain line, with the id and the time filled in here so
+// that nothing writing a note has to invent either. PostNote is the same with
+// a kind, topics, a sender and an answer.
 //
 // It takes no lock. A journal will not hold two notes under one id, so the
 // writer that loses a race is told and takes the next id — and the id is the
 // only thing two writers contend for. That matters because `up` holds the
 // universe's lock for as long as it builds, and the moment one most wants to
 // write down what is happening is while something long is happening.
-func (s *Service) AddNote(_ context.Context, name, text, by string) (domain.Note, error) {
-	text, err := noteWords(text)
-	if err != nil {
-		return domain.Note{}, err
-	}
-	st, err := s.Resolve(name)
-	if err != nil {
-		return domain.Note{}, err
-	}
-	notes, err := s.Store.Notes(st.ID)
-	if err != nil {
-		return domain.Note{}, err
-	}
-	next := domain.HighestNoteNumber(notes) + 1
-	for try := 0; try < noteTries; try++ {
-		made := domain.Note{
-			ID:   domain.NoteID(next + try),
-			At:   time.Now().UTC(),
-			By:   strings.TrimSpace(by),
-			Text: text,
-		}
-		switch err := s.Store.CreateNote(st.ID, made); {
-		case err == nil:
-			return made, nil
-		case errors.Is(err, domain.ErrExists): // taken since the journal was read: try the next
-		default:
-			return domain.Note{}, err
-		}
-	}
-	return domain.Note{}, fmt.Errorf("universe %s: no id free for a note after %d tries, from %s", st.Name, noteTries, domain.NoteID(next))
+func (s *Service) AddNote(ctx context.Context, name, text, by string) (domain.Note, error) {
+	n, _, err := s.PostNote(ctx, name, NewNote{Text: text, By: by})
+	return n, err
 }
 
 // EditNote replaces what one note says, keeping its id and the time it was
