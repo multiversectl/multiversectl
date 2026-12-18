@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -15,6 +16,20 @@ type Note struct {
 	At   time.Time `json:"at"`
 	By   string    `json:"by,omitempty"`
 	Text string    `json:"text"`
+	// Kind says what sort of note it is (see NoteKinds), so a reader — most
+	// often another agent — can pick out what concerns it: the intentions and
+	// expected results of the work going on, the questions, what is blocked.
+	// Empty is a plain note.
+	Kind string `json:"kind,omitempty"`
+	// Topics are what the note is about, in short words (`api`, `auth`,
+	// `invoices-schema`, a repository's name). A universe interested in one of
+	// them is told of the note (see UniverseState.Interests).
+	Topics []string `json:"topics,omitempty"`
+	// From is the universe the writer works in, when it is not this one: a note
+	// left in another universe's journal is how one universe speaks to another.
+	From string `json:"from,omitempty"`
+	// Re is the note this one answers: an id of the same journal.
+	Re string `json:"re,omitempty"`
 	// Removed marks a note taken out: the words go, the id stays. It is what
 	// keeps an id from being handed out twice without counting the journal's
 	// notes anywhere outside the journal — an id quoted in a pull request
@@ -80,4 +95,65 @@ func FindNote(notes []Note, id string) (int, bool) {
 		}
 	}
 	return 0, false
+}
+
+// The kinds of note. They are few on purpose: each says what a reader should
+// do with the note, and a reader that has to learn a long list reads none.
+const (
+	// NoteIntent is the change about to be made and why: posted before the
+	// work, so another universe touching the same thing hears of it first.
+	NoteIntent = "intent"
+	// NoteExpect is the result the change should have once it lands: what
+	// others will see, and what to check it against.
+	NoteExpect = "expect"
+	// NoteStatus is where the work stands.
+	NoteStatus = "status"
+	// NoteDecision is a choice made that others should follow or know of.
+	NoteDecision = "decision"
+	// NoteBlocked is what stops the work, and what would unblock it.
+	NoteBlocked = "blocked"
+	// NoteAsk is a question or a request that wants an answer.
+	NoteAsk = "ask"
+	// NoteHeadsUp is a change others may be hurt by: an API, a schema, a
+	// shared fixture.
+	NoteHeadsUp = "heads-up"
+	// NoteAnswer answers another note (see Note.Re).
+	NoteAnswer = "answer"
+)
+
+// NoteKinds are the kinds a note may have, in the order a reader cares
+// about them.
+var NoteKinds = []string{NoteIntent, NoteExpect, NoteStatus, NoteDecision, NoteBlocked, NoteAsk, NoteHeadsUp, NoteAnswer}
+
+// ParseNoteKind is a kind as written, checked: "" is a plain note.
+func ParseNoteKind(s string) (string, error) {
+	s = strings.ToLower(strings.TrimSpace(s))
+	if s == "" || slices.Contains(NoteKinds, s) {
+		return s, nil
+	}
+	return "", Invalid("%q is no kind of note: one of %s", s, strings.Join(NoteKinds, ", "))
+}
+
+// Topics are topics as written — repeated, comma-separated or both — made
+// comparable: lowercased, trimmed, each once, in the order first given.
+func Topics(in ...string) []string {
+	var out []string
+	for _, s := range in {
+		for _, t := range strings.FieldsFunc(s, func(r rune) bool { return r == ',' || r == ' ' }) {
+			if t = strings.ToLower(strings.Trim(t, "#")); t != "" && !slices.Contains(out, t) {
+				out = append(out, t)
+			}
+		}
+	}
+	return out
+}
+
+// SharesTopic says a note is about something a universe is interested in.
+func SharesTopic(topics, interests []string) bool {
+	for _, t := range topics {
+		if slices.Contains(interests, t) {
+			return true
+		}
+	}
+	return false
 }

@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/multiversectl/multiversectl/internal/app"
 	"github.com/multiversectl/multiversectl/internal/domain"
 )
 
@@ -30,5 +31,15 @@ func TestAJournalKeepsItsColumnsUnderAMultiLineNote(t *testing.T) {
 	}
 	if unsigned := journalLines([]domain.Note{{ID: "n1", At: at, Text: "alone"}}); !strings.HasSuffix(unsigned, "  alone") || strings.Contains(unsigned, "   alone") {
 		t.Errorf("an unsigned journal should keep no room for a name: %q", unsigned)
+	}
+}
+
+// What a note is besides its words reads before them, and a feed says whose
+// journal each note is in.
+func TestANoteSaysItsKindTopicsAndSender(t *testing.T) {
+	at := time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC).Local()
+	out := feedLines([]app.FeedEntry{{Universe: "3", Note: domain.Note{ID: "n4", At: at, Kind: "ask", Topics: []string{"invoices"}, From: "5", Text: "tax a number?"}}})
+	if !strings.HasPrefix(out, "u 3  n4  ") || !strings.HasSuffix(out, "[ask #invoices from 5] tax a number?") {
+		t.Errorf("feed line = %q", out)
 	}
 }

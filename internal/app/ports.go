@@ -1022,6 +1022,9 @@ type Message struct {
 	Agent string    `json:"agent"`
 	Text  string    `json:"text"`
 	At    time.Time `json:"at"`
+	// From is the universe a note came from (see NotePrompt); empty for a
+	// message the user sent from the web view.
+	From string `json:"from,omitempty"`
 }
 
 // Binding is an agent's word that it works in a universe: certain where its

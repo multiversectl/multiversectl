@@ -56,6 +56,11 @@
 .journal .at { flex: none; min-width: 7ch; color: var(--muted); font-size: .82rem }
 .journal .by { flex: none; color: var(--accent); font-size: .82rem }
 .journal .text { flex: 1 1 auto; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere }
+/* A note's kind is what another agent scans for: what is about to change, what should come of it, what is stuck. */
+.journal .kind { flex: none; padding: 0 .375rem; color: var(--info); font-size: var(--fs-xs); background: var(--info-bg); border-radius: var(--r-sm) }
+.journal .kind[data-kind="blocked"], .journal .kind[data-kind="heads-up"] { color: var(--warn); background: var(--warn-bg) }
+.journal .kind[data-kind="decision"], .journal .kind[data-kind="answer"] { color: var(--ok); background: var(--ok-bg) }
+.journal .meta { display: block; color: var(--muted); font-size: .82rem; white-space: normal }
 .journal .drop { flex: none; padding: 0 .375rem; color: var(--muted); font: inherit; font-size: .82rem; background: none; border: 1px solid transparent; border-radius: var(--r-sm); cursor: pointer }
 .journal .drop:hover, .journal .drop.asking { color: var(--text); border-color: var(--line) }
 .journal .drop.asking { color: var(--bad) }

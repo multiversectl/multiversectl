@@ -25,6 +25,9 @@ func (r runner) afterUpdateCmd(root *cobra.Command) *cobra.Command {
 			var done []string
 			if r.f.Skills != nil {
 				done = append(done, r.skills().Refresh(skillText)...)
+				for _, f := range r.skills().Spread(skillText) {
+					r.out.OK("wrote %s, for an agent installed since the skill was", shortPath(f))
+				}
 			}
 			if r.f.Completions != nil {
 				done = append(done, r.completions().Refresh(scripts(root))...)
